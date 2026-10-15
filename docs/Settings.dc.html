@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dextr GTM, Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2149A8}a:hover{color:#163577}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;text-align:left;padding:10px 12px;border-bottom:1px solid #D9DCE1;color:#4E555E;white-space:nowrap}
+td{text-align:left;padding:8px 12px;border-bottom:1px solid #ECEEF1;white-space:nowrap}
+</style>
+</helmet>
+<div style="font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif; color: #1C1F23; background: #FBFBF9; font-variant-numeric: tabular-nums; font-size: 15px; line-height: 1.45; min-height: 100vh">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 36px">
+
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-bottom: 16px; border-bottom: 1px solid #D9DCE1">
+      <div style="font-weight: 600; font-size: 17px; margin-right: 12px">Dextr GTM</div>
+      <a href="Main.dc.html" style="text-decoration: none; padding: 10px 0">Home</a>
+      <a href="Rigor.dc.html" style="text-decoration: none; padding: 10px 0">Activity</a>
+      <a href="Pipeline.dc.html" style="text-decoration: none; padding: 10px 0">Pipeline</a>
+      <a href="Account.dc.html" style="text-decoration: none; padding: 10px 0">Accounts</a>
+      <a href="Settings.dc.html" style="color: #1C1F23; font-weight: 600; text-decoration: none; border-bottom: 2px solid #2149A8; padding: 10px 0">Settings</a>
+      <div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px"><span style="color: #5A6169; font-size: 13px">Sample data. Only admins can change settings</span><button type="button" aria-label="Refresh data from HubSpot and Aircall now" style="min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid #2149A8; background: #FFFFFF; color: #2149A8; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2149A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 4v5h-5"></path></svg>Refresh now</button></div>
+    </nav>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600">Settings</h1>
+        <div style="color: #4E555E">Everyone can view these. Only Yatharth, Angel and Sajid can edit. Last changed by Yatharth, Oct 14, 3:10 PM PT</div>
+      </div>
+      <button type="button" onClick="{{save}}" style="min-height: 44px; padding: 8px 18px; border-radius: 6px; font: inherit; font-weight: 500; cursor: pointer; border: 1px solid #2149A8; background: #2149A8; color: #FFFFFF">{{saveLabel}}</button>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 600">Team</h2>
+      <p style="margin: 0; color: #4E555E">People are picked up automatically from HubSpot users and matched to Aircall by email. Start date and role decide their ramp target and which leaderboards they appear on.</p>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; background: #FDF1E3; border-radius: 6px">
+        <div style="color: #4A2A0E"><span style="font-weight: 600">New person found:</span> Priya Shah (priya@dextr.ai) has a HubSpot seat and an Aircall login but no role or start date yet, so she isn't on any leaderboard.</div>
+        <button type="button" style="margin-left: auto; min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid #C9CDD3; background: #FFFFFF; color: #1C1F23">Set up Priya</button>
+      </div>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Start date</th><th style="text-align: right">Annual target</th><th>Ramp</th><th>Calling leaderboard</th><th>Revenue leaderboard</th><th>Gmail logging</th></tr></thead>
+          <tbody>
+            <tr><td style="font-weight: 500">Alex Ramirez</td><td>alex.ramirez@dextr.ai</td><td>Sales rep</td><td>Sep 2026</td><td style="text-align: right">$605,000</td><td>Month 2 of 6</td><td>Yes</td><td>Yes</td><td>Connected</td></tr>
+            <tr><td style="font-weight: 500">Raghu Ramdas</td><td>raghu@dextr.ai</td><td>Sales rep</td><td>Sep 2026</td><td style="text-align: right">$605,000</td><td>Month 2 of 6</td><td>Yes</td><td>Yes</td><td>Connected</td></tr>
+            <tr><td style="font-weight: 500">Divya Arora</td><td>divya@dextr.ai</td><td>Sales rep</td><td>Oct 2026</td><td style="text-align: right">$605,000</td><td>Month 1 of 6</td><td>Yes</td><td>Yes</td><td>Connected</td></tr>
+            <tr><td style="font-weight: 500">Mubarak</td><td>mubarak@dextr.ai</td><td>Sales rep</td><td>Oct 2026</td><td style="text-align: right">$605,000</td><td>Month 1 of 6</td><td>Yes</td><td>Yes</td><td style="color: #8A3B00; font-weight: 600">No emails in 3 days</td></tr>
+            <tr><td style="font-weight: 500">Alex Woolsey</td><td>alex.woolsey@dextr.ai</td><td>Enterprise</td><td>Oct 2026</td><td style="text-align: right">$3,000,000</td><td>Month 1 of 6</td><td>No</td><td>Yes</td><td>Connected</td></tr>
+            <tr><td style="font-weight: 500">Sajid</td><td>sajid@dextr.ai</td><td>Leadership</td><td></td><td style="text-align: right"></td><td></td><td>No</td><td>No, team total only</td><td>Connected</td></tr>
+            <tr><td style="font-weight: 500">Angel</td><td>angel@dextr.ai</td><td>Leadership</td><td></td><td style="text-align: right"></td><td></td><td>No</td><td>No, team total only</td><td>Connected</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 40px">
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Stages</h2>
+        <p style="margin: 0; color: #4E555E">Chance of closing feeds Expected. Typical days to close decides each deal's timing status. HubSpot's own percentages are ignored.</p>
+        <table>
+          <thead><tr><th>Stage</th><th style="text-align: right">Chance of closing</th><th style="text-align: right">Typical days to close</th></tr></thead>
+          <tbody>
+            <sc-for list="{{stages}}" as="s" hint-placeholder-count="5">
+              <tr>
+                <td><label for="{{s.id}}">{{s.label}}</label></td>
+                <td style="text-align: right"><input id="{{s.id}}" type="number" min="0" max="100" value="{{s.val}}" onChange="{{s.change}}" style="width: 72px; min-height: 40px; padding: 6px 8px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; text-align: right; background: #FFFFFF; color: #1C1F23"> %</td>
+                <td style="text-align: right"><sc-if value="{{s.hasDays}}" hint-placeholder-val="{{ true }}"><input aria-label="{{s.daysLabel}}" type="number" min="1" value="{{s.days}}" onChange="{{s.changeDays}}" style="width: 72px; min-height: 40px; padding: 6px 8px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; text-align: right; background: #FFFFFF; color: #1C1F23"> days</sc-if><sc-if value="{{s.noDays}}" hint-placeholder-val="{{ false }}"><span style="color: #4E555E">Not used</span></sc-if></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Timing status</h2>
+        <p style="margin: 0; color: #4E555E">Chance a deal lands this month, by its timing status.</p>
+        <table>
+          <thead><tr><th>Status</th><th style="text-align: right">Lands this month</th></tr></thead>
+          <tbody>
+            <sc-for list="{{timing}}" as="t" hint-placeholder-count="8">
+              <tr><td><label for="{{t.id}}">{{t.label}}</label></td><td style="text-align: right"><input id="{{t.id}}" type="number" min="0" max="100" value="{{t.val}}" onChange="{{t.change}}" style="width: 72px; min-height: 40px; padding: 6px 8px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; text-align: right; background: #FFFFFF; color: #1C1F23"> %</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Ramp targets</h2>
+        <p style="margin: 0; color: #4E555E">Monthly ACV target by how many months someone has been on the team.</p>
+        <table>
+          <thead><tr><th>Ramp month</th><th style="text-align: right">Sales rep</th><th style="text-align: right">Enterprise</th></tr></thead>
+          <tbody>
+            <tr><td>Month 1</td><td style="text-align: right">$36,000</td><td style="text-align: right">$180,000</td></tr>
+            <tr><td>Month 2</td><td style="text-align: right">$40,000</td><td style="text-align: right">$200,000</td></tr>
+            <tr><td>Month 3</td><td style="text-align: right">$44,000</td><td style="text-align: right">$220,000</td></tr>
+            <tr><td>Month 4</td><td style="text-align: right">$48,000</td><td style="text-align: right">$240,000</td></tr>
+            <tr><td>Month 5</td><td style="text-align: right">$52,000</td><td style="text-align: right">$260,000</td></tr>
+            <tr><td>Month 6 onward</td><td style="text-align: right">$55,000</td><td style="text-align: right">$275,000</td></tr>
+            <tr><td style="font-weight: 600">First 12 months</td><td style="text-align: right; font-weight: 600">$605,000</td><td style="text-align: right; font-weight: 600">$3,025,000</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Funnel baselines</h2>
+        <p style="margin: 0; color: #4E555E">What each rep's funnel is compared against on Home.</p>
+        <table>
+          <thead><tr><th>Step</th><th style="text-align: right">Baseline</th></tr></thead>
+          <tbody>
+            <sc-for list="{{bases}}" as="b" hint-placeholder-count="4">
+              <tr><td><label for="{{b.id}}">{{b.label}}</label></td><td style="text-align: right"><input id="{{b.id}}" type="number" min="0" max="100" value="{{b.val}}" onChange="{{b.change}}" style="width: 72px; min-height: 40px; padding: 6px 8px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; text-align: right; background: #FFFFFF; color: #1C1F23"> %</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Rules</h2>
+        <table>
+          <tbody>
+            <tr><td>Who can mark a deal Pushed / inactive</td><td style="text-align: right">The deal owner, plus admins</td></tr>
+            <tr><td>Marked Pushed / inactive automatically after</td><td style="text-align: right">30 days with no activity</td></tr>
+            <tr><td>Deal with no Amount in HubSpot counted at</td><td style="text-align: right">$300 a month</td></tr>
+            <tr><td>Last touch warning levels</td><td style="text-align: right">3, 7, 10 days</td></tr>
+            <tr><td>Time zone for all dates</td><td style="text-align: right">US Pacific</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      p: { qo: 10, ds: 20, dh: 40, ng: 60, cs: 90 },
+      d: { dh: 30, ng: 12, cs: 10 },
+      t: { op: 100, fw: 50, ln: 0, pp: 50, st: 25, pi: 0, eq: 10, ed: 25 },
+      b: { ac: 75, cq: 10, qd: 40, dc: 33 },
+      saved: true
+    };
+  }
+  renderVals() {
+    var self = this;
+    var setter = function (group, key) {
+      return function (e) {
+        var next = Object.assign({}, self.state[group]); next[key] = e.target.value;
+        var patch = { saved: false }; patch[group] = next; self.setState(patch);
+      };
+    };
+    var mk = function (group, key, label) {
+      return { id: group + '-' + key, label: label, val: self.state[group][key], change: setter(group, key) };
+    };
+    var st = function (key, label) {
+      var row = mk('p', key, label);
+      var has = self.state.d[key] !== undefined;
+      row.hasDays = has; row.noDays = !has;
+      row.days = has ? self.state.d[key] : '';
+      row.daysLabel = 'Typical days to close, ' + label;
+      row.changeDays = has ? setter('d', key) : null;
+      return row;
+    };
+    return {
+      stages: [st('qo', 'Qualified Opp'), st('ds', 'Demo Scheduled'), st('dh', 'Demo Held'), st('ng', 'Negotiations'), st('cs', 'Contract Sent')],
+      timing: [mk('t', 'op', 'On pace'), mk('t', 'fw', 'First week next month'), mk('t', 'ln', 'Later next month'), mk('t', 'pp', 'Past pace'), mk('t', 'st', 'Stalled'), mk('t', 'pi', 'Pushed / inactive'), mk('t', 'eq', 'Early: Qualified Opp'), mk('t', 'ed', 'Early: Demo Scheduled')],
+      bases: [mk('b', 'ac', 'Attempted to connected'), mk('b', 'cq', 'Connected to qualified'), mk('b', 'qd', 'Qualified to demo booked'), mk('b', 'dc', 'Demo held to closed')],
+      saveLabel: this.state.saved ? 'Saved' : 'Save changes',
+      save: function () { self.setState({ saved: true }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

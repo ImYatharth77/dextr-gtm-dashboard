@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dextr GTM, Activity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2149A8}a:hover{color:#163577}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;text-align:left;padding:10px 12px;border-bottom:1px solid #D9DCE1;color:#4E555E;white-space:nowrap}
+td{text-align:left;padding:10px 12px;border-bottom:1px solid #ECEEF1;vertical-align:top}
+</style>
+</helmet>
+<div style="font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif; color: #1C1F23; background: #FBFBF9; font-variant-numeric: tabular-nums; font-size: 15px; line-height: 1.45; min-height: 100vh">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 32px">
+
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-bottom: 16px; border-bottom: 1px solid #D9DCE1">
+      <div style="font-weight: 600; font-size: 17px; margin-right: 12px">Dextr GTM</div>
+      <a href="Main.dc.html" style="text-decoration: none; padding: 10px 0">Home</a>
+      <a href="Rigor.dc.html" style="color: #1C1F23; font-weight: 600; text-decoration: none; border-bottom: 2px solid #2149A8; padding: 10px 0">Activity</a>
+      <a href="Pipeline.dc.html" style="text-decoration: none; padding: 10px 0">Pipeline</a>
+      <a href="Account.dc.html" style="text-decoration: none; padding: 10px 0">Accounts</a>
+      <a href="Settings.dc.html" style="text-decoration: none; padding: 10px 0">Settings</a>
+      <div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px"><span style="color: #5A6169; font-size: 13px">Sample data. Last synced 6:42 AM PT, Fri Oct 16. All times Pacific</span><button type="button" aria-label="Refresh data from HubSpot and Aircall now" style="min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid #2149A8; background: #FFFFFF; color: #2149A8; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2149A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 4v5h-5"></path></svg>Refresh now</button></div>
+    </nav>
+
+    <section style="display: flex; flex-direction: column; gap: 16px">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 600">Activity</h1>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end">
+        <div style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; max-width: 360px">
+          <label for="lead-search" style="color: #4E555E; font-size: 13px">Search</label>
+          <input id="lead-search" type="search" placeholder="Deal or company name" style="min-height: 44px; padding: 8px 12px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; background: #FFFFFF; color: #1C1F23">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="owner-filter" style="color: #4E555E; font-size: 13px">Owner</label>
+          <select id="owner-filter" value="{{ownerVal}}" onChange="{{onOwner}}" style="min-height: 44px; padding: 8px 12px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; background: #FFFFFF; color: #1C1F23">
+            <sc-for list="{{ownerOpts}}" as="o" hint-placeholder-count="7"><option value="{{o.v}}">{{o.label}}</option></sc-for>
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="stage-filter" style="color: #4E555E; font-size: 13px">Stage</label>
+          <select id="stage-filter" value="{{stageVal}}" onChange="{{onStage}}" style="min-height: 44px; padding: 8px 12px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; background: #FFFFFF; color: #1C1F23">
+            <sc-for list="{{stageOpts}}" as="o" hint-placeholder-count="7"><option value="{{o.v}}">{{o.label}}</option></sc-for>
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="sort-by" style="color: #4E555E; font-size: 13px">Sort by</label>
+          <select id="sort-by" value="{{sortVal}}" onChange="{{onSort}}" style="min-height: 44px; padding: 8px 12px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; background: #FFFFFF; color: #1C1F23">
+            <option value="recent">Most recent activity</option>
+            <option value="stale">Longest since last touch</option>
+            <option value="value">Deal value, high to low</option>
+            <option value="name">Company name, A to Z</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px">
+        <div role="group" aria-label="Days since last touch" style="display: flex; flex-wrap: wrap; gap: 6px">
+          <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+            <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.pressed}}" style="{{f.style}}">{{f.label}}</button>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; color: #4E555E; font-size: 13px; margin-left: auto">
+          <span><span style="display: inline-block; width: 10px; height: 10px; background: #FBE7C6; border: 1px solid #C98A2E; margin-right: 6px"></span>4 to 7 days</span>
+          <span><span style="display: inline-block; width: 10px; height: 10px; background: #F6CDB0; border: 1px solid #B4561C; margin-right: 6px"></span>8 to 10 days</span>
+          <span><span style="display: inline-block; width: 10px; height: 10px; background: #E9A7A0; border: 1px solid #8E2A22; margin-right: 6px"></span>Over 10 days</span>
+        </div>
+      </div>
+
+      <div style="color: #4E555E">{{countLabel}}. Click a deal to see its recent activity, then click any item to see what was said or sent. Days since last touch are counted on Pacific time.</div>
+
+      <div style="overflow-x: auto">
+        <div style="min-width: 1080px; border-top: 1px solid #D9DCE1">
+          <div style="display: grid; grid-template-columns: 28px minmax(230px, 2.2fr) minmax(140px, 1.1fr) minmax(110px, 1fr) minmax(250px, 2.4fr) 90px minmax(150px, 1.3fr); gap: 12px; padding: 10px 12px; color: #4E555E; font-weight: 500; border-bottom: 1px solid #D9DCE1">
+            <div></div><div>Deal</div><div>Stage</div><div>Owner</div><div>Last activity</div><div style="text-align: right">Days since</div><div>Next step</div>
+          </div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+            <div>
+              <button type="button" onClick="{{r.toggle}}" aria-expanded="{{r.expanded}}" style="{{r.rowStyle}}">
+                <span aria-hidden="true" style="{{r.chevStyle}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4E555E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span>
+                <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; color: #163577">{{r.account}}</span><span style="color: #8A3B00; font-size: 13px; font-weight: 500">{{r.flags}}</span></span>
+                <span style="display: flex; flex-direction: column; gap: 2px"><span>{{r.stage}}</span><span style="color: #4E555E; font-size: 13px">{{r.value}}</span><span style="{{r.timingStyle}}">{{r.timing}}</span></span>
+                <span>{{r.owner}}</span>
+                <span style="color: #3E444B">{{r.last}}</span>
+                <span style="text-align: right"><span style="{{r.dayStyle}}">{{r.days}}</span></span>
+                <span style="{{r.nextStyle}}">{{r.next}}</span>
+              </button>
+              <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 12px 20px 52px; background: #F4F6FA; border-bottom: 1px solid #D9DCE1">
+                  <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+                    <div style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid #D9DCE1">
+                      <label for="{{r.ovId}}" style="font-weight: 600">October forecast</label>
+                      <select id="{{r.ovId}}" value="{{r.ovVal}}" onChange="{{r.onOv}}" style="min-height: 44px; max-width: 320px; padding: 8px 12px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; background: #FFFFFF; color: #1C1F23">
+                        <option value="rules">Follow the timing rules</option>
+                        <option value="pushed">Pushed / inactive</option>
+                      </select>
+                      <span style="color: #4E555E; font-size: 13px">{{r.ovNote}}</span>
+                    </div>
+                    <div style="font-weight: 600">Recent activity</div>
+                    <sc-for list="{{r.acts}}" as="a" hint-placeholder-count="4">
+                      <button type="button" onClick="{{a.pick}}" aria-pressed="{{a.pressed}}" style="{{a.style}}">
+                        <span style="color: #4E555E; font-size: 13px">{{a.when}}</span>
+                        <span><span style="font-weight: 600">{{a.type}}</span><span style="color: #3E444B">{{a.summary}}</span></span>
+                        <sc-if value="{{a.warn}}" hint-placeholder-val="{{ false }}"><span style="color: #8A3B00; font-size: 13px; font-weight: 500">{{a.warnText}}</span></sc-if>
+                      </button>
+                    </sc-for>
+                    <a href="Account.dc.html" style="margin-top: 6px; padding: 10px 0">Open full account page</a>
+                  </div>
+                  <div style="flex: 2 1 460px; min-width: 0; background: #FFFFFF; border: 1px solid #D9DCE1; border-radius: 6px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+                    <div style="font-size: 17px; font-weight: 600">{{r.detail.title}}</div>
+                    <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px">
+                      <sc-for list="{{r.detail.meta}}" as="m" hint-placeholder-count="3">
+                        <div style="color: #4E555E">{{m.k}}</div><div>{{m.v}}</div>
+                      </sc-for>
+                    </div>
+                    <sc-if value="{{r.detail.hasBody}}" hint-placeholder-val="{{ true }}">
+                      <div style="border-top: 1px solid #ECEEF1; padding-top: 12px; white-space: pre-line; color: #26292E">{{r.detail.body}}</div>
+                    </sc-if>
+                  </div>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 600">Data checks</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 32px">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <h3 style="margin: 0; font-size: 16px; font-weight: 600">Calls synced to HubSpot, today</h3>
+          <div style="overflow-x: auto">
+            <table>
+              <thead><tr><th>Rep</th><th style="text-align: right">In Aircall</th><th style="text-align: right">In HubSpot</th><th style="text-align: right">Missing</th></tr></thead>
+              <tbody>
+                <tr><td>Alex Ramirez</td><td style="text-align: right">96</td><td style="text-align: right">96</td><td style="text-align: right">0</td></tr>
+                <tr><td>Raghu</td><td style="text-align: right">88</td><td style="text-align: right">88</td><td style="text-align: right">0</td></tr>
+                <tr><td>Divya</td><td style="text-align: right">71</td><td style="text-align: right">63</td><td style="text-align: right; color: #8A3B00; font-weight: 600">8</td></tr>
+                <tr><td>Mubarak</td><td style="text-align: right">64</td><td style="text-align: right">35</td><td style="text-align: right; color: #8A3B00; font-weight: 600">29</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <h3 style="margin: 0; font-size: 16px; font-weight: 600">Emails logged in HubSpot, last 3 working days</h3>
+          <div style="overflow-x: auto">
+            <table>
+              <thead><tr><th>Rep</th><th style="text-align: right">Emails logged</th><th style="text-align: right">Open deals</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Alex Ramirez</td><td style="text-align: right">41</td><td style="text-align: right">9</td><td>Looks fine</td></tr>
+                <tr><td>Raghu</td><td style="text-align: right">33</td><td style="text-align: right">8</td><td>Looks fine</td></tr>
+                <tr><td>Divya</td><td style="text-align: right">12</td><td style="text-align: right">5</td><td>Looks fine</td></tr>
+                <tr><td>Mubarak</td><td style="text-align: right">0</td><td style="text-align: right">4</td><td style="color: #8A3B00; font-weight: 600">Check Gmail connection</td></tr>
+                <tr><td>Alex Woolsey</td><td style="text-align: right">18</td><td style="text-align: right">3</td><td>Looks fine</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { min: 0, sort: 'recent', owner: 'all', stage: 'open', open: 'seabreeze', sel: 1, pushed: { maple: 'Alex Ramirez, Oct 9, 2:15 PM PT' } };
+  }
+  renderVals() {
+    var self = this;
+    var dana = 'dana@seabreezeinn.com';
+    var leads = [
+      { id: 'seabreeze', account: 'Seabreeze Inn and Suites', stage: 'Demo Held', owner: 'Raghu', value: 7200, days: 8, next: '', flags: 'No next step', acts: [
+        { when: 'Oct 8, 4:12 PM', type: 'Call', summary: ', Raghu, went to voicemail, 0:41', title: 'Outbound call to Dana Whitfield', meta: [['Rep', 'Raghu'], ['Outcome', 'Went to voicemail'], ['Duration', '0:41'], ['Logged in HubSpot', 'Yes'], ['Recording', 'Available in Aircall']] },
+        { when: 'Oct 6, 11:05 AM', type: 'Email', summary: ', Raghu: Recap and pricing for both properties', title: 'Recap and pricing for both properties', meta: [['From', 'raghu@dextr.ai'], ['To', dana], ['Sent', 'Oct 6, 11:05 AM PT']], body: 'Hi Dana,\n\nThanks again for your time on Thursday. As promised, here is the summary for both Seabreeze properties: the voice agent answers every call around the clock, takes reservations straight into your property management system, and hands off to the front desk whenever a guest asks for a person.\n\nPricing is $300 per property per month, so $600 a month for both, with no setup fee.\n\nWould next Tuesday work for a quick call with your team to go over any questions?\n\nBest,\nRaghu' },
+        { when: 'Oct 6, 10:30 AM', type: 'Call', summary: ', Raghu, connected, 6:12', warn: 'In Aircall but not logged in HubSpot', title: 'Outbound call to Dana Whitfield', meta: [['Rep', 'Raghu'], ['Outcome', 'Connected'], ['Duration', '6:12'], ['Logged in HubSpot', 'No, found only in Aircall'], ['Recording', 'Available in Aircall']] },
+        { when: 'Oct 4, 1:00 PM', type: 'Meeting', summary: ', Raghu and Sajid: product demo, 45 min', title: 'Product demo', meta: [['Attendees', 'Raghu, Sajid, Dana Whitfield'], ['Length', '45 minutes'], ['Recorded', 'Fathom']], body: 'Notes: Dana wants the agent to handle late check-in questions and parking. Asked whether it can take calls in Spanish. Decision maker is Dana plus the owner, who joins the next call.' },
+        { when: 'Oct 2, 9:20 AM', type: 'Email', summary: ', Raghu: Confirming Thursday\u2019s demo', title: 'Confirming Thursday\u2019s demo', meta: [['From', 'raghu@dextr.ai'], ['To', dana], ['Sent', 'Oct 2, 9:20 AM PT']], body: 'Hi Dana,\n\nJust confirming our demo this Thursday at 1 PM Eastern. Our CEO Sajid will join to walk through how the agent handles reservations.\n\nSee you then,\nRaghu' }
+      ] },
+      { id: 'copper', account: 'Copper Mesa Hotel Group (14 properties)', stage: 'Contract Sent', owner: 'Alex Woolsey', value: 151200, days: 11, next: '', flags: 'No next step', acts: [
+        { when: 'Oct 5, 3:00 PM', type: 'Meeting', summary: ', Alex Woolsey: contract walkthrough, 30 min', title: 'Contract walkthrough', meta: [['Attendees', 'Alex Woolsey, VP of Operations, Head of Revenue'], ['Length', '30 minutes']], body: 'Notes: legal is reviewing the data processing terms. They want a 60-day pilot across 3 properties before the full rollout.' },
+        { when: 'Oct 3, 10:15 AM', type: 'Email', summary: ', Alex Woolsey: Agreement for review', title: 'Agreement for review', meta: [['From', 'alex.woolsey@dextr.ai'], ['To', 'VP of Operations, Copper Mesa'], ['Sent', 'Oct 3, 10:15 AM PT'], ['Attachment', 'Dextr_CopperMesa_Agreement.pdf']], body: 'Hi team,\n\nAttached is the agreement covering all 14 properties at the group rate we discussed. Happy to walk your legal team through it.\n\nAlex' },
+        { when: 'Sep 30, 2:00 PM', type: 'Call', summary: ', Alex Woolsey, connected, 22:14', title: 'Outbound call', meta: [['Rep', 'Alex Woolsey'], ['Outcome', 'Connected'], ['Duration', '22:14'], ['Logged in HubSpot', 'Yes']] }
+      ] },
+      { id: 'sunset', account: 'Sunset Palms Hotel', stage: 'Qualified Opp', owner: 'Raghu', value: 3600, days: 9, next: '', flags: 'No next step', acts: [
+        { when: 'Oct 7, 11:40 AM', type: 'Call', summary: ', Raghu, went to voicemail, 0:35', title: 'Outbound call', meta: [['Rep', 'Raghu'], ['Outcome', 'Went to voicemail'], ['Duration', '0:35'], ['Logged in HubSpot', 'Yes']] },
+        { when: 'Oct 2, 2:10 PM', type: 'Call', summary: ', Raghu, connected, 5:48', title: 'Outbound call', meta: [['Rep', 'Raghu'], ['Outcome', 'Connected'], ['Duration', '5:48'], ['Logged in HubSpot', 'Yes']] }
+      ] },
+      { id: 'bluewater', account: 'Bluewater Motor Inn', stage: 'Demo Held', owner: 'Mubarak', value: 0, days: 13, next: '', flags: 'No follow-up after demo, no next step, no amount', acts: [
+        { when: 'Oct 3, 11:00 AM', type: 'Meeting', summary: ', Mubarak and Sajid: product demo, 40 min', title: 'Product demo', meta: [['Attendees', 'Mubarak, Sajid, owner of Bluewater'], ['Length', '40 minutes']], body: 'Notes: no notes logged.' },
+        { when: 'Oct 1, 4:30 PM', type: 'Call', summary: ', Mubarak, connected, 3:40', warn: 'In Aircall but not logged in HubSpot', title: 'Outbound call', meta: [['Rep', 'Mubarak'], ['Outcome', 'Connected'], ['Duration', '3:40'], ['Logged in HubSpot', 'No, found only in Aircall']] }
+      ] },
+      { id: 'gull', account: 'Gull Harbor Inn', stage: 'Closed Won', owner: 'Alex Ramirez', value: 3600, days: 7, next: 'Handed to onboarding', flags: '', acts: [
+        { when: 'Oct 9, 3:40 PM', type: 'Stage change', summary: ', Alex Ramirez moved the deal to Closed Won', title: 'Stage change', meta: [['By', 'Alex Ramirez'], ['From', 'Contract Sent'], ['To', 'Closed Won'], ['ARR', '$3,600']] },
+        { when: 'Oct 9, 3:30 PM', type: 'Email', summary: ', Alex Ramirez: Welcome to Dextr', title: 'Welcome to Dextr', meta: [['From', 'alex.ramirez@dextr.ai'], ['To', 'owner, Gull Harbor Inn'], ['Sent', 'Oct 9, 3:30 PM PT']], body: 'Hi,\n\nThanks for signing. Our onboarding team will reach out tomorrow to schedule setup.\n\nAlex' }
+      ] },
+      { id: 'oldmill', account: 'Old Mill Inn', stage: 'Negotiations', owner: 'Sajid', value: 3600, days: 7, next: '', flags: 'No next step', acts: [
+        { when: 'Oct 9, 5:20 PM', type: 'Email', summary: ', Sajid: Re: month-to-month option', title: 'Re: month-to-month option', meta: [['From', 'sajid@dextr.ai'], ['To', 'owner, Old Mill Inn'], ['Sent', 'Oct 9, 5:20 PM PT']], body: 'Hi,\n\nYes, we can start month to month for the first quarter. Let me know and I will send the agreement over.\n\nSajid' }
+      ] },
+      { id: 'riverbend', account: 'Riverbend Motel', stage: 'Closed Lost', owner: 'Divya', value: 3600, days: 10, next: 'None, deal lost', flags: '', acts: [
+        { when: 'Oct 6, 2:20 PM', type: 'Stage change', summary: ', Divya moved the deal to Closed Lost', title: 'Stage change', meta: [['By', 'Divya'], ['From', 'Demo Held'], ['To', 'Closed Lost'], ['Reason', 'Went with another provider']] },
+        { when: 'Oct 6, 2:05 PM', type: 'Call', summary: ', Divya, connected, 2:15', title: 'Outbound call', meta: [['Rep', 'Divya'], ['Outcome', 'Connected'], ['Duration', '2:15'], ['Logged in HubSpot', 'Yes']] }
+      ] },
+      { id: 'saltgrass', account: 'Saltgrass Resort', stage: 'Demo Held', owner: 'Alex Ramirez', value: 3600, days: 5, next: 'Follow-up call Oct 17', flags: '', acts: [
+        { when: 'Oct 11, 9:45 AM', type: 'Email', summary: ', Alex Ramirez: Next steps after our demo', title: 'Next steps after our demo', meta: [['From', 'alex.ramirez@dextr.ai'], ['To', 'general manager, Saltgrass'], ['Sent', 'Oct 11, 9:45 AM PT']], body: 'Hi,\n\nGreat speaking with you on Wednesday. I have put a call on the calendar for Friday the 17th to go over the setup timeline.\n\nAlex' }
+      ] },
+      { id: 'pine', account: 'Pine Hollow Cabins', stage: 'Demo Scheduled', owner: 'Divya', value: 3600, days: 4, next: 'Demo Oct 20', flags: '', acts: [
+        { when: 'Oct 12, 2:30 PM', type: 'Email', summary: ', Divya: Your demo on October 20', title: 'Your demo on October 20', meta: [['From', 'divya@dextr.ai'], ['To', 'owner, Pine Hollow'], ['Sent', 'Oct 12, 2:30 PM PT']], body: 'Hi,\n\nLooking forward to showing you Dextr on the 20th. The invite has a link to join.\n\nDivya' }
+      ] },
+      { id: 'driftwood', account: 'Driftwood Suites', stage: 'Demo Scheduled', owner: 'Raghu', value: 3600, days: 3, next: 'Demo Oct 19', flags: '', acts: [
+        { when: 'Oct 13, 10:20 AM', type: 'Call', summary: ', Raghu, connected, 7:05', title: 'Outbound call', meta: [['Rep', 'Raghu'], ['Outcome', 'Connected'], ['Duration', '7:05'], ['Logged in HubSpot', 'Yes']] }
+      ] },
+      { id: 'cedar', account: 'Cedar Point Lodge', stage: 'Demo Held', owner: 'Mubarak', value: 0, days: 2, next: '', flags: 'No follow-up after demo, no next step, no amount', acts: [
+        { when: 'Oct 14, 1:00 PM', type: 'Meeting', summary: ', Mubarak and Sajid: product demo, 35 min', title: 'Product demo', meta: [['Attendees', 'Mubarak, Sajid, front office manager'], ['Length', '35 minutes']], body: 'Notes: interested, wants pricing for both locations.' }
+      ] },
+      { id: 'harbor', account: 'Harbor Light Lodge', stage: 'Negotiations', owner: 'Alex Ramirez', value: 7200, days: 2, next: 'Call Oct 19', flags: '', acts: [
+        { when: 'Oct 14, 4:05 PM', type: 'Email', summary: ', Alex Ramirez: Re: annual billing option', title: 'Re: annual billing option', meta: [['From', 'alex.ramirez@dextr.ai'], ['To', 'owner, Harbor Light'], ['Sent', 'Oct 14, 4:05 PM PT']], body: 'Hi,\n\nAnnual billing is available. I will bring the numbers to our call on Monday.\n\nAlex' },
+        { when: 'Oct 13, 11:30 AM', type: 'Call', summary: ', Alex Ramirez, connected, 8:02', title: 'Outbound call', meta: [['Rep', 'Alex Ramirez'], ['Outcome', 'Connected'], ['Duration', '8:02'], ['Logged in HubSpot', 'Yes']] }
+      ] },
+      { id: 'laurel', account: 'Laurel Ridge Bed and Breakfast', stage: 'Qualified Opp', owner: 'Divya', value: 3600, days: 1, next: 'Demo Oct 21', flags: '', acts: [
+        { when: 'Oct 15, 10:50 AM', type: 'Call', summary: ', Divya, connected, 5:20', title: 'Outbound call', meta: [['Rep', 'Divya'], ['Outcome', 'Connected'], ['Duration', '5:20'], ['Logged in HubSpot', 'Yes']] }
+      ] },
+      { id: 'maple', account: 'Maple Bluff Inn', stage: 'Demo Held', owner: 'Alex Ramirez', value: 3000, days: 7, next: 'Call Nov 15', flags: '', acts: [
+        { when: 'Oct 9, 2:10 PM', type: 'Email', summary: ', Alex Ramirez: Reconnecting in November', title: 'Reconnecting in November', meta: [['From', 'alex.ramirez@dextr.ai'], ['To', 'owner, Maple Bluff Inn'], ['Sent', 'Oct 9, 2:10 PM PT']], body: 'Hi,\n\nUnderstood, the season is busy. I will reach out again on November 15 as you suggested.\n\nAlex' }
+      ] },
+      { id: 'riverstone', account: 'Riverstone Cabins', stage: 'Negotiations', owner: 'Divya', value: 3600, days: 34, next: '', flags: 'No next step', acts: [
+        { when: 'Sep 12, 11:20 AM', type: 'Call', summary: ', Divya, connected, 4:48', title: 'Outbound call', meta: [['Rep', 'Divya'], ['Outcome', 'Connected'], ['Duration', '4:48'], ['Logged in HubSpot', 'Yes']] }
+      ] }
+    ];
+    var timingMap = { seabreeze: 'First week next month', copper: 'Stalled', sunset: 'Early: Qualified Opp', bluewater: 'On pace', oldmill: 'Past pace', saltgrass: 'First week next month', pine: 'Early: Demo Scheduled', driftwood: 'Early: Demo Scheduled', cedar: 'Later next month', harbor: 'On pace', laurel: 'Early: Qualified Opp', gull: 'Closed', riverbend: 'Closed', maple: 'Demo Held, past pace', riverstone: 'Past pace' };
+
+    var btn = function (on) {
+      return 'min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid ' + (on ? '#2149A8' : '#C9CDD3') + '; background: ' + (on ? '#2149A8' : '#FFFFFF') + '; color: ' + (on ? '#FFFFFF' : '#1C1F23');
+    };
+    var dayStyle = function (d) {
+      var base = 'display: inline-block; min-width: 36px; padding: 2px 8px; border-radius: 4px; text-align: center; ';
+      if (d > 10) return base + 'background: #E9A7A0; color: #4A0F0A; font-weight: 600';
+      if (d > 7) return base + 'background: #F6CDB0; color: #4A1E05; font-weight: 600';
+      if (d > 3) return base + 'background: #FBE7C6; color: #4A2A0E; font-weight: 500';
+      return base + 'color: #1C1F23';
+    };
+    var filters = [[0, 'All'], [3, 'More than 3 days'], [7, 'More than 7 days'], [10, 'More than 10 days']].map(function (f) {
+      var on = self.state.min === f[0];
+      return { label: f[1], pressed: on ? 'true' : 'false', style: btn(on), pick: function () { self.setState({ min: f[0] }); } };
+    });
+    var ownerOpts = [['all', 'All owners'], ['Alex Ramirez', 'Alex Ramirez'], ['Raghu', 'Raghu'], ['Divya', 'Divya'], ['Mubarak', 'Mubarak'], ['Alex Woolsey', 'Alex Woolsey'], ['Sajid', 'Sajid']].map(function (o) { return { v: o[0], label: o[1] }; });
+    var stageOpts = [['open', 'All open deals'], ['Qualified Opp', 'Qualified Opp'], ['Demo Scheduled', 'Demo Scheduled'], ['Demo Held', 'Demo Held'], ['Negotiations', 'Negotiations'], ['Contract Sent', 'Contract Sent'], ['Closed Won', 'Closed Won'], ['Closed Lost', 'Closed Lost'], ['all', 'All deals, including closed']].map(function (o) { return { v: o[0], label: o[1] }; });
+
+    var st = this.state;
+    var shown = leads.filter(function (l) {
+      return l.days > st.min && (st.owner === 'all' || l.owner === st.owner) && (st.stage === 'all' || (st.stage === 'open' ? (l.stage !== 'Closed Won' && l.stage !== 'Closed Lost') : l.stage === st.stage));
+    });
+    var sorters = {
+      recent: function (a, b) { return a.days - b.days; },
+      stale: function (a, b) { return b.days - a.days; },
+      value: function (a, b) { return b.value - a.value; },
+      name: function (a, b) { return a.account.localeCompare(b.account); }
+    };
+    shown.sort(sorters[st.sort]);
+
+    var timingOf = function (l) {
+      if (st.pushed[l.id]) return 'Pushed / inactive';
+      if (l.days > 30 && l.stage !== 'Closed Won' && l.stage !== 'Closed Lost') return 'Pushed / inactive';
+      return timingMap[l.id] === 'Demo Held, past pace' ? 'Past pace' : timingMap[l.id];
+    };
+    var timingStyleOf = function (l) {
+      var t = timingOf(l);
+      if (t === 'Pushed / inactive') return 'color: #3E444B; font-size: 13px; font-weight: 600';
+      if (t === 'Stalled' || t === 'Past pace') return 'color: #8A3B00; font-size: 13px; font-weight: 500';
+      if (t === 'On pace') return 'color: #1D5A3A; font-size: 13px; font-weight: 500';
+      return 'color: #4E555E; font-size: 13px';
+    };
+    var ovNoteOf = function (l) {
+      if (st.pushed[l.id]) return 'Marked by ' + st.pushed[l.id] + '. Not counted in October.';
+      if (l.days > 30) return 'Marked automatically: no activity for 30+ days. Logging a call or email puts it back on the rules.';
+      return 'Timing status comes from the stage and days in stage. The deal owner can mark it pushed if the prospect asks to wait.';
+    };
+    var rows = shown.map(function (l) {
+      var open = st.open === l.id;
+      var last = l.acts[0];
+      var row = {
+        account: l.account, stage: l.stage, owner: l.owner, days: l.days, flags: l.flags,
+        value: l.value ? '$' + l.value.toLocaleString('en-US') + ' ARR' : 'No amount set',
+        last: last.type + last.summary + ', ' + last.when,
+        dayStyle: dayStyle(l.days),
+        next: l.next || 'None scheduled',
+        nextStyle: l.next ? '' : 'color: #8A3B00; font-weight: 500',
+        open: open, expanded: open ? 'true' : 'false',
+        timing: timingOf(l), timingStyle: timingStyleOf(l),
+        ovId: 'ov-' + l.id, ovVal: (st.pushed[l.id] || l.days > 30) ? 'pushed' : 'rules',
+        ovNote: ovNoteOf(l),
+        onOv: function (e) { var next = Object.assign({}, st.pushed); if (e.target.value === 'pushed') { next[l.id] = 'you, just now'; } else { delete next[l.id]; } self.setState({ pushed: next }); },
+        chevStyle: 'display: inline-flex; padding-top: 3px; transition: transform 120ms; transform: rotate(' + (open ? 90 : 0) + 'deg)',
+        rowStyle: 'display: grid; grid-template-columns: 28px minmax(230px, 2.2fr) minmax(140px, 1.1fr) minmax(110px, 1fr) minmax(250px, 2.4fr) 90px minmax(150px, 1.3fr); gap: 12px; width: 100%; min-height: 44px; padding: 12px; border: none; border-bottom: 1px solid #ECEEF1; font: inherit; color: #1C1F23; text-align: left; cursor: pointer; align-items: start; background: ' + (open ? '#E9EEF7' : 'transparent'),
+        toggle: function () { self.setState({ open: open ? null : l.id, sel: 0 }); },
+        acts: [], detail: { title: '', meta: [], body: '', hasBody: false }
+      };
+      if (open) {
+        var sel = Math.min(st.sel, l.acts.length - 1);
+        row.acts = l.acts.map(function (a, i) {
+          var on = i === sel;
+          return { when: a.when, type: a.type, summary: a.summary, warn: !!a.warn, warnText: a.warn || '', pressed: on ? 'true' : 'false',
+            style: 'display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; font: inherit; color: #1C1F23; cursor: pointer; border-radius: 6px; border: 1px solid ' + (on ? '#2149A8' : '#D9DCE1') + '; background: ' + (on ? '#FFFFFF' : '#F9FAFC'),
+            pick: function () { self.setState({ sel: i }); } };
+        });
+        var s = l.acts[sel];
+        row.detail = { title: s.title, meta: s.meta.map(function (m) { return { k: m[0], v: m[1] }; }), body: s.body || '', hasBody: !!s.body };
+      }
+      return row;
+    });
+
+    return {
+      filters: filters, rows: rows, ownerOpts: ownerOpts, stageOpts: stageOpts,
+      ownerVal: st.owner, stageVal: st.stage, sortVal: st.sort,
+      onOwner: function (e) { self.setState({ owner: e.target.value }); },
+      onStage: function (e) { self.setState({ stage: e.target.value }); },
+      onSort: function (e) { self.setState({ sort: e.target.value }); },
+      countLabel: shown.length + ' of ' + leads.length + ' deals shown'
+    };
+  }
+}
+</script>
+</body>
+</html>

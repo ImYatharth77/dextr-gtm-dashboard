@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dextr GTM, Pipeline and forecast</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2149A8}a:hover{color:#163577}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;text-align:right;padding:10px 12px;border-bottom:1px solid #D9DCE1;color:#4E555E;white-space:nowrap}
+td{text-align:right;padding:10px 12px;border-bottom:1px solid #ECEEF1;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+</style>
+</helmet>
+<div style="font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif; color: #1C1F23; background: #FBFBF9; font-variant-numeric: tabular-nums; font-size: 15px; line-height: 1.45; min-height: 100vh">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 36px">
+
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-bottom: 16px; border-bottom: 1px solid #D9DCE1">
+      <div style="font-weight: 600; font-size: 17px; margin-right: 12px">Dextr GTM</div>
+      <a href="Main.dc.html" style="text-decoration: none; padding: 10px 0">Home</a>
+      <a href="Rigor.dc.html" style="text-decoration: none; padding: 10px 0">Activity</a>
+      <a href="Pipeline.dc.html" style="color: #1C1F23; font-weight: 600; text-decoration: none; border-bottom: 2px solid #2149A8; padding: 10px 0">Pipeline</a>
+      <a href="Account.dc.html" style="text-decoration: none; padding: 10px 0">Accounts</a>
+      <a href="Settings.dc.html" style="text-decoration: none; padding: 10px 0">Settings</a>
+      <div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px"><span style="color: #5A6169; font-size: 13px">Sample data. Last synced 6:42 AM PT, Fri Oct 16. All times Pacific</span><button type="button" aria-label="Refresh data from HubSpot and Aircall now" style="min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid #2149A8; background: #FFFFFF; color: #2149A8; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2149A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 4v5h-5"></path></svg>Refresh now</button></div>
+    </nav>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 600">October forecast</h1>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px 48px; align-items: baseline">
+        <div><div style="color: #4E555E; font-size: 13px">Closed</div><div style="font-size: 28px; font-weight: 600">$122,400</div><div style="color: #4E555E; font-size: 13px">37% of target</div></div>
+        <div><div style="color: #4E555E; font-size: 13px">Expected by Oct 31</div><div style="font-size: 28px; font-weight: 600">$172,332</div><div style="color: #4E555E; font-size: 13px">52% of target</div></div>
+        <div><div style="color: #4E555E; font-size: 13px">Ceiling</div><div style="font-size: 28px; font-weight: 600">$309,600</div><div style="color: #4E555E; font-size: 13px">93% of target</div></div>
+        <div><div style="color: #4E555E; font-size: 13px">Team target</div><div style="font-size: 28px; font-weight: 600">$332,000</div></div>
+      </div>
+      <p style="margin: 0; color: #3E444B; max-width: 860px">Expected adds closed deals to every open deal's ACV times its stage probability and its chance of landing this month. Ceiling assumes every deal at Demo Held or later signs, unless it is pushed or inactive. HubSpot close dates are not used.</p>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 600">Forecast by rep</h2>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Rep</th><th style="text-align: left">Ramp month</th><th>October target</th><th>Closed</th><th>Expected</th><th>Expected vs target</th><th>Ceiling</th><th>Ceiling vs target</th></tr></thead>
+          <tbody>
+            <tr><td style="font-weight: 500">Alex Woolsey</td><td style="text-align: left">Month 1, enterprise</td><td>$180,000</td><td>$86,400</td><td style="font-weight: 600">$120,420</td><td>67%</td><td>$237,600</td><td>132%</td></tr>
+            <tr><td style="font-weight: 500">Alex Ramirez</td><td style="text-align: left">Month 2</td><td>$40,000</td><td>$18,000</td><td style="font-weight: 600">$23,040</td><td>58%</td><td>$28,800</td><td>72%</td></tr>
+            <tr><td style="font-weight: 500">Raghu Ramdas</td><td style="text-align: left">Month 2</td><td>$40,000</td><td>$10,800</td><td style="font-weight: 600">$18,936</td><td>47%</td><td>$25,200</td><td>63%</td></tr>
+            <tr><td style="font-weight: 500">Mubarak</td><td style="text-align: left">Month 1</td><td>$36,000</td><td>$0</td><td style="font-weight: 600">$1,440</td><td style="color: #8A3B00; font-weight: 600">4%</td><td>$7,200</td><td style="color: #8A3B00; font-weight: 600">20%</td></tr>
+            <tr><td style="font-weight: 500">Divya Arora</td><td style="text-align: left">Month 1</td><td>$36,000</td><td>$0</td><td style="font-weight: 600">$216</td><td style="color: #8A3B00; font-weight: 600">1%</td><td>$0</td><td style="color: #8A3B00; font-weight: 600">0%</td></tr>
+            <tr><td style="color: #4E555E">Leadership (Angel, Sajid)</td><td style="text-align: left; color: #4E555E">No target</td><td></td><td>$7,200</td><td style="font-weight: 600">$8,280</td><td></td><td>$10,800</td><td></td></tr>
+            <tr><td style="font-weight: 600">Company</td><td></td><td style="font-weight: 600">$332,000</td><td style="font-weight: 600">$122,400</td><td style="font-weight: 600">$172,332</td><td style="font-weight: 600">52%</td><td style="font-weight: 600">$309,600</td><td style="font-weight: 600">93%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Open deals and their timing</h2>
+        <div style="color: #4E555E">{{countLabel}}</div>
+      </div>
+      <div role="group" aria-label="Timing status" style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{filters}}" as="f" hint-placeholder-count="8">
+          <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.pressed}}" style="{{f.style}}">{{f.label}}</button>
+        </sc-for>
+      </div>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Deal</th><th style="text-align: left">Owner</th><th style="text-align: left">Stage</th><th>ACV</th><th>Entered stage</th><th>Days in stage</th><th style="text-align: left">Timing status</th><th>Lands this month</th><th>Stage probability</th><th>Expected</th><th>Ceiling</th></tr></thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+              <tr>
+                <td><a href="Rigor.dc.html">{{r.name}}</a></td>
+                <td style="text-align: left">{{r.owner}}</td>
+                <td style="text-align: left">{{r.stage}}</td>
+                <td><span>{{r.acv}}</span><sc-if value="{{r.noAmount}}" hint-placeholder-val="{{ false }}"><span style="display: block; color: #8A3B00; font-size: 12px">No amount, counted at $300/mo</span></sc-if></td>
+                <td>{{r.entered}}</td>
+                <td>{{r.days}}</td>
+                <td style="text-align: left"><span style="{{r.statusStyle}}">{{r.status}}</span></td>
+                <td>{{r.chance}}</td>
+                <td>{{r.prob}}</td>
+                <td style="font-weight: 600">{{r.expected}}</td>
+                <td>{{r.ceiling}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin: 0; color: #4E555E; font-size: 13px">On pace: entered stage plus typical days lands by month end. Past pace: longer than typical in stage. Stalled: more than double typical. Pushed / inactive: marked by the deal owner, or no activity for 30+ days. Typical days and percentages are set in Settings.</p>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 600">Open pipeline by stage</h2>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Stage</th><th>Deals</th><th>Pipeline ACV</th><th>Expected this month</th><th>Ceiling</th></tr></thead>
+          <tbody>
+            <sc-for list="{{stages}}" as="s" hint-placeholder-count="5">
+              <tr><td>{{s.stage}}</td><td>{{s.count}}</td><td>{{s.acv}}</td><td>{{s.expected}}</td><td>{{s.ceiling}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { f: 'all' };
+  }
+  renderVals() {
+    var self = this;
+    var money = function (x) { return '$' + Math.round(x).toLocaleString('en-US'); };
+    var deals = [
+      ['Copper Mesa Hotel Group (14 properties)', 'Alex Woolsey', 'Contract Sent', 151200, 'Sep 28', 18, 'Stalled', 0.25, 0.9, false],
+      ['Lakeview Grand', 'Raghu Ramdas', 'Contract Sent', 7200, 'Oct 12', 4, 'On pace', 1, 0.9, false],
+      ['Harbor Light Lodge', 'Alex Ramirez', 'Negotiations', 7200, 'Oct 10', 6, 'On pace', 1, 0.6, false],
+      ['Old Mill Inn', 'Sajid', 'Negotiations', 3600, 'Sep 25', 21, 'Past pace', 0.5, 0.6, false],
+      ['Riverstone Cabins', 'Divya Arora', 'Negotiations', 3600, 'Sep 8', 38, 'Pushed / inactive (no activity 30+ days)', 0, 0.6, false],
+      ['Bluewater Motor Inn', 'Mubarak', 'Demo Held', 3600, 'Oct 1', 15, 'On pace', 1, 0.4, true],
+      ['Seabreeze Inn and Suites', 'Raghu Ramdas', 'Demo Held', 7200, 'Oct 4', 12, 'First week next month', 0.5, 0.4, false],
+      ['Saltgrass Resort', 'Alex Ramirez', 'Demo Held', 3600, 'Oct 7', 9, 'First week next month', 0.5, 0.4, false],
+      ['Cedar Point Lodge', 'Mubarak', 'Demo Held', 3600, 'Oct 14', 2, 'Later next month', 0, 0.4, true],
+      ['Maple Bluff Inn', 'Alex Ramirez', 'Demo Held', 3000, 'Sep 14', 32, 'Pushed / inactive (marked by Alex Ramirez)', 0, 0.4, false],
+      ['Pine Hollow Cabins', 'Divya Arora', 'Demo Scheduled', 3600, 'Oct 11', 5, 'Early: Demo Scheduled', 0.25, 0.2, false],
+      ['Driftwood Suites', 'Raghu Ramdas', 'Demo Scheduled', 3600, 'Oct 12', 4, 'Early: Demo Scheduled', 0.25, 0.2, false],
+      ['Sunset Palms Hotel', 'Raghu Ramdas', 'Qualified Opp', 3600, 'Oct 2', 14, 'Early: Qualified Opp', 0.1, 0.1, false],
+      ['Laurel Ridge Bed and Breakfast', 'Divya Arora', 'Qualified Opp', 3600, 'Oct 14', 2, 'Early: Qualified Opp', 0.1, 0.1, false]
+    ];
+    var late = { 'Demo Held': 1, 'Negotiations': 1, 'Contract Sent': 1 };
+    var all = deals.map(function (d) {
+      var pushed = d[6].indexOf('Pushed') === 0;
+      var exp = d[3] * d[7] * d[8];
+      var ceil = late[d[2]] && !pushed ? d[3] : 0;
+      return { name: d[0], owner: d[1], stage: d[2], acvNum: d[3], entered: d[4], days: d[5], status: d[6], chanceNum: d[7], prob: Math.round(d[8] * 100) + '%', noAmount: d[9], expNum: exp, ceilNum: ceil, pushed: pushed };
+    });
+    var groupOf = function (s) {
+      if (s.indexOf('Pushed') === 0) return 'pushed';
+      if (s.indexOf('Early') === 0) return 'early';
+      return s;
+    };
+    var styleFor = function (s) {
+      var base = 'display: inline-block; padding: 2px 8px; border-radius: 4px; ';
+      if (s === 'On pace') return base + 'background: #DCEBDF; color: #143D22';
+      if (s === 'First week next month') return base + 'background: #E3E9F6; color: #172F66';
+      if (s === 'Past pace') return base + 'background: #FBE7C6; color: #4A2A0E';
+      if (s === 'Stalled') return base + 'background: #F6CDB0; color: #4A1E05';
+      if (s.indexOf('Pushed') === 0 || s === 'Later next month') return base + 'background: #E6E8EC; color: #2E3338';
+      return base + 'color: #3E444B';
+    };
+    var btn = function (on) {
+      return 'min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid ' + (on ? '#2149A8' : '#C9CDD3') + '; background: ' + (on ? '#2149A8' : '#FFFFFF') + '; color: ' + (on ? '#FFFFFF' : '#1C1F23');
+    };
+    var opts = [['all', 'All'], ['On pace', 'On pace'], ['First week next month', 'First week next month'], ['Past pace', 'Past pace'], ['Stalled', 'Stalled'], ['Later next month', 'Later next month'], ['pushed', 'Pushed / inactive'], ['early', 'Early stage']];
+    var filters = opts.map(function (o) {
+      var on = self.state.f === o[0];
+      return { label: o[1], pressed: on ? 'true' : 'false', style: btn(on), pick: function () { self.setState({ f: o[0] }); } };
+    });
+    var shown = all.filter(function (d) { return self.state.f === 'all' || groupOf(d.status) === self.state.f; });
+    var rows = shown.map(function (d) {
+      return { name: d.name, owner: d.owner, stage: d.stage, acv: money(d.acvNum), noAmount: d.noAmount, entered: d.entered, days: d.days, status: d.status, statusStyle: styleFor(d.status), chance: Math.round(d.chanceNum * 100) + '%', prob: d.prob, expected: money(d.expNum), ceiling: money(d.ceilNum) };
+    });
+    var order = ['Qualified Opp', 'Demo Scheduled', 'Demo Held', 'Negotiations', 'Contract Sent'];
+    var stages = order.map(function (s) {
+      var g = all.filter(function (d) { return d.stage === s; });
+      var sum = function (k) { return g.reduce(function (a, d) { return a + d[k]; }, 0); };
+      return { stage: s, count: g.length, acv: money(sum('acvNum')), expected: money(sum('expNum')), ceiling: money(sum('ceilNum')) };
+    });
+    var t = function (k) { return all.reduce(function (a, d) { return a + d[k]; }, 0); };
+    stages.push({ stage: 'Total', count: all.length, acv: money(t('acvNum')), expected: money(t('expNum')), ceiling: money(t('ceilNum')) });
+    return { filters: filters, rows: rows, stages: stages, countLabel: shown.length + ' of ' + all.length + ' open deals shown' };
+  }
+}
+</script>
+</body>
+</html>

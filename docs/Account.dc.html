@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dextr GTM, Account timeline</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2149A8}a:hover{color:#163577}
+</style>
+</helmet>
+<div style="font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif; color: #1C1F23; background: #FBFBF9; font-variant-numeric: tabular-nums; font-size: 15px; line-height: 1.45; min-height: 100vh">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 32px">
+
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-bottom: 16px; border-bottom: 1px solid #D9DCE1">
+      <div style="font-weight: 600; font-size: 17px; margin-right: 12px">Dextr GTM</div>
+      <a href="Main.dc.html" style="text-decoration: none; padding: 10px 0">Home</a>
+      <a href="Rigor.dc.html" style="text-decoration: none; padding: 10px 0">Activity</a>
+      <a href="Pipeline.dc.html" style="text-decoration: none; padding: 10px 0">Pipeline</a>
+      <a href="Account.dc.html" style="color: #1C1F23; font-weight: 600; text-decoration: none; border-bottom: 2px solid #2149A8; padding: 10px 0">Accounts</a>
+      <a href="Settings.dc.html" style="text-decoration: none; padding: 10px 0">Settings</a>
+      <div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px"><span style="color: #5A6169; font-size: 13px">Sample data. Timeline pulled live when opened. All times Pacific</span><button type="button" aria-label="Refresh data from HubSpot and Aircall now" style="min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid #2149A8; background: #FFFFFF; color: #2149A8; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2149A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 4v5h-5"></path></svg>Refresh now</button></div>
+    </nav>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <label for="acct-search" style="color: #4E555E; font-size: 13px">Find an account</label>
+      <input id="acct-search" type="search" placeholder="Search by company name" style="min-height: 44px; max-width: 420px; padding: 8px 12px; border: 1px solid #C9CDD3; border-radius: 6px; font: inherit; background: #FFFFFF; color: #1C1F23">
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 16px">
+      <div>
+        <h1 style="margin: 0; font-size: 28px; font-weight: 600">Seabreeze Inn and Suites</h1>
+        <div style="color: #4E555E">2 properties. Myrtle Beach, SC. Main contact Dana Whitfield, General Manager</div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border-top: 1px solid #D9DCE1; border-bottom: 1px solid #D9DCE1">
+        <div style="padding: 14px 12px"><div style="color: #4E555E; font-size: 13px">Stage</div><div style="font-size: 18px; font-weight: 600">Demo Held</div></div>
+        <div style="padding: 14px 12px"><div style="color: #4E555E; font-size: 13px">Deal value</div><div style="font-size: 18px; font-weight: 600">$600/mo, $7,200 ARR</div></div>
+        <div style="padding: 14px 12px"><div style="color: #4E555E; font-size: 13px">Owner</div><div style="font-size: 18px; font-weight: 600">Raghu</div></div>
+        <div style="padding: 14px 12px"><div style="color: #4E555E; font-size: 13px">Last touch</div><div style="font-size: 18px; font-weight: 600"><span style="background: #F6CDB0; color: #4A1E05; padding: 1px 8px; border-radius: 4px">8 days ago</span></div></div>
+        <div style="padding: 14px 12px"><div style="color: #4E555E; font-size: 13px">Days in stage</div><div style="font-size: 18px; font-weight: 600">12</div></div>
+        <div style="padding: 14px 12px"><div style="color: #4E555E; font-size: 13px">Next step</div><div style="font-size: 18px; font-weight: 600; color: #8A3B00">None scheduled</div></div>
+      </div>
+      <div style="color: #3E444B">Last 30 days: 7 calls (4 connected, 2 voicemail, 1 no answer), 2 emails, 1 meeting.</div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Activity</h2>
+        <div role="group" aria-label="Activity type" style="display: flex; flex-wrap: wrap; gap: 6px">
+          <sc-for list="{{types}}" as="t" hint-placeholder-count="5">
+            <button type="button" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="{{t.style}}">{{t.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <ol style="list-style: none; margin: 0; padding: 0; border-top: 1px solid #D9DCE1">
+        <sc-for list="{{items}}" as="e" hint-placeholder-count="8">
+          <li style="display: grid; grid-template-columns: 150px 120px minmax(0, 1fr); gap: 4px 20px; padding: 14px 4px; border-bottom: 1px solid #ECEEF1">
+            <div style="color: #4E555E; white-space: nowrap">{{e.when}}</div>
+            <div style="font-weight: 600">{{e.type}}</div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <div><span style="font-weight: 500">{{e.who}}</span><span style="color: #3E444B">{{e.what}}</span></div>
+              <sc-if value="{{e.warn}}" hint-placeholder-val="{{ false }}">
+                <div style="color: #8A3B00; font-size: 13px; font-weight: 500">{{e.warnText}}</div>
+              </sc-if>
+            </div>
+          </li>
+        </sc-for>
+      </ol>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { type: 'All' };
+  }
+  renderVals() {
+    var self = this;
+    var all = [
+      { when: 'Oct 8, 4:12 PM', type: 'Call', who: 'Raghu', what: ', outbound, went to voicemail, 0:41' },
+      { when: 'Oct 6, 11:05 AM', type: 'Email', who: 'Raghu', what: ' sent "Recap and pricing for both properties" to Dana Whitfield' },
+      { when: 'Oct 6, 10:30 AM', type: 'Call', who: 'Raghu', what: ', outbound, connected, 6:12', warn: true, warnText: 'In Aircall but not logged in HubSpot' },
+      { when: 'Oct 4, 2:05 PM', type: 'Stage', who: 'Raghu', what: ' moved the deal from Demo Scheduled to Demo Held' },
+      { when: 'Oct 4, 1:00 PM', type: 'Meeting', who: 'Raghu and Sajid', what: ', product demo with Dana Whitfield, 45 min' },
+      { when: 'Oct 2, 9:20 AM', type: 'Email', who: 'Raghu', what: ' sent "Confirming Thursday\u2019s demo" to Dana Whitfield' },
+      { when: 'Sep 29, 3:50 PM', type: 'Stage', who: 'Raghu', what: ' moved the deal from Qualified Opp to Demo Scheduled' },
+      { when: 'Sep 29, 3:45 PM', type: 'Call', who: 'Raghu', what: ', outbound, connected, 9:30' },
+      { when: 'Sep 26, 1:20 PM', type: 'Stage', who: 'Raghu', what: ' created the deal at Qualified Opp' },
+      { when: 'Sep 26, 1:10 PM', type: 'Call', who: 'Raghu', what: ', outbound, connected, 4:05' },
+      { when: 'Sep 25, 10:02 AM', type: 'Call', who: 'Raghu', what: ', outbound, went to voicemail, 0:38' },
+      { when: 'Sep 24, 2:47 PM', type: 'Call', who: 'Raghu', what: ', outbound, no answer' }
+    ];
+    var btn = function (on) {
+      return 'min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid ' + (on ? '#2149A8' : '#C9CDD3') + '; background: ' + (on ? '#2149A8' : '#FFFFFF') + '; color: ' + (on ? '#FFFFFF' : '#1C1F23');
+    };
+    var types = [['All', 'All'], ['Call', 'Calls'], ['Email', 'Emails'], ['Meeting', 'Meetings'], ['Stage', 'Stage changes']].map(function (t) {
+      var on = self.state.type === t[0];
+      return { label: t[1], pressed: on ? 'true' : 'false', style: btn(on), pick: function () { self.setState({ type: t[0] }); } };
+    });
+    var items = all.filter(function (e) { return self.state.type === 'All' || e.type === self.state.type; }).map(function (e) {
+      var label = e.type === 'Stage' ? 'Stage change' : e.type;
+      return { when: e.when, type: label, who: e.who, what: e.what, warn: !!e.warn, warnText: e.warnText || '' };
+    });
+    return { types: types, items: items };
+  }
+}
+</script>
+</body>
+</html>

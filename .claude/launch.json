@@ -1,0 +1,22 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "qa-fake-supabase",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["next", "dev", "-p", "3100"],
+      "port": 3100,
+      "env": {
+        "NEXT_PUBLIC_SUPABASE_URL": "https://placeholder.invalid",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_placeholder",
+        "SUPABASE_SECRET_KEY": "sb_secret_placeholder"
+      }
+    }
+  ]
+}

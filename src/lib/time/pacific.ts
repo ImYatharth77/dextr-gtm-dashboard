@@ -1,0 +1,107 @@
+import { TZDate } from "@date-fns/tz";
+import {
+  addDays,
+  addMonths,
+  differenceInCalendarDays,
+  format,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+} from "date-fns";
+
+// Every date in the dashboard is US Pacific, whatever time zone the rep works
+// in. Day, week and month boundaries are Pacific midnight. Daylight saving is
+// handled by the time zone database, so a day can be 23 or 25 hours long.
+export const PACIFIC = "America/Los_Angeles";
+
+export type Period = "today" | "week" | "month";
+
+/** A half-open range: start <= t < end. Both are real instants. */
+export type Range = { start: Date; end: Date };
+
+function inPacific(instant: Date | string | number): TZDate {
+  const date = instant instanceof Date ? instant : new Date(instant);
+  if (Number.isNaN(date.getTime())) throw new Error(`Invalid date: ${String(instant)}`);
+  return new TZDate(date.getTime(), PACIFIC);
+}
+
+/** The Pacific calendar date of an instant, as YYYY-MM-DD. */
+export function pacificDateKey(instant: Date | string | number): string {
+  return format(inPacific(instant), "yyyy-MM-dd");
+}
+
+/** The Pacific calendar month of an instant, as YYYY-MM. */
+export function pacificMonthKey(instant: Date | string | number): string {
+  return format(inPacific(instant), "yyyy-MM");
+}
+
+/** Pacific midnight at the start of a YYYY-MM-DD date, as an instant. */
+export function pacificMidnight(dateKey: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) throw new Error(`Expected YYYY-MM-DD, got ${dateKey}`);
+  const [, y, m, d] = match.map(Number);
+  const date = new TZDate(y, m - 1, d, 0, 0, 0, 0, PACIFIC);
+  if (pacificDateKey(date) !== dateKey) throw new Error(`Not a real date: ${dateKey}`);
+  return new Date(date.getTime());
+}
+
+/**
+ * The range for today, this week (Sunday to Saturday) or this month, in
+ * Pacific time, containing `now`.
+ */
+export function periodRange(period: Period, now: Date = new Date()): Range {
+  const local = inPacific(now);
+  let start: TZDate;
+  let end: TZDate;
+  switch (period) {
+    case "today":
+      start = startOfDay(local);
+      end = startOfDay(addDays(start, 1));
+      break;
+    case "week":
+      start = startOfWeek(local, { weekStartsOn: 0 });
+      end = startOfDay(addDays(start, 7));
+      break;
+    case "month":
+      start = startOfMonth(local);
+      end = startOfMonth(addMonths(start, 1));
+      break;
+  }
+  return { start: new Date(start.getTime()), end: new Date(end.getTime()) };
+}
+
+export function isInRange(instant: Date | string | number, range: Range): boolean {
+  const t = (instant instanceof Date ? instant : new Date(instant)).getTime();
+  return t >= range.start.getTime() && t < range.end.getTime();
+}
+
+/**
+ * Whole Pacific calendar days from `from` to `to`. Used for days in stage and
+ * days since last touch: 11:59 PM to 12:01 AM the next day counts as 1.
+ */
+export function pacificDaysBetween(
+  from: Date | string | number,
+  to: Date | string | number = new Date(),
+): number {
+  return differenceInCalendarDays(inPacific(to), inPacific(from));
+}
+
+/** e.g. "6:42 AM PT, Fri Oct 16" */
+export function formatPacificStamp(instant: Date | string | number): string {
+  return `${format(inPacific(instant), "h:mm a")} PT, ${format(inPacific(instant), "EEE MMM d")}`;
+}
+
+/** e.g. "Oct 8, 4:12 PM" (Pacific), the format used in timelines. */
+export function formatPacificDateTime(instant: Date | string | number): string {
+  return format(inPacific(instant), "MMM d, h:mm a");
+}
+
+/** e.g. "October" */
+export function pacificMonthName(instant: Date | string | number = new Date()): string {
+  return format(inPacific(instant), "MMMM");
+}
+
+/** e.g. "Fri Oct 16" */
+export function formatPacificDay(instant: Date | string | number): string {
+  return format(inPacific(instant), "EEE MMM d");
+}

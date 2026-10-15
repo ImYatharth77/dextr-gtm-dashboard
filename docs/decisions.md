@@ -1,0 +1,30 @@
+# Decisions log
+
+Answers from Yatharth on 2026-10-16 that settle or change the spec. When this file and the spec disagree, this file wins.
+
+## Access
+
+- Only an admin can create accounts. There is no public sign-up. Admins invite people by email and the invitee sets their own password.
+- Admins: yatharth@dextr.ai, angel@dextr.ai, sajid@dextr.ai.
+- Everyone who is logged in sees everything.
+
+## Hosting
+
+- Vercel free plan, Supabase, GitHub. All three already exist and are empty.
+- The 15-minute sync is triggered by Supabase's scheduler (pg_cron), because Vercel's free plan only allows daily cron jobs. The Refresh now button triggers the same sync on demand.
+
+## Forecast and metrics
+
+- A deal with no Amount is counted at $300 a month ($3,600 ACV) and flagged. This overrides the GTM Status sheet, which counts it as $0. When we test against the sheet, we apply this one change.
+- Alex Woolsey's target counts in the company target ($152,000 reps + $180,000 enterprise = $332,000 in October 2026). She stays off the calling leaderboard and the call sync check, because Aircall is for cold calling.
+- No automatic Pushed / inactive. A deal only gets Pushed / inactive when someone sets it by hand. A deal with no recent activity just shows a long time since last touch.
+- "This week" runs Sunday to Saturday, Pacific.
+- Ramp month: someone who starts on or before the 15th is in Month 1 for the rest of that calendar month. Someone who starts after the 15th stays in Month 1 until the end of the following calendar month.
+- HubSpot has one deals pipeline.
+- Skipped stages count. A deal that jumps from Qualified Opp to Demo Held also counts as a Demo Scheduled for that period, because every deal goes through every stage.
+- Stuck: more than 7 days in the same stage. It is a filter, not an alert.
+
+## Names
+
+- Use HubSpot owner names, with a short display name on screens (for example "Angel Kelchev" shows as "Angel").
+- Mubarak has no name in HubSpot. His name is Mubarak Khan.

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dextr GTM, Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2149A8}a:hover{color:#163577}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;text-align:right;padding:10px 12px;border-bottom:1px solid #D9DCE1;color:#4E555E;white-space:nowrap}
+td{text-align:right;padding:10px 12px;border-bottom:1px solid #ECEEF1;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+</style>
+</helmet>
+<div style="font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif; color: #1C1F23; background: #FBFBF9; font-variant-numeric: tabular-nums; font-size: 15px; line-height: 1.45; min-height: 100vh">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 36px">
+
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-bottom: 16px; border-bottom: 1px solid #D9DCE1">
+      <div style="font-weight: 600; font-size: 17px; margin-right: 12px">Dextr GTM</div>
+      <a href="Main.dc.html" style="color: #1C1F23; font-weight: 600; text-decoration: none; border-bottom: 2px solid #2149A8; padding: 10px 0">Home</a>
+      <a href="Rigor.dc.html" style="text-decoration: none; padding: 10px 0">Activity</a>
+      <a href="Pipeline.dc.html" style="text-decoration: none; padding: 10px 0">Pipeline</a>
+      <a href="Account.dc.html" style="text-decoration: none; padding: 10px 0">Accounts</a>
+      <a href="Settings.dc.html" style="text-decoration: none; padding: 10px 0">Settings</a>
+      <div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px"><span style="color: #5A6169; font-size: 13px">Sample data. Last synced 6:42 AM PT, Fri Oct 16. All times Pacific</span><button type="button" aria-label="Refresh data from HubSpot and Aircall now" style="min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid #2149A8; background: #FFFFFF; color: #2149A8; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2149A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 4v5h-5"></path></svg>Refresh now</button></div>
+    </nav>
+
+    <section style="display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px">
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600">Team activity</h1>
+        <div role="group" aria-label="Period" style="display: flex; gap: 6px">
+          <sc-for list="{{periods}}" as="p" hint-placeholder-count="3">
+            <button type="button" onClick="{{p.pick}}" aria-pressed="{{p.pressed}}" style="{{p.style}}">{{p.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0; border-top: 1px solid #D9DCE1; border-bottom: 1px solid #D9DCE1">
+        <sc-for list="{{totals}}" as="t" hint-placeholder-count="8">
+          <div style="padding: 14px 12px">
+            <div style="color: #4E555E; font-size: 13px">{{t.label}}</div>
+            <div style="font-size: 24px; font-weight: 600">{{t.value}}</div>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin: 0; color: #4E555E; font-size: 13px">Today, this week and this month run midnight to midnight Pacific time, whatever time zone the rep works in. Call numbers count reps only. Deal numbers and ACV include enterprise and leadership-owned deals.</p>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; background: #FDF1E3; border-radius: 6px">
+      <div style="font-weight: 600; color: #7A3A06">Data check</div>
+      <div style="color: #4A2A0E">37 calls today are in Aircall but missing from HubSpot (Mubarak 29, Divya 8). Mubarak has no emails logged in HubSpot for 3 days.</div>
+      <a href="Rigor.dc.html" style="margin-left: auto; font-weight: 500">See details</a>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Calling leaderboard, {{periodLabel}}</h2>
+        <div role="group" aria-label="Sort by" style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+          <span style="color: #4E555E; font-size: 13px; margin-right: 4px">Sort by</span>
+          <sc-for list="{{sorts}}" as="s" hint-placeholder-count="4">
+            <button type="button" onClick="{{s.pick}}" aria-pressed="{{s.pressed}}" style="{{s.style}}">{{s.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="overflow-x: auto">
+        <table>
+          <thead>
+            <tr><th>Rep</th><th>Attempted</th><th>Connected</th><th>Voicemail</th><th>Connect rate</th><th>Qualified opps</th><th>Demos scheduled</th><th>Demos held</th><th>Closed</th></tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{reps}}" as="r" hint-placeholder-count="4">
+              <tr>
+                <td><span style="color: #5A6169; display: inline-block; width: 22px">{{r.rank}}</span><span style="font-weight: 500">{{r.name}}</span></td>
+                <td>{{r.att}}</td><td>{{r.con}}</td><td style="color: #4E555E">{{r.vm}}</td><td>{{r.rate}}</td><td>{{r.q}}</td><td>{{r.s}}</td><td>{{r.h}}</td><td style="font-weight: 600">{{r.c}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin: 0; color: #4E555E; font-size: 13px">Alex Woolsey and leadership-owned deals are left off this table.</p>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 600">Team funnel vs baseline, {{periodLabel}}</h2>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Step</th><th>Actual</th><th>Baseline</th><th>Status</th></tr></thead>
+          <tbody>
+            <sc-for list="{{funnel}}" as="f" hint-placeholder-count="4">
+              <tr><td>{{f.step}}</td><td style="font-weight: 600">{{f.actual}}</td><td style="color: #4E555E">{{f.base}}</td><td style="{{f.statusStyle}}">{{f.status}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 600">Revenue vs ramp target, October</h2>
+        <div style="color: #4E555E">Company: <span style="color: #1C1F23; font-weight: 600">$122,400</span> closed, <span style="color: #1C1F23; font-weight: 600">$172,332</span> expected, of $332,000 target. <a href="Pipeline.dc.html">See the forecast</a></div>
+      </div>
+      <div style="overflow-x: auto">
+        <table>
+          <thead><tr><th>Rep</th><th>Ramp month</th><th>October target</th><th>Closed</th><th style="text-align: left; min-width: 180px">Closed vs target</th><th>Expected</th><th>Ceiling</th></tr></thead>
+          <tbody>
+            <sc-for list="{{rev}}" as="v" hint-placeholder-count="5">
+              <tr>
+                <td style="font-weight: 500">{{v.name}}</td>
+                <td style="color: #4E555E">{{v.ramp}}</td>
+                <td>{{v.target}}</td>
+                <td style="font-weight: 600">{{v.booked}}</td>
+                <td style="text-align: left">
+                  <div style="display: flex; align-items: center; gap: 10px">
+                    <div style="flex: 1; height: 8px; background: #E6E8EC; border-radius: 4px; min-width: 100px"><div style="{{v.barStyle}}"></div></div>
+                    <span style="width: 40px; text-align: right">{{v.pct}}</span>
+                  </div>
+                </td>
+                <td style="{{v.expStyle}}">{{v.expected}}</td>
+                <td>{{v.ceiling}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin: 0; color: #4E555E; font-size: 13px">ACV is Annual Contract Value, the HubSpot Amount (monthly fee) times 12. Expected and Ceiling follow the timing rules from your GTM Status sheet. Leadership-owned deals count in the company total only.</p>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { period: 'month', sort: 'att' };
+  }
+  renderVals() {
+    var data = {
+      today: { label: 'today', reps: [
+        { name: 'Alex Ramirez', att: 96, con: 31, vm: 24, q: 2, s: 1, h: 1, c: 0, arr: 0 },
+        { name: 'Raghu Ramdas', att: 88, con: 27, vm: 25, q: 1, s: 1, h: 0, c: 0, arr: 0 },
+        { name: 'Divya Arora', att: 71, con: 19, vm: 18, q: 1, s: 0, h: 0, c: 0, arr: 0 },
+        { name: 'Mubarak', att: 64, con: 15, vm: 22, q: 0, s: 0, h: 0, c: 0, arr: 0 }
+      ], extra: { q: 0, s: 0, h: 1, c: 0, arr: 0 } },
+      week: { label: 'this week', reps: [
+        { name: 'Alex Ramirez', att: 412, con: 148, vm: 109, q: 7, s: 5, h: 4, c: 1, arr: 3600 },
+        { name: 'Raghu Ramdas', att: 380, con: 121, vm: 104, q: 6, s: 4, h: 3, c: 1, arr: 3600 },
+        { name: 'Divya Arora', att: 301, con: 88, vm: 80, q: 4, s: 2, h: 1, c: 0, arr: 0 },
+        { name: 'Mubarak', att: 266, con: 70, vm: 86, q: 3, s: 2, h: 1, c: 0, arr: 0 }
+      ], extra: { q: 2, s: 1, h: 1, c: 1, arr: 3600 } },
+      month: { label: 'October to date', reps: [
+        { name: 'Alex Ramirez', att: 1184, con: 402, vm: 311, q: 21, s: 14, h: 10, c: 4, arr: 18000 },
+        { name: 'Raghu Ramdas', att: 1052, con: 341, vm: 287, q: 17, s: 11, h: 8, c: 3, arr: 10800 },
+        { name: 'Divya Arora', att: 728, con: 219, vm: 196, q: 9, s: 6, h: 3, c: 0, arr: 0 },
+        { name: 'Mubarak', att: 655, con: 178, vm: 204, q: 7, s: 4, h: 2, c: 0, arr: 0 }
+      ], extra: { q: 5, s: 4, h: 4, c: 3, arr: 93600 } }
+    };
+    var self = this;
+    var n = function (x) { return x.toLocaleString('en-US'); };
+    var pct = function (a, b) { return b ? Math.round((a / b) * 1000) / 10 + '%' : 'n/a'; };
+    var money = function (x) { return '$' + Math.round(x).toLocaleString('en-US'); };
+    var d = data[this.state.period];
+    var sum = function (k) { return d.reps.reduce(function (acc, r) { return acc + r[k]; }, 0); };
+    var att = sum('att'), con = sum('con'), vm = sum('vm');
+    var q = sum('q') + d.extra.q, s = sum('s') + d.extra.s, h = sum('h') + d.extra.h, c = sum('c') + d.extra.c, arr = sum('arr') + d.extra.arr;
+
+    var btn = function (on) {
+      return 'min-height: 44px; padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; border: 1px solid ' + (on ? '#2149A8' : '#C9CDD3') + '; background: ' + (on ? '#2149A8' : '#FFFFFF') + '; color: ' + (on ? '#FFFFFF' : '#1C1F23');
+    };
+    var periods = [['today', 'Today'], ['week', 'This week'], ['month', 'This month']].map(function (p) {
+      var on = self.state.period === p[0];
+      return { label: p[1], pressed: on ? 'true' : 'false', style: btn(on), pick: function () { self.setState({ period: p[0] }); } };
+    });
+    var sorts = [['att', 'Attempted'], ['con', 'Connected'], ['q', 'Qualified'], ['c', 'Closed']].map(function (p) {
+      var on = self.state.sort === p[0];
+      return { label: p[1], pressed: on ? 'true' : 'false', style: btn(on), pick: function () { self.setState({ sort: p[0] }); } };
+    });
+
+    var key = this.state.sort;
+    var reps = d.reps.slice().sort(function (a, b) { return b[key] - a[key]; }).map(function (r, i) {
+      return { rank: i + 1, name: r.name, att: n(r.att), con: n(r.con), vm: n(r.vm), rate: pct(r.con, r.att), q: r.q, s: r.s, h: r.h, c: r.c };
+    });
+
+    var row = function (step, a, b, base) {
+      var v = b ? a / b : 0;
+      var below = v < base;
+      return { step: step, actual: pct(a, b), base: Math.round(base * 100) + '%',
+        status: below ? 'Below baseline' : 'On or above',
+        statusStyle: below ? 'color: #8A3B00; font-weight: 600' : 'color: #1D5A3A' };
+    };
+    var rq = sum('q'), rh = sum('h'), rc = sum('c'), rs = sum('s');
+    var funnel = [
+      row('Attempted to connected', con, att, 0.75),
+      row('Connected to qualified', rq, con, 0.10),
+      row('Qualified to demo booked', rs, rq, 0.40),
+      row('Demo held to closed', rc, rh, 0.33)
+    ];
+
+    var totals = [
+      { label: 'Calls attempted', value: n(att) },
+      { label: 'Connected', value: n(con) },
+      { label: 'Went to voicemail', value: n(vm) },
+      { label: 'Qualified opps', value: q },
+      { label: 'Demos scheduled', value: s },
+      { label: 'Demos held', value: h },
+      { label: 'Deals closed', value: c },
+      { label: 'ACV closed', value: money(arr) }
+    ];
+
+    var revRaw = [
+      { name: 'Alex Woolsey', ramp: 'Month 1, enterprise', target: 180000, booked: 86400, expected: 120420, ceiling: 237600 },
+      { name: 'Alex Ramirez', ramp: 'Month 2', target: 40000, booked: 18000, expected: 23040, ceiling: 28800 },
+      { name: 'Raghu Ramdas', ramp: 'Month 2', target: 40000, booked: 10800, expected: 18936, ceiling: 25200 },
+      { name: 'Mubarak', ramp: 'Month 1', target: 36000, booked: 0, expected: 1440, ceiling: 7200 },
+      { name: 'Divya Arora', ramp: 'Month 1', target: 36000, booked: 0, expected: 216, ceiling: 0 }
+    ];
+    var pc = function (a, b) { return Math.round((a / b) * 100) + '%'; };
+    var rev = revRaw.map(function (v) {
+      var p = Math.min(v.booked / v.target, 1);
+      var low = v.expected / v.target < 0.25;
+      return { name: v.name, ramp: v.ramp, target: money(v.target), booked: money(v.booked),
+        pct: Math.round(p * 100) + '%',
+        barStyle: 'height: 8px; border-radius: 4px; background: #2149A8; width: ' + Math.round(p * 100) + '%',
+        expected: money(v.expected) + ' (' + pc(v.expected, v.target) + ')',
+        expStyle: low ? 'color: #8A3B00; font-weight: 600' : 'font-weight: 600',
+        ceiling: money(v.ceiling) + ' (' + pc(v.ceiling, v.target) + ')' };
+    });
+
+    return { periods: periods, sorts: sorts, reps: reps, funnel: funnel, totals: totals, rev: rev, periodLabel: d.label };
+  }
+}
+</script>
+</body>
+</html>
