@@ -21,7 +21,17 @@ export function LoginForm() {
       <input type="hidden" name="next" value={params.get("next") ?? "/"} />
       <div className="field">
         <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" autoComplete="username" required className="input" />
+        <input
+          // React clears forms after each submit; keep the email after a failed attempt.
+          key={state.email ?? ""}
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          defaultValue={state.email}
+          required
+          className="input"
+        />
       </div>
       <div className="field">
         <label htmlFor="password">Password</label>

@@ -7,7 +7,7 @@ import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 import { MIN_PASSWORD_LENGTH } from "./constants";
 
-export type FormState = { error?: string; message?: string };
+export type FormState = { error?: string; message?: string; email?: string };
 
 const UNREACHABLE = "Couldn't reach the login service. Check your connection and try again.";
 
@@ -25,17 +25,17 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
   const password = field(formData, "password");
   const next = safeNext(field(formData, "next"));
 
-  if (!email || !password) return { error: "Enter your email and password." };
+  if (!email || !password) return { error: "Enter your email and password.", email };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    if (isNetworkError(error)) return { error: UNREACHABLE };
-    if (error.status === 429) return { error: "Too many attempts. Wait a few minutes and try again." };
+    if (isNetworkError(error)) return { error: UNREACHABLE, email };
+    if (error.status === 429) return { error: "Too many attempts. Wait a few minutes and try again.", email };
     // Same message whether the email exists or not, so the form can't be used
     // to find out who has an account.
-    return { error: "That email and password don't match." };
+    return { error: "That email and password don't match.", email };
   }
 
   redirect(next);

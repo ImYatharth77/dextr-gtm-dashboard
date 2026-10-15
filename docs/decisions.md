@@ -28,3 +28,15 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 
 - Use HubSpot owner names, with a short display name on screens (for example "Angel Kelchev" shows as "Angel").
 - Mubarak has no name in HubSpot. His name is Mubarak Khan.
+
+## Deferred to phase 6 (finishing)
+
+Email setup is postponed to the end, at Yatharth's request (2026-10-16). Before launch:
+
+- Paste the Invite user and Reset password email templates (SETUP.md step 3).
+- Set Email OTP Expiration to 86400 (24 hours).
+- Set up custom SMTP, so invites reach the reps.
+- Update Site URL and Redirect URLs to the Vercel URL.
+- Test an invite and a password reset end to end.
+
+Until then, invites and "Forgot your password?" won't work. Create logins by hand in Supabase (Authentication > Users > Add user, with Auto Confirm User ticked).
