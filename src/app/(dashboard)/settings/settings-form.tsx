@@ -149,11 +149,12 @@ export function SettingsForm(props: {
                       <select
                         name={`team.${t.ownerId}.role`}
                         aria-label={`Role for ${t.fullName}`}
-                        defaultValue={t.role ?? "excluded"}
+                        defaultValue={t.role ?? ""}
                         disabled={disabled}
                         className="input"
                         style={{ minHeight: 40, width: 170 }}
                       >
+                        {t.role === null && <option value="">Choose a role…</option>}
                         {ROLES.map((r) => (
                           <option key={r.value} value={r.value}>
                             {r.label}

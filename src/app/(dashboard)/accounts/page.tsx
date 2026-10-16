@@ -137,6 +137,7 @@ async function AccountView({ dealId }: { dealId: number }) {
         </div>
       </section>
       <Timeline items={a.timeline} />
+      {a.timelineCapped && <p className="muted small">Showing the latest 200 activities. The figures at the top cover everything.</p>}
       <p className="muted small">
         From the dashboard&apos;s copy of HubSpot, refreshed every 15 minutes (press Refresh now for the latest). Includes
         everything logged on this deal, its contacts and its company. All times Pacific.

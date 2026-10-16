@@ -55,6 +55,13 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 - (Yatharth) The GTM sheet's 9 Pushed / inactive marks are not imported. Reps mark their own deals once the screens exist (phase 5). Until then those deals, including REDI (RV Parks) at $76,800 ACV, count in Expected and Ceiling.
 - (Default, follows the spec's $300 rule) A deal with no Amount also counts toward Ceiling at $3,600 ACV (the sheet counts it as $0 in both).
 
+## Pipeline health (phase 6, 2026-10-16)
+
+- (Default) Win rate, average contract value and sales cycle are all-time, because HubSpot history starts in July 2026.
+- (Default) "Single property" means a monthly fee of $300 or less; anything higher counts as a group. Won deals with no Amount are left out of the averages.
+- (Default) "No follow-up after demo" measures 24 hours from the demo meeting (the last meeting in the two days before the deal entered Demo Held), or from the stage change if no meeting was logged, because reps often move the stage after following up.
+- (Data finding) 62 of 123 deals have no call, email or meeting linked in HubSpot to the deal, its contacts or its company, and some reps log calls as notes. Notes don't count as touches (spec: call, email or meeting).
+
 ## Deferred
 
 - Check the dashboard's Oct 15 outbound and outbound-connected counts per rep against Aircall's own dashboard filter (spec "Decisions so far").

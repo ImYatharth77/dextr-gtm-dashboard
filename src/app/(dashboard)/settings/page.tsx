@@ -32,6 +32,7 @@ async function DashboardSettings() {
     lastSettingsChange(db),
   ]);
   if (owners.error) throw new Error(`Couldn't read HubSpot owners: ${owners.error.message}`);
+  if (emails.error) throw new Error(`Couldn't count logged emails: ${emails.error.message}`);
 
   const emailsByOwner = new Map<number, number>();
   for (const e of (emails.data ?? []) as { owner_id: number; emails: number }[]) emailsByOwner.set(e.owner_id, e.emails);

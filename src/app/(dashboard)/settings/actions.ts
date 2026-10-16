@@ -56,7 +56,7 @@ export async function invitePerson(_prev: InviteState, formData: FormData): Prom
 // Admin only: saves the Settings form. Writes go through the admin's own
 // login, so the database's admin-only rules apply as well as this check.
 export async function saveSettings(_prev: SaveState, formData: FormData): Promise<SaveState> {
-  const me = await requireAdmin();
+  await requireAdmin();
   const fields: Record<string, string> = {};
   for (const [k, v] of formData.entries()) if (typeof v === "string") fields[k] = v;
 
@@ -68,33 +68,23 @@ export async function saveSettings(_prev: SaveState, formData: FormData): Promis
   if (!parsed.ok) return failed(parsed.errors);
   const { forecast, funnel, rigor, team } = parsed.value;
 
+  // One database transaction: everything is saved, or nothing is. Runs as
+  // the admin, so the database's admin-only rules apply as well.
   const db = await createClient();
-  const now = new Date().toISOString();
-  for (const [key, value] of [
-    ["forecast", forecast],
-    ["funnel_baselines", funnel],
-    ["rigor", rigor],
-  ] as const) {
-    const { data, error } = await db.from("app_settings").update({ value, updated_by: me.id, updated_at: now }).eq("key", key).select("key");
-    if (error || !data?.length) return failed([`Couldn't save ${key.replace("_", " ")} settings${error ? `: ${error.message}` : "."}`]);
-  }
-
-  if (team.length) {
-    const rows = team.map((t) => ({
+  const { error } = await db.rpc("save_settings", {
+    p_forecast: forecast,
+    p_funnel: funnel,
+    p_rigor: rigor,
+    p_team: team.map((t) => ({
       hubspot_owner_id: t.ownerId,
       full_name: t.fullName,
       display_name: t.displayName,
-      // Every row carries every column: in a multi-row upsert a missing key
-      // would be written as null and wipe the existing value.
       email: t.email,
       role: t.role,
       ramp_start_month: t.rampStartMonth,
-      updated_by: me.id,
-      updated_at: now,
-    }));
-    const { error } = await db.from("team_members").upsert(rows, { onConflict: "hubspot_owner_id" });
-    if (error) return failed([`Couldn't save the team: ${error.message}`]);
-  }
+    })),
+  });
+  if (error) return failed([`Couldn't save: ${error.message}. Nothing was changed.`]);
 
   refresh();
   return { message: "Saved. The forecast and leaderboards use the new settings straight away." };

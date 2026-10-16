@@ -49,11 +49,12 @@ as $$
 $$;
 
 drop function if exists public.deal_activity_summary();
+drop function if exists public.deal_activity_summary(bigint);
 
 -- One row per live deal: its last touch (call, email or meeting that has
 -- happened), the first call or email after it last entered Demo Held, and
 -- its next scheduled meeting or open task.
-create or replace function public.deal_activity_summary()
+create or replace function public.deal_activity_summary(p_deal_id bigint default null)
 returns table (
   deal_id bigint,
   last_touch_at timestamptz,
@@ -76,7 +77,7 @@ stable
 set search_path = ''
 as $$
   with deals as (
-    select id from public.hubspot_deals where not archived
+    select id from public.hubspot_deals where not archived and (p_deal_id is null or id = p_deal_id)
   ),
   deal_companies as (
     select l.from_id as deal_id, l.to_id as company_id
@@ -108,7 +109,9 @@ as $$
     select distinct on (deal_id) *
     from deal_acts
     where type in ('call', 'email', 'meeting') and occurred_at <= now()
-    order by deal_id, occurred_at desc
+    -- Ties (the same email logged twice at the same moment) are broken the
+    -- same way every time, so every screen shows the same last touch.
+    order by deal_id, occurred_at desc, type, id desc
   ),
   demo_entry as (
     select distinct on (deal_id) deal_id, entered_at
@@ -174,11 +177,11 @@ $$;
 
 revoke all on function public.deal_related_records(bigint) from public, anon;
 revoke all on function public.deal_activities(bigint, int) from public, anon;
-revoke all on function public.deal_activity_summary() from public, anon;
+revoke all on function public.deal_activity_summary(bigint) from public, anon;
 revoke all on function public.emails_logged_since(timestamptz) from public, anon;
 grant execute on function public.deal_related_records(bigint) to authenticated;
 grant execute on function public.deal_activities(bigint, int) to authenticated;
-grant execute on function public.deal_activity_summary() to authenticated;
+grant execute on function public.deal_activity_summary(bigint) to authenticated;
 grant execute on function public.emails_logged_since(timestamptz) to authenticated;
 
 -- Speeds up the joins above.

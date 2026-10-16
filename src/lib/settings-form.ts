@@ -120,6 +120,9 @@ export function parseSettingsForm(fields: Fields): { ok: true; value: ParsedSett
   const ownerIds = [...new Set(Object.keys(fields).map((k) => /^team\.(\d+)\.role$/.exec(k)?.[1]).filter(Boolean))] as string[];
   const team: TeamChange[] = [];
   for (const id of ownerIds) {
+    // A new HubSpot person with no role chosen yet is left as they are, so
+    // the "New person found" notice stays until an admin sets them up.
+    if ((fields[`team.${id}.role`] ?? "") === "") continue;
     const fullName = (fields[`team.${id}.fullName`] ?? "").trim();
     const displayName = (fields[`team.${id}.displayName`] ?? "").trim() || fullName.split(/\s+/)[0] || "";
     const role = fields[`team.${id}.role`] as Role;

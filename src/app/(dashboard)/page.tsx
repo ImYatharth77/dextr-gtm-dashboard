@@ -3,6 +3,7 @@ import { loadForecastView } from "@/lib/forecast/load";
 import { monthName } from "@/lib/format";
 import { countByOwner, stageEvents, sumCounts, type DealCounts } from "@/lib/metrics/stage-entries";
 import { loadFunnelBaselines } from "@/lib/settings";
+import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { periodRange, workingDaysWindowStart, type Range } from "@/lib/time/pacific";
 import { HomeView, type PeriodData, type PeriodKey, type RevenueRow } from "./home-view";
@@ -26,11 +27,11 @@ async function Home() {
         if (data.length < 1000) return out;
       }
     })(),
-    db.from("hubspot_deals").select("id, owner_id, amount, stage_id").eq("archived", false).range(0, 999),
+    readAll<{ id: number; owner_id: number | null; amount: number | null; stage_id: string | null }>(db, "hubspot_deals", "id, owner_id, amount, stage_id", ["id"], [["archived", false]]),
     db.from("aircall_calls").select("id").limit(1),
     db.rpc("emails_logged_since", { p_since: workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString() }),
   ]);
-  if (deals.error) throw new Error(`Couldn't read deals: ${deals.error.message}`);
+  if (emails.error) throw new Error(`Couldn't count logged emails: ${emails.error.message}`);
 
   const owners = view.owners;
   const reps = [...owners.entries()].filter(([, o]) => o.role === "rep");
@@ -39,7 +40,7 @@ async function Home() {
     const { data } = await db.from("team_members").select("hubspot_owner_id, email").eq("role", "rep");
     for (const r of data ?? []) repEmail.set(r.hubspot_owner_id, r.email);
   }
-  const dealInfo = new Map((deals.data ?? []).map((d) => [d.id as number, { ownerId: d.owner_id as number | null, amountMonthly: d.amount as number | null }]));
+  const dealInfo = new Map(deals.map((d) => [d.id, { ownerId: d.owner_id, amountMonthly: d.amount }]));
   const events = stageEvents(history);
   const aircallConnected = !aircallAny.error && (aircallAny.data?.length ?? 0) > 0;
 
@@ -92,7 +93,7 @@ async function Home() {
 
   // Data check: people with open deals but no emails logged, and calls missing from HubSpot today.
   const openBy = new Map<number, number>();
-  for (const d of deals.data ?? []) if (d.owner_id && d.stage_id !== "closedwon" && d.stage_id !== "closedlost") openBy.set(d.owner_id, (openBy.get(d.owner_id) ?? 0) + 1);
+  for (const d of deals) if (d.owner_id && d.stage_id !== "closedwon" && d.stage_id !== "closedlost") openBy.set(d.owner_id, (openBy.get(d.owner_id) ?? 0) + 1);
   const emailsBy = new Map(((emails.data ?? []) as { owner_id: number; emails: number }[]).map((e) => [e.owner_id, e.emails]));
   const noEmail = [...owners.entries()].filter(([id, o]) => o.role !== "excluded" && (openBy.get(id) ?? 0) > 0 && !emailsBy.get(id)).map(([, o]) => o.displayName);
   const dataCheck: string[] = [];
@@ -100,7 +101,7 @@ async function Home() {
     const todayCalls = await calls(ranges.today);
     const gaps = await Promise.all(
       reps.map(async ([id, o]) => {
-        const { count } = await db.from("hubspot_activities").select("id", { count: "exact", head: true }).eq("type", "call").eq("archived", false).eq("owner_id", id).gte("occurred_at", ranges.today.start.toISOString()).lt("occurred_at", ranges.today.end.toISOString());
+        const { count } = await db.from("hubspot_activities").select("id", { count: "exact", head: true }).eq("type", "call").eq("direction", "OUTBOUND").eq("archived", false).eq("owner_id", id).gte("occurred_at", ranges.today.start.toISOString()).lt("occurred_at", ranges.today.end.toISOString());
         return { name: o.displayName, gap: Math.max(0, (todayCalls.get(id)?.calls ?? 0) - (count ?? 0)) };
       }),
     );

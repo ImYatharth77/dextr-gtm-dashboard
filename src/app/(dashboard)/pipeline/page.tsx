@@ -3,6 +3,9 @@ import { Suspense } from "react";
 import { LATE_STAGES, OPEN_STAGES, STAGE_LABELS, TIMING_LABELS, type DealForecast } from "@/lib/forecast/engine";
 import { loadForecastView } from "@/lib/forecast/load";
 import { money, monthEndLabel, monthName, percentOf, rate, shortDate } from "@/lib/format";
+import { pipelineHealth, SINGLE_PROPERTY_MAX_MONTHLY } from "@/lib/metrics/pipeline-health";
+import { stageEvents } from "@/lib/metrics/stage-entries";
+import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { OpenDeals, type DealRow } from "./open-deals";
 
@@ -208,10 +211,65 @@ async function Forecast() {
   );
 }
 
+async function Health() {
+  const db = await createClient();
+  const history: { deal_id: number; stage_id: string; entered_at: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("hubspot_deal_stage_history").select("deal_id, stage_id, entered_at").order("deal_id").order("entered_at").order("stage_id").range(from, from + 999);
+    if (error) throw new Error(`Couldn't read stage history: ${error.message}`);
+    history.push(...data);
+    if (data.length < 1000) break;
+  }
+  const deals = await readAll<{ id: number; stage_id: string | null; amount: number | null }>(db, "hubspot_deals", "id, stage_id, amount", ["id"], [["archived", false]]);
+  const h = pipelineHealth(stageEvents(history), new Map(deals.map((d) => [d.id, { stage: d.stage_id, amountMonthly: d.amount }])));
+  const avg = (x: { count: number; average: number | null }) => (x.average === null ? "No deals yet" : money(x.average));
+
+  return (
+    <section className="section">
+      <h2>Pipeline health, all time</h2>
+      <div className="stat-row">
+        <div className="stat">
+          <div className="stat-label">Win rate after a demo</div>
+          <div className="stat-value">{h.winRate === null ? "–" : rate(h.winRate)}</div>
+          <div className="muted small">
+            {h.won} won, {h.lostAfterDemo} lost after Demo Held
+          </div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Average ACV, single property</div>
+          <div className="stat-value">{avg(h.acv.single)}</div>
+          <div className="muted small">{h.acv.single.count} won deals</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Average ACV, group</div>
+          <div className="stat-value">{avg(h.acv.group)}</div>
+          <div className="muted small">{h.acv.group.count} won deals</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Sales cycle (median)</div>
+          <div className="stat-value">{h.salesCycleDays === null ? "–" : `${h.salesCycleDays} days`}</div>
+          <div className="muted small">Demo Held to Closed Won, {h.salesCycleDeals} deals</div>
+        </div>
+      </div>
+      <p className="muted small">
+        Single property means a monthly fee of {money(SINGLE_PROPERTY_MAX_MONTHLY)} or less; anything higher counts as a
+        group. {h.acv.noAmount ? `${h.acv.noAmount} won deal${h.acv.noAmount === 1 ? " has" : "s have"} no Amount and ${h.acv.noAmount === 1 ? "is" : "are"} left out of the averages. ` : ""}
+        A deal created straight at a later stage counts as having passed through the stages before it. HubSpot history
+        starts in July 2026.
+      </p>
+    </section>
+  );
+}
+
 export default function PipelinePage() {
   return (
-    <Suspense fallback={<p className="muted">Loading the forecast…</p>}>
-      <Forecast />
-    </Suspense>
+    <>
+      <Suspense fallback={<p className="muted">Loading the forecast…</p>}>
+        <Forecast />
+      </Suspense>
+      <Suspense fallback={<p className="muted">Loading pipeline health…</p>}>
+        <Health />
+      </Suspense>
+    </>
   );
 }

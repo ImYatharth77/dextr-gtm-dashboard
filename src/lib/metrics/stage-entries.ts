@@ -9,7 +9,13 @@ import type { Range } from "@/lib/time/pacific";
 // The order deals move through. Closed Lost is not part of the path.
 export const PATH: StageKey[] = ["qualified_opp", "demo_scheduled", "demo_held", "negotiations", "contract_sent", "closed_won"];
 
-export type StageEvent = { dealId: number; stage: StageKey; at: string };
+export type StageEvent = {
+  dealId: number;
+  stage: StageKey;
+  at: string;
+  /** Added because the deal skipped this stage, not a real entry in HubSpot. */
+  implied: boolean;
+};
 
 /**
  * Every time a deal entered a stage, including stages it skipped. A skipped
@@ -32,12 +38,12 @@ export function stageEvents(history: { deal_id: number; stage_id: string; entere
         for (let i = 0; i < idx; i++) {
           if (!reached.has(PATH[i])) {
             reached.add(PATH[i]);
-            out.push({ dealId, stage: PATH[i], at: e.at });
+            out.push({ dealId, stage: PATH[i], at: e.at, implied: true });
           }
         }
       }
       reached.add(e.stage);
-      out.push({ dealId, stage: e.stage, at: e.at });
+      out.push({ dealId, stage: e.stage, at: e.at, implied: false });
     }
   }
   return out;

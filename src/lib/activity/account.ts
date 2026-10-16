@@ -31,7 +31,11 @@ export type Account = {
   flags: Flag[];
   last30: { calls: number; byOutcome: Record<string, number>; emails: number; meetings: number };
   timeline: TimelineItem[];
+  /** True when there's more history than the timeline shows. */
+  timelineCapped: boolean;
 };
+
+const TIMELINE_LIMIT = 200;
 
 const DAY_MS = 86_400_000;
 
@@ -47,15 +51,24 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
   const stage = HUBSPOT_STAGE_KEYS[deal.stage_id ?? ""];
   if (!stage) return null;
 
-  const [activities, history, links, members, owners, rigor] = await Promise.all([
-    db.rpc("deal_activities", { p_deal_id: dealId, p_limit: 200 }),
+  const since = new Date(now.getTime() - 30 * DAY_MS).toISOString();
+  const [activities, history, links, members, owners, rigor, summaryRes, countsRes] = await Promise.all([
+    db.rpc("deal_activities", { p_deal_id: dealId, p_limit: TIMELINE_LIMIT }),
     db.from("hubspot_deal_stage_history").select("stage_id, entered_at, updated_by_user_id").eq("deal_id", dealId).order("entered_at"),
     db.from("hubspot_associations").select("to_type, to_id").eq("from_type", "deal").eq("from_id", dealId),
     db.from("team_members").select("hubspot_owner_id, display_name"),
     db.from("hubspot_owners").select("id, user_id, first_name, last_name"),
     loadRigorSettings(db),
+    // Worked out in the database over all of the deal's activity, so these
+    // match the Activity screen however long the history is.
+    db.rpc("deal_activity_summary", { p_deal_id: dealId }),
+    db.rpc("deal_activity_counts", { p_deal_id: dealId, p_since: since }),
   ]);
   if (activities.error) throw new Error(`Couldn't read activity: ${activities.error.message}`);
+  if (summaryRes.error) throw new Error(`Couldn't read the activity summary: ${summaryRes.error.message}`);
+  if (countsRes.error) throw new Error(`Couldn't count recent activity: ${countsRes.error.message}`);
+  const summary = (summaryRes.data as { last_touch_at: string | null; demo_at: string | null; first_call_or_email_after_demo_at: string | null; next_meeting_at: string | null; next_task_at: string | null }[])[0];
+  const counts = countsRes.data as { type: string; disposition: string | null; n: number }[];
 
   const nameByOwner = new Map<number, string>();
   for (const o of owners.data ?? []) nameByOwner.set(o.id, [o.first_name, o.last_name].filter(Boolean).join(" "));
@@ -105,54 +118,31 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
   }));
   const timeline = [...actItems, ...stageItems].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
 
-  // Same rules as the Activity screen.
-  const nowMs = now.getTime();
-  const touches = acts.filter((a) => ["call", "email", "meeting"].includes(a.type) && Date.parse(a.occurred_at!) <= nowMs);
-  const lastEntry = (sid: string) => [...hist].reverse().find((h) => h.stage_id === sid)?.entered_at ?? null;
-  const dhEntry = lastEntry("qualifiedtobuy");
-  const demoAt = dhEntry
-    ? (acts
-        .filter((a) => a.type === "meeting" && Date.parse(a.occurred_at!) <= Date.parse(dhEntry) && Date.parse(a.occurred_at!) >= Date.parse(dhEntry) - 2 * DAY_MS)
-        .map((a) => a.occurred_at!)
-        .sort()
-        .pop() ?? dhEntry)
-    : null;
-  const followUp = demoAt
-    ? (acts.filter((a) => (a.type === "call" || a.type === "email") && Date.parse(a.occurred_at!) > Date.parse(demoAt)).map((a) => a.occurred_at!).sort()[0] ?? null)
-    : null;
+  // Same rules and the same database summary as the Activity screen.
   const lateIds = new Set(Object.entries(HUBSPOT_STAGE_KEYS).filter(([, k]) => LATE_STAGES.includes(k)).map(([id]) => id));
-  const futureOf = (type: string) =>
-    acts
-      .filter((a) => a.type === type && Date.parse(a.occurred_at!) > nowMs && (type !== "task" || a.status !== "COMPLETED"))
-      .map((a) => a.occurred_at!)
-      .sort()[0] ?? null;
-
+  const lastEntry = (sid: string) => [...hist].reverse().find((h) => h.stage_id === sid)?.entered_at ?? null;
   const r = rigorFor(
     {
       stage,
       amountMonthly: deal.amount,
       enteredStageAt: lastEntry(deal.stage_id!),
-      latestDemoHeldAt: demoAt,
+      latestDemoHeldAt: summary?.demo_at ?? lastEntry("qualifiedtobuy"),
       firstLateStageAt: hist.find((h) => lateIds.has(h.stage_id))?.entered_at ?? null,
       nextStep: deal.next_step,
       nextStepDate: deal.next_step_date,
       nextActivityAt: deal.next_activity_at,
-      nextMeetingAt: futureOf("meeting") ?? deal.next_meeting_at,
-      nextTaskAt: futureOf("task"),
-      lastTouchAt: touches.map((a) => a.occurred_at!).sort().pop() ?? null,
-      firstCallOrEmailAfterDemoAt: followUp,
+      nextMeetingAt: summary?.next_meeting_at ?? deal.next_meeting_at,
+      nextTaskAt: summary?.next_task_at ?? null,
+      lastTouchAt: summary?.last_touch_at ?? null,
+      firstCallOrEmailAfterDemoAt: summary?.first_call_or_email_after_demo_at ?? null,
     },
     rigor,
     now,
   );
 
-  const since = nowMs - 30 * DAY_MS;
-  const recent = touches.filter((a) => Date.parse(a.occurred_at!) > since);
   const byOutcome: Record<string, number> = {};
-  for (const c of recent.filter((a) => a.type === "call")) {
-    const k = c.details?.disposition ?? "unknown";
-    byOutcome[k] = (byOutcome[k] ?? 0) + 1;
-  }
+  for (const c of counts.filter((x) => x.type === "call")) byOutcome[c.disposition ?? "unknown"] = (byOutcome[c.disposition ?? "unknown"] ?? 0) + c.n;
+  const total = (type: string) => counts.filter((x) => x.type === type).reduce((a, x) => a + x.n, 0);
 
   return {
     deal: {
@@ -175,13 +165,9 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
     daysInStage: r.daysInStage,
     nextStepLabel: r.nextStepLabel,
     flags: r.flags,
-    last30: {
-      calls: recent.filter((a) => a.type === "call").length,
-      byOutcome,
-      emails: recent.filter((a) => a.type === "email").length,
-      meetings: recent.filter((a) => a.type === "meeting").length,
-    },
+    last30: { calls: total("call"), byOutcome, emails: total("email"), meetings: total("meeting") },
     timeline,
+    timelineCapped: acts.length >= TIMELINE_LIMIT,
   };
 }
 

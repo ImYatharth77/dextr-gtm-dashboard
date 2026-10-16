@@ -94,3 +94,25 @@ describe("parseSettingsForm", () => {
     expect(r.ok && r.value.team[0].displayName).toBe("Raghu");
   });
 });
+
+describe("new people with no role yet", () => {
+  it("are skipped, not saved as hidden, even with a blank name", () => {
+    const f = defaultFields();
+    f["team.169999999.fullName"] = "";
+    f["team.169999999.displayName"] = "";
+    f["team.169999999.role"] = "";
+    f["team.169999999.rampStart"] = "";
+    const r = parseSettingsForm(f);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.value.team.map((t) => t.ownerId)).toEqual([167992833, 166482051]);
+  });
+
+  it("are validated once a role is picked", () => {
+    const f = defaultFields();
+    f["team.169999999.fullName"] = "";
+    f["team.169999999.role"] = "rep";
+    f["team.169999999.rampStart"] = "2026-11";
+    const r = parseSettingsForm(f);
+    expect(!r.ok && r.errors).toContain("Someone in the team list has no name.");
+  });
+});

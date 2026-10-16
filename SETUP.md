@@ -132,3 +132,15 @@ Add `AIRCALL_API_ID` and `AIRCALL_API_TOKEN` to the Vercel project and redeploy.
 ## 14. Webhook (optional, for instant updates)
 
 The webhook URL is `https://dextr-gtm-dashboard.vercel.app/api/webhooks/aircall`, with the events `call.created`, `call.answered`, `call.hungup` and `call.ended`. After creating it, copy its token into `AIRCALL_WEBHOOK_TOKEN` in Vercel and redeploy. Until then, calls arrive with the 15-minute sync.
+
+# Setup (phases 4 and 5: forecast and screens)
+
+## 15. Forecast and activity tables
+
+In the Supabase SQL editor, run these in order (each is safe to run again):
+
+1. `supabase/migrations/20261016040000_forecast.sql`: settings, the team roster and Pushed / inactive marks
+2. `supabase/migrations/20261016050000_activity.sql`: last touch and timeline lookups for the Activity and Accounts screens
+3. `supabase/migrations/20261016060000_review_fixes.sql`: one-transaction Settings saves, "marked by" filled from the profile, and per-deal activity counts for the Accounts page
+
+The full list, oldest first, is every file in `supabase/migrations`, run in filename order.
