@@ -2,9 +2,81 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireProfile, type Profile } from "@/lib/auth";
+import { rampMonth, type Role } from "@/lib/forecast/engine";
+import { loadMembers, loadSettings } from "@/lib/forecast/load";
+import { monthName } from "@/lib/format";
+import { lastSettingsChange, loadFunnelBaselines, loadRigorSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
+import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "@/lib/time/pacific";
 import { InviteForm } from "./invite-form";
+import { SettingsForm, type TeamRow } from "./settings-form";
 import { SyncStatus } from "./sync-status";
+
+const GMAIL_WINDOW_DAYS = 3;
+
+async function DashboardSettings() {
+  const me = await requireProfile();
+  const db = await createClient();
+  const now = new Date();
+  const month = pacificMonthKey(now);
+  const since = workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString();
+
+  const [members, forecast, funnel, rigor, owners, emails, changed] = await Promise.all([
+    loadMembers(db),
+    loadSettings(db),
+    loadFunnelBaselines(db),
+    loadRigorSettings(db),
+    db.from("hubspot_owners").select("id, first_name, last_name, email, active").order("id"),
+    // Counted in the database: a plain select would stop at Supabase's 1,000-row limit.
+    db.rpc("emails_logged_since", { p_since: since }),
+    lastSettingsChange(db),
+  ]);
+  if (owners.error) throw new Error(`Couldn't read HubSpot owners: ${owners.error.message}`);
+
+  const emailsByOwner = new Map<number, number>();
+  for (const e of (emails.data ?? []) as { owner_id: number; emails: number }[]) emailsByOwner.set(e.owner_id, e.emails);
+
+  const memberById = new Map(members.map((m) => [m.ownerId, m]));
+  const ownerById = new Map((owners.data ?? []).map((o) => [o.id as number, o]));
+  const ids = [...new Set([...memberById.keys(), ...ownerById.keys()])];
+  const roleOrder: Record<string, number> = { rep: 0, enterprise: 1, leadership: 2, excluded: 3, new: -1 };
+
+  const team: TeamRow[] = ids
+    .map((id) => {
+      const m = memberById.get(id);
+      const o = ownerById.get(id);
+      const hubspotName = [o?.first_name, o?.last_name].filter(Boolean).join(" ");
+      const role: Role | null = m?.role ?? null;
+      const ramp = m ? rampMonth(m.rampStartMonth, month) : null;
+      const n = emailsByOwner.get(id) ?? 0;
+      return {
+        ownerId: id,
+        fullName: m?.name ?? hubspotName,
+        displayName: m?.displayName ?? hubspotName.split(" ")[0] ?? "",
+        email: m?.email ?? o?.email ?? null,
+        role,
+        rampStart: m?.rampStartMonth?.slice(0, 7) ?? "",
+        rampLabel: ramp ? `Month ${Math.min(ramp, 6)}${ramp >= 6 ? "+" : ""} of 6` : role === "rep" || role === "enterprise" ? "Not started" : "",
+        gmail:
+          role === "excluded"
+            ? null
+            : n > 0
+              ? { ok: true, text: `Connected (${n} in ${GMAIL_WINDOW_DAYS} working days)` }
+              : { ok: false, text: `No emails in ${GMAIL_WINDOW_DAYS} working days` },
+        active: o?.active ?? true,
+      };
+    })
+    .sort((a, b) => roleOrder[a.role ?? "new"] - roleOrder[b.role ?? "new"] || a.fullName.localeCompare(b.fullName));
+
+  return (
+    <>
+      <p className="muted" style={{ marginTop: -24 }}>
+        {changed?.by ? `Last changed by ${changed.by}, ${formatPacificDateTime(changed.at)} PT.` : "Showing the starting values from the GTM Status sheet."}
+      </p>
+      <SettingsForm canEdit={me.role === "admin"} month={monthName(month)} team={team} forecast={forecast} funnel={funnel} rigor={rigor} />
+    </>
+  );
+}
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -64,8 +136,7 @@ async function Team() {
           </table>
         </div>
         <p className="muted small">
-          Roles, start dates, targets and stage settings arrive in later phases. Names will come from HubSpot once it
-          is connected.
+          These are dashboard logins. Roles and targets for the sales team are set in the Team table above.
         </p>
       </div>
     </>
@@ -78,10 +149,14 @@ export default function SettingsPage() {
       <div>
         <h1>Settings</h1>
         <p className="muted">
-          Everyone can view these. Only admins can change them. <Link href="/set-password">Change your password</Link>
+          Everyone can view these. Only admins (Yatharth, Angel and Sajid) can change them.{" "}
+          <Link href="/set-password">Change your password</Link>
         </p>
       </div>
-      <Suspense fallback={<p className="muted">Loading team…</p>}>
+      <Suspense fallback={<p className="muted">Loading settings…</p>}>
+        <DashboardSettings />
+      </Suspense>
+      <Suspense fallback={<p className="muted">Loading logins…</p>}>
         <Team />
       </Suspense>
       <Suspense fallback={<p className="muted">Loading sync history…</p>}>

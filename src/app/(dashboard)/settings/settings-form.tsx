@@ -1,0 +1,383 @@
+"use client";
+
+import { startTransition, useActionState } from "react";
+import type { ForecastSettings, Role } from "@/lib/forecast/engine";
+import { FUNNEL_LABELS, type FunnelBaselines, type RigorSettings } from "@/lib/settings";
+import { ROLES, STAGE_FIELDS, TIMING_FIELDS } from "@/lib/settings-form";
+import { saveSettings, type SaveState } from "./actions";
+
+export type TeamRow = {
+  ownerId: number;
+  fullName: string;
+  displayName: string;
+  email: string | null;
+  role: Role | null; // null: new in HubSpot, not set up yet
+  rampStart: string; // "YYYY-MM" or ""
+  rampLabel: string; // "Month 2 of 6", "", …
+  gmail: { ok: boolean; text: string } | null;
+  active: boolean;
+};
+
+const pct = (v: number) => String(Math.round(v * 10000) / 100);
+const leaderboards = (role: Role | null) => ({
+  calling: role === "rep" ? "Yes" : "No",
+  revenue: role === "rep" || role === "enterprise" ? "Yes" : role === "leadership" ? "No, team total only" : "No",
+});
+
+function NumberInput(props: { name: string; defaultValue: string | number; label: string; disabled: boolean; suffix?: string; width?: number; prefix?: string }) {
+  return (
+    <span style={{ whiteSpace: "nowrap" }}>
+      {props.prefix}
+      <input
+        name={props.name}
+        aria-label={props.label}
+        defaultValue={props.defaultValue}
+        disabled={props.disabled}
+        inputMode="decimal"
+        className="input"
+        style={{ width: props.width ?? 72, minHeight: 40, textAlign: "right", display: "inline-block" }}
+      />
+      {props.suffix}
+    </span>
+  );
+}
+
+export function SettingsForm(props: {
+  canEdit: boolean;
+  month: string;
+  team: TeamRow[];
+  forecast: ForecastSettings;
+  funnel: FunnelBaselines;
+  rigor: RigorSettings;
+}) {
+  const { canEdit, forecast, funnel, rigor } = props;
+  const [state, action, pending] = useActionState<SaveState, FormData>(saveSettings, {});
+  const disabled = !canEdit;
+  const newPeople = props.team.filter((t) => t.role === null && t.active);
+  const year = (role: "rep" | "enterprise") =>
+    Array.from({ length: 12 }, (_, i) => forecast.rampTargets[role][Math.min(i, 5)]).reduce((a, b) => a + b, 0);
+
+  return (
+    <form
+      // Submitting through onSubmit (not the action prop) stops React from
+      // clearing the form afterwards, so an admin's edits survive a rejected save.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="section"
+      style={{ gap: 36 }}
+      noValidate
+    >
+      {canEdit && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "flex-end" }}>
+          <div aria-live="polite" style={{ flex: "1 1 300px" }}>
+            {state.message && <p className="notice notice-good">{state.message}</p>}
+            {state.errors && (
+              <div role="alert" className="notice">
+                <strong>Nothing was saved. Fix these first:</strong>
+                <ul style={{ margin: "6px 0 0", paddingLeft: 20 }}>
+                  {state.errors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <button type="submit" className="btn btn-primary" disabled={pending}>
+            {pending ? "Saving…" : "Save changes"}
+          </button>
+        </div>
+      )}
+
+      <section className="section">
+        <h2>Team</h2>
+        <p className="muted">
+          People are picked up automatically from HubSpot and matched to Aircall by email. Role and ramp start month
+          decide their target and which leaderboards they appear on.
+        </p>
+        {newPeople.map((p) => (
+          <p key={p.ownerId} className="notice">
+            <strong>New person found:</strong> {p.fullName} ({p.email ?? "no email"}) is in HubSpot but has no role yet, so
+            they aren&apos;t on any leaderboard. {canEdit ? "Pick a role below and save." : "An admin can set them up."}
+          </p>
+        ))}
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Short name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Ramp starts</th>
+                <th>{props.month}</th>
+                <th>Calling leaderboard</th>
+                <th>Revenue leaderboard</th>
+                <th>Gmail logging</th>
+              </tr>
+            </thead>
+            <tbody>
+              {props.team.map((t) => {
+                const lb = leaderboards(t.role);
+                return (
+                  <tr key={t.ownerId}>
+                    <td style={{ fontWeight: 500, whiteSpace: "nowrap" }}>
+                      <input type="hidden" name={`team.${t.ownerId}.email`} value={t.email ?? ""} />
+                      <input
+                        name={`team.${t.ownerId}.fullName`}
+                        aria-label={`Full name for ${t.fullName || t.email}`}
+                        defaultValue={t.fullName}
+                        disabled={disabled}
+                        className="input"
+                        style={{ minWidth: 150, minHeight: 40 }}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        name={`team.${t.ownerId}.displayName`}
+                        aria-label={`Short name for ${t.fullName}`}
+                        defaultValue={t.displayName}
+                        disabled={disabled}
+                        className="input"
+                        style={{ width: 110, minHeight: 40 }}
+                      />
+                    </td>
+                    <td className="muted">{t.email ?? ""}</td>
+                    <td>
+                      <select
+                        name={`team.${t.ownerId}.role`}
+                        aria-label={`Role for ${t.fullName}`}
+                        defaultValue={t.role ?? "excluded"}
+                        disabled={disabled}
+                        className="input"
+                        style={{ minHeight: 40, width: 170 }}
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <input
+                        type="month"
+                        name={`team.${t.ownerId}.rampStart`}
+                        aria-label={`Ramp start month for ${t.fullName}`}
+                        defaultValue={t.rampStart}
+                        disabled={disabled}
+                        className="input"
+                        style={{ width: 170, minHeight: 40 }}
+                      />
+                    </td>
+                    <td style={{ whiteSpace: "nowrap" }}>{t.rampLabel}</td>
+                    <td>{lb.calling}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{lb.revenue}</td>
+                    <td className={t.gmail && !t.gmail.ok ? "warn" : undefined} style={{ whiteSpace: "nowrap" }}>
+                      {t.gmail?.text ?? ""}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted small">
+          Ramp month 1 is the month in &ldquo;Ramp starts&rdquo;. For someone who starts after the 15th, set it to the
+          following month. &ldquo;Not on dashboard&rdquo; hides someone from every leaderboard; their deals still count in
+          the company total.
+        </p>
+      </section>
+
+      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(380px, 100%), 1fr))", gap: 40 }}>
+        <div className="section">
+          <h2>Stages</h2>
+          <p className="muted">
+            Chance of closing feeds Expected. Typical days to close decides each deal&apos;s timing status. HubSpot&apos;s
+            own percentages are ignored.
+          </p>
+          <table className="num-table">
+            <thead>
+              <tr>
+                <th>Stage</th>
+                <th>Chance of closing</th>
+                <th>Typical days to close</th>
+              </tr>
+            </thead>
+            <tbody>
+              {STAGE_FIELDS.map((s) => (
+                <tr key={s.key}>
+                  <td>{s.label}</td>
+                  <td>
+                    <NumberInput
+                      name={`stage.${s.key}.probability`}
+                      label={`${s.label} chance of closing, percent`}
+                      defaultValue={pct(forecast.stages[s.key].probability)}
+                      disabled={disabled}
+                      suffix=" %"
+                    />
+                  </td>
+                  <td>
+                    {s.hasDays ? (
+                      <NumberInput
+                        name={`stage.${s.key}.typicalDays`}
+                        label={`${s.label} typical days to close`}
+                        defaultValue={forecast.stages[s.key].typicalDays ?? ""}
+                        disabled={disabled}
+                        suffix=" days"
+                      />
+                    ) : (
+                      <span className="muted">Not used</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="section">
+          <h2>Timing status</h2>
+          <p className="muted">Chance a deal lands this month, by its timing status.</p>
+          <table className="num-table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Lands this month</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TIMING_FIELDS.map((t) => (
+                <tr key={t.key}>
+                  <td>{t.label}</td>
+                  <td>
+                    <NumberInput
+                      name={`timing.${t.key}`}
+                      label={`${t.label}, chance it lands this month, percent`}
+                      defaultValue={pct(forecast.timing[t.key])}
+                      disabled={disabled}
+                      suffix=" %"
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="section">
+          <h2>Ramp targets</h2>
+          <p className="muted">Monthly ACV target by how many months someone has been on the team.</p>
+          <table className="num-table">
+            <thead>
+              <tr>
+                <th>Ramp month</th>
+                <th>Sales rep</th>
+                <th>Enterprise</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[1, 2, 3, 4, 5, 6].map((m) => (
+                <tr key={m}>
+                  <td>{m === 6 ? "Month 6 onward" : `Month ${m}`}</td>
+                  {(["rep", "enterprise"] as const).map((role) => (
+                    <td key={role}>
+                      <NumberInput
+                        name={`ramp.${role}.${m}`}
+                        label={`${role === "rep" ? "Sales rep" : "Enterprise"} month ${m} target, dollars`}
+                        defaultValue={forecast.rampTargets[role][m - 1]}
+                        disabled={disabled}
+                        prefix="$"
+                        width={110}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr className="total-row">
+                <td>First 12 months</td>
+                <td>${year("rep").toLocaleString("en-US")}</td>
+                <td>${year("enterprise").toLocaleString("en-US")}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div className="section">
+          <h2>Funnel baselines</h2>
+          <p className="muted">What each rep&apos;s funnel is compared against on Home.</p>
+          <table className="num-table">
+            <thead>
+              <tr>
+                <th>Step</th>
+                <th>Baseline</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(Object.keys(FUNNEL_LABELS) as (keyof FunnelBaselines)[]).map((k) => (
+                <tr key={k}>
+                  <td>{FUNNEL_LABELS[k]}</td>
+                  <td>
+                    <NumberInput name={`funnel.${k}`} label={`${FUNNEL_LABELS[k]} baseline, percent`} defaultValue={pct(funnel[k])} disabled={disabled} suffix=" %" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="section">
+          <h2>Rules</h2>
+          <table className="num-table">
+            <tbody>
+              <tr>
+                <td>Who can mark a deal Pushed / inactive</td>
+                <td>The deal owner, plus admins</td>
+              </tr>
+              <tr>
+                <td>Deal with no Amount in HubSpot counted at</td>
+                <td>
+                  <NumberInput name="missingAmountMonthly" label="Monthly fee assumed for a deal with no Amount, dollars" defaultValue={forecast.missingAmountMonthly} disabled={disabled} prefix="$" suffix=" a month" width={80} />
+                </td>
+              </tr>
+              <tr>
+                <td>Last touch warning levels</td>
+                <td>
+                  {[1, 2, 3].map((i) => (
+                    <NumberInput key={i} name={`rigor.touch.${i}`} label={`Last touch warning level ${i}, days`} defaultValue={rigor.touchWarningDays[i - 1]} disabled={disabled} width={56} suffix={i < 3 ? ", " : " days"} />
+                  ))}
+                </td>
+              </tr>
+              <tr>
+                <td>Stuck: more than this long in one stage</td>
+                <td>
+                  <NumberInput name="rigor.stuckDays" label="Days in one stage before a deal is stuck" defaultValue={rigor.stuckDays} disabled={disabled} suffix=" days" />
+                </td>
+              </tr>
+              <tr>
+                <td>Past due: this long after Demo Held without closing</td>
+                <td>
+                  <NumberInput name="rigor.pastDueDays" label="Days after Demo Held before a deal is past due" defaultValue={rigor.pastDueDaysAfterDemoHeld} disabled={disabled} suffix=" days" />
+                </td>
+              </tr>
+              <tr>
+                <td>Time zone for all dates</td>
+                <td>US Pacific</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {canEdit && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <button type="submit" className="btn btn-primary" disabled={pending}>
+            {pending ? "Saving…" : "Save changes"}
+          </button>
+        </div>
+      )}
+    </form>
+  );
+}

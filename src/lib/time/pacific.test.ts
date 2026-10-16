@@ -9,6 +9,7 @@ import {
   pacificMidnight,
   pacificMonthKey,
   periodRange,
+  workingDaysWindowStart,
 } from "./pacific";
 
 const iso = (d: Date) => d.toISOString();
@@ -136,5 +137,22 @@ describe("formatting", () => {
     expect(formatPacificStamp("2026-10-16T13:42:00Z")).toBe("6:42 AM PT, Fri Oct 16");
     expect(formatPacificDateTime("2026-10-08T23:12:00Z")).toBe("Oct 8, 4:12 PM");
     expect(formatPacificDay("2026-11-01T07:30:00Z")).toBe("Sun Nov 1");
+  });
+});
+
+describe("workingDaysWindowStart", () => {
+  const iso = (d: Date) => d.toISOString();
+  it("Friday: Wednesday to Friday", () => {
+    expect(iso(workingDaysWindowStart(3, new Date("2026-10-16T20:00:00Z")))).toBe("2026-10-14T07:00:00.000Z");
+  });
+  it("Monday: back over the weekend to Thursday", () => {
+    expect(iso(workingDaysWindowStart(3, new Date("2026-10-19T20:00:00Z")))).toBe("2026-10-15T07:00:00.000Z");
+  });
+  it("Sunday: Wednesday to Friday", () => {
+    expect(iso(workingDaysWindowStart(3, new Date("2026-10-18T20:00:00Z")))).toBe("2026-10-14T07:00:00.000Z");
+  });
+  it("uses Pacific days: 8 PM Thursday Pacific is still Thursday", () => {
+    // Fri 03:00 UTC = Thu 8 PM PDT, so the window is Tue to Thu.
+    expect(iso(workingDaysWindowStart(3, new Date("2026-10-16T03:00:00Z")))).toBe("2026-10-13T07:00:00.000Z");
   });
 });

@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { periodRange } from "@/lib/time/pacific";
+import { countByOwner, stageEvents, sumCounts } from "./stage-entries";
+
+const H = (deal_id: number, stage_id: string, entered_at: string) => ({ deal_id, stage_id, entered_at });
+const QO = "4231457510", DS = "appointmentscheduled", DH = "qualifiedtobuy", NEG = "presentationscheduled", CW = "closedwon", CL = "closedlost";
+
+describe("stageEvents", () => {
+  it("adds skipped stages at the time of the jump", () => {
+    const ev = stageEvents([H(1, QO, "2026-10-01T17:00:00Z"), H(1, DH, "2026-10-05T17:00:00Z")]);
+    expect(ev.map((e) => [e.stage, e.at])).toEqual([
+      ["qualified_opp", "2026-10-01T17:00:00Z"],
+      ["demo_scheduled", "2026-10-05T17:00:00Z"],
+      ["demo_held", "2026-10-05T17:00:00Z"],
+    ]);
+  });
+
+  it("a deal created straight at Closed Won counts as every stage", () => {
+    const ev = stageEvents([H(2, CW, "2026-10-12T17:00:00Z")]);
+    expect(ev.map((e) => e.stage)).toEqual(["qualified_opp", "demo_scheduled", "demo_held", "negotiations", "contract_sent", "closed_won"]);
+  });
+
+  it("doesn't re-add stages already passed when a deal moves back and forward", () => {
+    const ev = stageEvents([H(3, QO, "2026-10-01T17:00:00Z"), H(3, DS, "2026-10-02T17:00:00Z"), H(3, QO, "2026-10-03T17:00:00Z"), H(3, DH, "2026-10-04T17:00:00Z")]);
+    expect(ev.filter((e) => e.stage === "demo_scheduled")).toHaveLength(1);
+  });
+
+  it("Closed Lost adds nothing", () => {
+    expect(stageEvents([H(4, CL, "2026-10-01T17:00:00Z")]).map((e) => e.stage)).toEqual(["closed_lost"]);
+  });
+});
+
+describe("countByOwner", () => {
+  const deals = new Map([
+    [1, { ownerId: 10, amountMonthly: 300 }],
+    [2, { ownerId: 10, amountMonthly: null }],
+    [3, { ownerId: 20, amountMonthly: 500 }],
+  ]);
+  const events = stageEvents([
+    H(1, QO, "2026-10-01T17:00:00Z"),
+    H(1, DH, "2026-10-14T17:00:00Z"),
+    H(1, CW, "2026-10-15T17:00:00Z"),
+    H(2, CW, "2026-10-16T08:00:00Z"), // Oct 16, 1 AM Pacific
+    H(3, DS, "2026-09-30T17:00:00Z"),
+    H(3, DH, "2026-10-01T06:59:00Z"), // still Sep 30 in Pacific
+  ]);
+
+  it("this month (Pacific) per owner, with ACV closed using the $300 default", () => {
+    const m = countByOwner(events, deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300);
+    expect(m.get(10)).toEqual({ qualified: 2, demosScheduled: 2, demosHeld: 2, closed: 2, acvClosed: 3600 + 3600 });
+    expect(m.get(20)).toBeUndefined();
+  });
+
+  it("uses Pacific day boundaries for today", () => {
+    const today = countByOwner(events, deals, periodRange("today", new Date("2026-10-16T17:00:00Z")), 300);
+    expect(today.get(10)?.closed).toBe(1);
+    expect(sumCounts(today.values()).qualified).toBe(1);
+  });
+
+  it("counts a deal once per stage in a period even if it re-enters", () => {
+    const again = stageEvents([H(1, DH, "2026-10-02T17:00:00Z"), H(1, NEG, "2026-10-03T17:00:00Z"), H(1, DH, "2026-10-04T17:00:00Z")]);
+    const m = countByOwner(again, deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300);
+    expect(m.get(10)?.demosHeld).toBe(1);
+  });
+
+  it("ignores deals that no longer exist", () => {
+    const m = countByOwner(stageEvents([H(99, CW, "2026-10-10T17:00:00Z")]), deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300);
+    expect(m.size).toBe(0);
+  });
+});

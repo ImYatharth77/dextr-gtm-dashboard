@@ -230,3 +230,83 @@ a:focus-visible {
     animation: none !important;
   }
 }
+
+/* Number tables: first column left, the rest right-aligned (as in the mockups). */
+.num-table th,
+.num-table td {
+  text-align: right;
+  white-space: nowrap;
+}
+.num-table th:first-child,
+.num-table td:first-child,
+.num-table .left {
+  text-align: left;
+}
+.strong {
+  font-weight: 600;
+}
+.warn {
+  color: var(--bad);
+  font-weight: 600;
+}
+.total-row td {
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+}
+
+/* Timing status pills. */
+.pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.pill-on_pace { background: #dcebdf; color: #143d22; }
+.pill-first_week_next_month { background: #e3e9f6; color: #172f66; }
+.pill-past_pace { background: #fbe7c6; color: #4a2a0e; }
+.pill-stalled { background: #f6cdb0; color: #4a1e05; }
+.pill-pushed_inactive,
+.pill-later_next_month { background: #e6e8ec; color: #2e3338; }
+.pill-early_qualified_opp,
+.pill-early_demo_scheduled,
+.pill-closed { color: var(--ink-2); padding-left: 0; }
+
+/* Filter and toggle buttons (aria-pressed shows the selected one). */
+.chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border: 1px solid var(--input-line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Big headline numbers. */
+.headline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 48px;
+  align-items: baseline;
+}
+.headline-value {
+  font-size: 28px;
+  font-weight: 600;
+}
+.flag {
+  display: block;
+  color: var(--bad);
+  font-size: 12px;
+}

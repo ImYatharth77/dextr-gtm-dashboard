@@ -114,3 +114,30 @@ export async function loadForecast(db: SupabaseClient, now: Date = new Date()): 
   const [deals, members, settings] = await Promise.all([loadForecastDeals(db), loadMembers(db), loadSettings(db)]);
   return forecastMonth(deals, members, { asOf: pacificDateKey(now), month: pacificMonthKey(now) }, settings);
 }
+
+export type OverrideInfo = { setByName: string | null; setAt: string };
+
+export type ForecastView = {
+  forecast: ForecastSummary;
+  /** HubSpot owner ID to name and role, for labelling deals. */
+  owners: Map<number, { name: string; displayName: string; role: Role }>;
+  /** Who marked each Pushed / inactive deal, and when. */
+  overrides: Map<number, OverrideInfo>;
+  settings: ForecastSettings;
+};
+
+/** The forecast plus the names a screen needs to show it. */
+export async function loadForecastView(db: SupabaseClient, now: Date = new Date()): Promise<ForecastView> {
+  const [deals, members, settings, overrideRows] = await Promise.all([
+    loadForecastDeals(db),
+    loadMembers(db),
+    loadSettings(db),
+    all<{ deal_id: number; set_by_name: string | null; set_at: string }>(db, "deal_overrides", "deal_id, set_by_name, set_at", ["deal_id"]),
+  ]);
+  return {
+    forecast: forecastMonth(deals, members, { asOf: pacificDateKey(now), month: pacificMonthKey(now) }, settings),
+    owners: new Map(members.map((m) => [m.ownerId, { name: m.name, displayName: m.displayName, role: m.role }])),
+    overrides: new Map(overrideRows.map((o) => [o.deal_id, { setByName: o.set_by_name, setAt: o.set_at }])),
+    settings,
+  };
+}

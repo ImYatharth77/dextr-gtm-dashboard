@@ -233,16 +233,27 @@ async function absorbMerged(db: SupabaseClient, object: "company" | "contact" | 
     if (error) throw new Error(`Couldn't mark merged ${object} records: ${error.message}`);
 
     // Links from other records (a call logged on the old contact) move to the survivor.
-    const { data: inbound, error: readError } = await db
-      .from("hubspot_associations")
-      .select("from_type, from_id, to_type, to_id")
-      .eq("to_type", object)
-      .in("to_id", idChunk);
-    if (readError) throw new Error(`Couldn't read links to merged ${object} records: ${readError.message}`);
+    // Read every page: Supabase returns at most 1,000 rows per request, and
+    // links not read here would be deleted below without being moved.
+    const inbound: { from_type: string; from_id: number; to_type: string; to_id: number }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error: readError } = await db
+        .from("hubspot_associations")
+        .select("from_type, from_id, to_type, to_id")
+        .eq("to_type", object)
+        .in("to_id", idChunk)
+        .order("from_type")
+        .order("from_id")
+        .order("to_id")
+        .range(from, from + 999);
+      if (readError) throw new Error(`Couldn't read links to merged ${object} records: ${readError.message}`);
+      inbound.push(...data);
+      if (data.length < 1000) break;
+    }
     // Two absorbed records can point to the same survivor, so drop duplicates.
     const moved = [
       ...new Map(
-        (inbound ?? []).map((a) => {
+        inbound.map((a) => {
           const row = { ...a, to_id: survivorOf.get(a.to_id)! };
           return [`${row.from_type}:${row.from_id}:${row.to_type}:${row.to_id}`, row] as const;
         }),

@@ -1,0 +1,36 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { requireProfile, shortName } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+export type OverrideResult = { error?: string; ok?: boolean };
+
+// Marks a deal Pushed / inactive, or puts it back on the timing rules.
+// The database only allows the deal's owner or an admin to do this; the
+// write runs as the logged-in user so that rule is enforced there.
+export async function setPushed(dealId: number, pushed: boolean): Promise<OverrideResult> {
+  const me = await requireProfile();
+  // Always refresh: it updates the forecast on screen, and returning without
+  // it crashes Next.js 16.4 in dev mode (see settings/actions.ts).
+  refresh();
+  if (!Number.isSafeInteger(dealId)) return { error: "Unknown deal." };
+
+  const db = await createClient();
+  if (pushed) {
+    const { error } = await db.from("deal_overrides").insert({ deal_id: dealId, set_by: me.id, set_by_name: shortName(me) });
+    if (error) {
+      if (error.code === "23505") return { ok: true }; // already marked
+      if (error.code === "42501") return { error: "Only the deal's owner or an admin can mark it Pushed / inactive." };
+      return { error: `Couldn't save: ${error.message}` };
+    }
+  } else {
+    const { data, error } = await db.from("deal_overrides").delete().eq("deal_id", dealId).select("deal_id");
+    if (error) return { error: `Couldn't save: ${error.message}` };
+    if (!data?.length) {
+      const { data: still } = await db.from("deal_overrides").select("deal_id").eq("deal_id", dealId).maybeSingle();
+      if (still) return { error: "Only the deal's owner or an admin can change this." };
+    }
+  }
+  return { ok: true };
+}

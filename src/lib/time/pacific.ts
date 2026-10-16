@@ -105,3 +105,19 @@ export function pacificMonthName(instant: Date | string | number = new Date()): 
 export function formatPacificDay(instant: Date | string | number): string {
   return format(inPacific(instant), "EEE MMM d");
 }
+
+/**
+ * Pacific midnight starting the window of the last `n` working days
+ * (Monday to Friday), counting today if it's a working day.
+ * On Monday with n = 3, that's the previous Wednesday.
+ */
+export function workingDaysWindowStart(n: number, now: Date = new Date()): Date {
+  let day = startOfDay(inPacific(now));
+  let counted = 0;
+  for (;;) {
+    const dow = day.getDay(); // 0 Sunday … 6 Saturday, in Pacific
+    if (dow !== 0 && dow !== 6) counted++;
+    if (counted === n) return new Date(day.getTime());
+    day = startOfDay(addDays(day, -1));
+  }
+}
