@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { loadAccount, searchDeals } from "@/lib/activity/account";
+import { loadAccount } from "@/lib/activity/account";
+import { loadActivity } from "@/lib/activity/load";
 import { FLAG_LABELS } from "@/lib/activity/rigor";
 import { CALL_OUTCOMES } from "@/lib/hubspot/dispositions";
+import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
+import { pacificDateKey } from "@/lib/time/pacific";
+import { DealTable, type DealRow } from "./deal-table";
 import { Timeline } from "./timeline";
 import { Loading } from "@/components/loading";
 
 export const metadata: Metadata = { title: "Accounts" };
 
-type Search = Promise<{ deal?: string; q?: string }>;
+type Search = Promise<{ deal?: string }>;
 
 const LEVEL_STYLE = [
   {},
@@ -19,56 +23,43 @@ const LEVEL_STYLE = [
   { background: "#e9a7a0", color: "#4a0f0a" },
 ];
 
-function SearchBox({ q }: { q: string }) {
-  return (
-    <form action="/accounts" className="field card" role="search">
-      <label htmlFor="acct-search">Find an account</label>
-      <div style={{ display: "flex", gap: 8, maxWidth: 560 }}>
-        <input id="acct-search" name="q" type="search" defaultValue={q} placeholder="Search by deal or company name" className="input" />
-        <button type="submit" className="btn">
-          Search
-        </button>
-      </div>
-    </form>
-  );
-}
-
-async function Results({ q }: { q: string }) {
+// Every deal in a filterable, sortable table (the list view).
+async function AllDeals() {
   const db = await createClient();
-  const [deals, members] = await Promise.all([searchDeals(db, q), db.from("team_members").select("hubspot_owner_id, display_name")]);
-  const nameOf = new Map((members.data ?? []).map((m) => [m.hubspot_owner_id as number, m.display_name as string]));
-  return (
-    <section className="section">
-      <h2>{q ? `Deals matching “${q}”` : "All deals"}</h2>
-      {deals.length === 0 ? (
-        <p className="muted">No deals match. Try part of the name, for example &ldquo;Inn&rdquo;.</p>
-      ) : (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Deal</th>
-                <th>Stage</th>
-                <th>Owner</th>
-              </tr>
-            </thead>
-            <tbody>
-              {deals.map((d) => (
-                <tr key={d.id}>
-                  <td>
-                    <Link href={`/accounts?deal=${d.id}`}>{d.name}</Link>
-                  </td>
-                  <td>{d.stage}</td>
-                  <td>{d.ownerId !== null ? (nameOf.get(d.ownerId) ?? "") : ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {deals.length === 100 && <p className="muted small">Showing the first 100. Search to narrow it down.</p>}
-    </section>
-  );
+  const [{ deals, rigor }, links] = await Promise.all([
+    loadActivity(db),
+    readAll<{ from_id: number; to_id: number }>(db, "hubspot_associations", "from_id, to_id", ["from_id", "to_id"], [["from_type", "deal"], ["to_type", "company"]]),
+  ]);
+  const companyIds = [...new Set(links.map((l) => l.to_id))];
+  const names = new Map<number, string>();
+  for (let i = 0; i < companyIds.length; i += 200) {
+    const { data, error } = await db.from("hubspot_companies").select("id, name").in("id", companyIds.slice(i, i + 200)).eq("archived", false);
+    if (error) throw new Error(`Couldn't read companies: ${error.message}`);
+    for (const c of data ?? []) if (c.name) names.set(c.id as number, c.name as string);
+  }
+  const companyOf = new Map<number, string>();
+  for (const l of links) if (!companyOf.has(l.from_id) && names.has(l.to_id)) companyOf.set(l.from_id, names.get(l.to_id)!);
+
+  const rows: DealRow[] = deals.map((d) => ({
+    id: d.id,
+    name: d.name,
+    company: companyOf.get(d.id) ?? null,
+    stage: d.stage,
+    stageLabel: d.stageLabel,
+    open: d.open,
+    ownerId: d.ownerId,
+    owner: d.owner,
+    acv: d.acv,
+    createdAt: d.createdAt ? pacificDateKey(d.createdAt) : null,
+    lastTouchAt: d.lastTouch ? pacificDateKey(d.lastTouch.at) : null,
+    lastTouchType: d.lastTouch?.type ?? null,
+    daysSinceTouch: d.daysSinceTouch,
+    touchLevel: d.touchLevel,
+    nextStep: d.nextStepLabel,
+    flags: d.flags.map((f) => FLAG_LABELS[f]),
+    timingLabel: d.timingLabel,
+  }));
+  return <DealTable deals={rows} touchLevels={rigor.touchWarningDays} />;
 }
 
 async function AccountView({ dealId }: { dealId: number }) {
@@ -148,15 +139,24 @@ async function AccountView({ dealId }: { dealId: number }) {
 }
 
 async function Content({ searchParams }: { searchParams: Search }) {
-  const { deal, q } = await searchParams;
+  const { deal } = await searchParams;
   const dealId = Number(deal);
+  if (deal && Number.isSafeInteger(dealId)) {
+    return (
+      <>
+        <Link href="/accounts" className="back-link">
+          ← All deals
+        </Link>
+        <Suspense key={deal} fallback={<Loading label="Loading the account" lines={6} />}>
+          <AccountView dealId={dealId} />
+        </Suspense>
+      </>
+    );
+  }
   return (
-    <>
-      <SearchBox q={q ?? ""} />
-      <Suspense key={`${deal ?? ""}|${q ?? ""}`} fallback={<Loading label={deal ? "Loading the account" : "Loading deals"} lines={6} />}>
-        {deal && Number.isSafeInteger(dealId) ? <AccountView dealId={dealId} /> : <Results q={q ?? ""} />}
-      </Suspense>
-    </>
+    <Suspense fallback={<Loading label="Loading deals" lines={8} />}>
+      <AllDeals />
+    </Suspense>
   );
 }
 

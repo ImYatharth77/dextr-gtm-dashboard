@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { logOut } from "@/app/(auth)/actions";
 import { requireProfile, shortName } from "@/lib/auth";
 import { lastSyncedAt } from "@/lib/sync/status";
-import { formatPacificStamp } from "@/lib/time/pacific";
+import { formatPacificDateTime, formatPacificStamp, pacificDateKey } from "@/lib/time/pacific";
 import { BrandLockup } from "./logo";
 import { RefreshButton } from "./refresh-button";
 import { NavLinks } from "./nav-links";
@@ -13,10 +13,14 @@ async function SyncNote() {
   // The older of the two sources, so "last synced" never overstates freshness.
   const times = (await Promise.all([lastSyncedAt("hubspot"), lastSyncedAt("aircall")])).filter((t): t is string => t !== null);
   const at = times.length ? times.sort()[0] : null;
+  // Short on screen ("Synced 8:30 AM PT"), the full wording on hover.
+  const short = !at ? "Not synced yet" : pacificDateKey(at) === pacificDateKey(new Date()) ? `Synced ${formatPacificStamp(at).split(", ")[0]}` : `Synced ${formatPacificDateTime(at)} PT`;
+  const full = `${at ? `Last synced ${formatPacificStamp(at)}` : "Not synced yet"}. All times Pacific.`;
   return (
-    <span className={styles.note}>
+    <span className={styles.note} title={full}>
       <span className={at ? styles.dot : `${styles.dot} ${styles.dotOff}`} aria-hidden="true" />
-      {at ? `Last synced ${formatPacificStamp(at)}` : "Not synced yet"}. All times Pacific
+      <span aria-hidden="true">{short}</span>
+      <span className="sr-only">{full}</span>
     </span>
   );
 }
@@ -34,8 +38,8 @@ async function UserMenu() {
       <span className={styles.avatar} aria-hidden="true">
         {initials(name)}
       </span>
-      <span className={styles.userName}>
-        {name}
+      <span className={styles.userName} title={name}>
+        {name.includes("@") ? name.split("@")[0] : name}
         {profile.role === "admin" && <span className={styles.role}>Admin</span>}
       </span>
       <form action={logOut}>

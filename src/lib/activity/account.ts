@@ -170,13 +170,3 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
     timelineCapped: acts.length >= TIMELINE_LIMIT,
   };
 }
-
-/** Deals whose name matches a search, live ones first by name. */
-export async function searchDeals(db: SupabaseClient, q: string) {
-  const term = q.trim().replace(/[%_,()]/g, " ").slice(0, 80);
-  let query = db.from("hubspot_deals").select("id, name, stage_id, owner_id").eq("archived", false).order("name").limit(100);
-  if (term) query = query.ilike("name", `%${term}%`);
-  const { data, error } = await query;
-  if (error) throw new Error(`Couldn't search deals: ${error.message}`);
-  return (data ?? []).map((d) => ({ id: d.id as number, name: (d.name as string | null) ?? `Deal ${d.id}`, stage: STAGE_LABELS[HUBSPOT_STAGE_KEYS[d.stage_id ?? ""]] ?? "Other pipeline", ownerId: d.owner_id as number | null }));
-}

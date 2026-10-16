@@ -94,6 +94,7 @@
 .note {
   display: flex;
   min-width: 0;
+  white-space: nowrap;
   align-items: center;
   gap: 7px;
   color: var(--muted-2);

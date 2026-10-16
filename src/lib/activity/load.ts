@@ -13,6 +13,7 @@ export type ActivityDeal = {
   ownerId: number | null;
   owner: string;
   acv: number | null; // null when no Amount
+  createdAt: string | null;
   timing: TimingStatus | null;
   timingLabel: string | null;
   pushed: { by: string | null; at: string } | null;
@@ -55,8 +56,8 @@ async function pages<T>(fetchPage: (from: number, to: number) => PromiseLike<{ d
 /** Every live deal with its last touch, next step, timing and flags. */
 export async function loadActivity(db: SupabaseClient, now: Date = new Date()): Promise<{ deals: ActivityDeal[]; rigor: RigorSettings; owners: { id: number; name: string }[] }> {
   const [deals, history, summary, view, rigor] = await Promise.all([
-    pages<{ id: number; name: string | null; stage_id: string | null; owner_id: number | null; amount: number | null; next_step: string | null; next_step_date: string | null; next_activity_at: string | null; next_meeting_at: string | null }>(
-      (a, b) => db.from("hubspot_deals").select("id, name, stage_id, owner_id, amount, next_step, next_step_date, next_activity_at, next_meeting_at").eq("archived", false).order("id").range(a, b),
+    pages<{ id: number; name: string | null; stage_id: string | null; owner_id: number | null; amount: number | null; created_at: string | null; next_step: string | null; next_step_date: string | null; next_activity_at: string | null; next_meeting_at: string | null }>(
+      (a, b) => db.from("hubspot_deals").select("id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at").eq("archived", false).order("id").range(a, b),
       "deals",
     ),
     pages<{ deal_id: number; stage_id: string; entered_at: string }>(
@@ -114,6 +115,7 @@ export async function loadActivity(db: SupabaseClient, now: Date = new Date()): 
       ownerId: d.owner_id,
       owner: ownerName(d.owner_id) ?? "Unknown owner",
       acv: d.amount === null ? null : d.amount * 12,
+      createdAt: d.created_at,
       timing: f?.timing ?? null,
       timingLabel: f ? TIMING_LABELS[f.timing] : stage === "closed_lost" ? "Lost" : null,
       pushed: override ? { by: override.setByName, at: override.setAt } : null,

@@ -633,3 +633,15 @@ summary:focus-visible {
 .custom-range .field {
   width: 170px;
 }
+
+.back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.back-link:hover {
+  text-decoration: underline;
+}
