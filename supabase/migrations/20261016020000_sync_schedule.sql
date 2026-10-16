@@ -21,19 +21,25 @@ create extension if not exists pg_net with schema extensions;
 -- answers straight away and runs the sync in the background.
 create or replace function public.trigger_hubspot_sync()
 returns bigint
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'app_url') || '/api/sync/hubspot',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
-    ),
+declare
+  app_url text := (select decrypted_secret from vault.decrypted_secrets where name = 'app_url');
+  cron_secret text := (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret');
+begin
+  if app_url is null or cron_secret is null then
+    raise exception 'Missing vault secret(s):%. Store them with vault.create_secret (see the top of supabase/migrations/20261016020000_sync_schedule.sql).',
+      concat_ws(',', case when app_url is null then ' app_url' end, case when cron_secret is null then ' cron_secret' end);
+  end if;
+  return net.http_post(
+    url := rtrim(app_url, '/') || '/api/sync/hubspot',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || cron_secret),
     body := '{}'::jsonb,
     timeout_milliseconds := 15000
   );
+end;
 $$;
 
 revoke all on function public.trigger_hubspot_sync() from public, anon, authenticated;
