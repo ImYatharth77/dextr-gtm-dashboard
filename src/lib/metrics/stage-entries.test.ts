@@ -116,6 +116,43 @@ describe("countByOwner", () => {
     expect(m.get(10)).toMatchObject({ demosScheduled: 2, demosHeld: 1 }); // deals 1 and 2, each once
   });
 
+  describe("the funnel always narrows", () => {
+    const day = periodRange("today", new Date("2026-10-16T18:00:00Z"));
+    it("1 deal qualified today and 2 booked today that were qualified earlier: 3 qualified, 2 demos scheduled", () => {
+      const ev = stageEvents([
+        H(1, QO, "2026-10-16T16:00:00Z"),
+        H(2, QO, "2026-10-10T16:00:00Z"), H(2, DS, "2026-10-16T16:30:00Z"),
+        H(3, QO, "2026-10-12T16:00:00Z"), H(3, DS, "2026-10-16T17:00:00Z"),
+      ]);
+      expect(sumCounts(countByOwner(ev, new Map([[1, { ownerId: 10, amountMonthly: 300 }], [2, { ownerId: 10, amountMonthly: 300 }], [3, { ownerId: 10, amountMonthly: 300 }]]), day, 300).values())).toMatchObject({ qualified: 3, demosScheduled: 2, demosHeld: 0 });
+    });
+
+    it("a deal that had its demo last week and closes today counts at every step today", () => {
+      const ev = stageEvents([H(1, DS, "2026-10-05T16:00:00Z"), H(1, DH, "2026-10-08T16:00:00Z"), H(1, CW, "2026-10-16T16:00:00Z")]);
+      expect(countByOwner(ev, deals, day, 300).get(10)).toEqual({ qualified: 1, demosScheduled: 1, demosHeld: 1, closed: 1, acvClosed: 3600 });
+    });
+
+    it("moving into Negotiations alone isn't a funnel step", () => {
+      const ev = stageEvents([H(1, DH, "2026-10-05T16:00:00Z"), H(1, NEG, "2026-10-16T16:00:00Z")]);
+      expect(countByOwner(ev, deals, day, 300).size).toBe(0);
+    });
+
+    it("never shows more at a later step than an earlier one, on any mix of moves", () => {
+      const stages = [QO, DS, DH, NEG, CW, CL];
+      let seed = 7;
+      const rand = (n: number) => ((seed = (seed * 9301 + 49297) % 233280), Math.floor((seed / 233280) * n));
+      const history = Array.from({ length: 400 }, () => H(1 + rand(60), stages[rand(stages.length)], new Date(Date.UTC(2026, 9, 1 + rand(16), rand(24))).toISOString()));
+      const many = new Map(Array.from({ length: 60 }, (_, i) => [i + 1, { ownerId: 10 + (i % 3), amountMonthly: 300 }] as const));
+      for (const period of ["today", "week", "month"] as const) {
+        for (const c of countByOwner(stageEvents(history), many, periodRange(period, new Date("2026-10-16T18:00:00Z")), 300).values()) {
+          expect(c.qualified).toBeGreaterThanOrEqual(c.demosScheduled);
+          expect(c.demosScheduled).toBeGreaterThanOrEqual(c.demosHeld);
+          expect(c.demosHeld).toBeGreaterThanOrEqual(c.closed);
+        }
+      }
+    });
+  });
+
   it("ignores deals that no longer exist", () => {
     const m = countByOwner(stageEvents([H(99, CW, "2026-10-10T17:00:00Z")]), deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300);
     expect(m.size).toBe(0);

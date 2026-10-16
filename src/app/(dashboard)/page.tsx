@@ -107,11 +107,13 @@ async function Home({ searchParams }: { searchParams: Search }) {
       label: key === "today" ? "today" : key === "week" ? "this week" : key === "month" ? `${monthName(month)} to date` : dateSpan(from!, to!),
       totals: { calls: callsTotal, connected: connectedTotal, talk: talkTotal, ...total },
       reps: repRows,
+      // Each step: how many reached it, how many of those went on, and the rate.
       funnel: [
-        { step: "Attempted to connected", actual: ratio(connectedTotal, callsTotal), baseline: funnel.attempted_to_connected },
-        { step: "Connected to qualified", actual: ratio(aircallConnected ? repTotal.qualified : null, connectedTotal), baseline: funnel.connected_to_qualified },
-        { step: "Qualified to demo booked", actual: ratio(repTotal.demosScheduled, repTotal.qualified), baseline: funnel.qualified_to_demo },
-        { step: "Demo held to closed", actual: ratio(repTotal.closed, repTotal.demosHeld), baseline: funnel.demo_to_close },
+        { step: "Attempted to connected", from: callsTotal, to: connectedTotal, actual: ratio(connectedTotal, callsTotal), baseline: funnel.attempted_to_connected },
+        { step: "Connected to qualified", from: connectedTotal, to: aircallConnected ? repTotal.qualified : null, actual: ratio(aircallConnected ? repTotal.qualified : null, connectedTotal), baseline: funnel.connected_to_qualified },
+        { step: "Qualified to demo booked", from: repTotal.qualified, to: repTotal.demosScheduled, actual: ratio(repTotal.demosScheduled, repTotal.qualified), baseline: funnel.qualified_to_demo },
+        { step: "Demo booked to demo held", from: repTotal.demosScheduled, to: repTotal.demosHeld, actual: ratio(repTotal.demosHeld, repTotal.demosScheduled), baseline: funnel.demo_scheduled_to_held },
+        { step: "Demo held to closed", from: repTotal.demosHeld, to: repTotal.closed, actual: ratio(repTotal.closed, repTotal.demosHeld), baseline: funnel.demo_to_close },
       ],
     };
   }));

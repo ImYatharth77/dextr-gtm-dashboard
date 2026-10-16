@@ -1,4 +1,4 @@
-// Deal counts for Home: how many deals first reached each stage in a period,
+// Deal counts for Home's funnel: how many deals reached each step in a period,
 // credited to the deal owner. A deal that skips a stage (Qualified Opp
 // straight to Demo Held) also counts as entering the stages it skipped, at
 // the time it jumped, because every deal goes through every stage.
@@ -70,11 +70,19 @@ export type DealCounts = {
 
 const zero = (): DealCounts => ({ qualified: 0, demosScheduled: 0, demosHeld: 0, closed: 0, acvClosed: 0 });
 
+// The funnel's steps, in order. A deal counted at one is counted at every
+// step before it.
+const FUNNEL_STEPS: StageKey[] = ["qualified_opp", "demo_scheduled", "demo_held", "closed_won"];
+
 /**
- * Deals that reached each stage for the first time in the range, per owner.
- * A deal that moves back to a stage it was already in (Demo Held back to Demo
- * Scheduled, then forward to Demo Held again) isn't counted again: it was
- * already there, so nothing new happened.
+ * Deals per owner for each funnel step in the range, so the numbers always
+ * narrow: Qualified ≥ Demo scheduled ≥ Demo held ≥ Closed (Yatharth, Oct 16).
+ *
+ * Each deal is counted once, at the furthest step it reached for the first
+ * time in the range, and at every step before it. A deal booked for a demo
+ * today that was qualified last week counts as a qualified opp today too.
+ * Moving back and forward again adds nothing, and Negotiations or Contract
+ * Sent alone don't count (they're not funnel steps).
  */
 export function countByOwner(
   events: StageEvent[],
@@ -89,19 +97,25 @@ export function countByOwner(
     const prev = first.get(key);
     if (!prev || Date.parse(e.at) < Date.parse(prev.at)) first.set(key, e);
   }
-  const out = new Map<number | null, DealCounts>();
+  // Each deal's furthest funnel step first reached in the range.
   const start = range.start.getTime();
   const end = range.end.getTime();
+  const furthest = new Map<number, number>();
   for (const e of first.values()) {
     const t = Date.parse(e.at);
-    if (t < start || t >= end) continue;
-    const deal = deals.get(e.dealId);
+    const step = FUNNEL_STEPS.indexOf(e.stage);
+    if (step < 0 || t < start || t >= end) continue;
+    furthest.set(e.dealId, Math.max(furthest.get(e.dealId) ?? -1, step));
+  }
+  const out = new Map<number | null, DealCounts>();
+  for (const [dealId, step] of furthest) {
+    const deal = deals.get(dealId);
     if (!deal) continue; // deleted deal
     const c = out.get(deal.ownerId) ?? out.set(deal.ownerId, zero()).get(deal.ownerId)!;
-    if (e.stage === "qualified_opp") c.qualified++;
-    else if (e.stage === "demo_scheduled") c.demosScheduled++;
-    else if (e.stage === "demo_held") c.demosHeld++;
-    else if (e.stage === "closed_won") {
+    c.qualified++;
+    if (step >= 1) c.demosScheduled++;
+    if (step >= 2) c.demosHeld++;
+    if (step >= 3) {
       c.closed++;
       c.acvClosed += (deal.amountMonthly ?? missingAmountMonthly) * 12;
     }

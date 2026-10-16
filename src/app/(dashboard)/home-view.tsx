@@ -25,7 +25,7 @@ export type PeriodData = {
   label: string; // "today", "this week", "October to date"
   totals: { calls: number | null; connected: number | null; talk: number | null; qualified: number; demosScheduled: number; demosHeld: number; closed: number; acvClosed: number };
   reps: RepRow[];
-  funnel: { step: string; actual: number | null; baseline: number }[];
+  funnel: { step: string; from: number | null; to: number | null; actual: number | null; baseline: number }[];
 };
 
 export type RevenueRow = { name: string; ramp: string; target: number | null; closed: number; expected: number; ceiling: number };
@@ -168,14 +168,16 @@ export function HomeView(props: {
           {tiles.map(([label, value]) => (
             <div key={label} className="stat">
               <div className="stat-label">{label}</div>
-              <div className="stat-value" style={{ fontSize: 26 }}>{value}</div>
+              <div className="stat-value" style={{ fontSize: "clamp(20px, 1.9vw, 26px)", whiteSpace: "nowrap" }}>{value}</div>
             </div>
           ))}
         </div>
         <p className="muted small">
           Today, this week (Sunday to Saturday), this month and custom ranges run midnight to midnight Pacific time, whatever time zone the
-          rep works in. Call numbers count reps only{props.aircallConnected ? "" : " and appear once Aircall is connected"}. Deal numbers count deals that reached the stage for the
-          first time in the period, including stages a deal skipped (moving a deal back and forward again doesn&apos;t count, nor does a stage the deal left within 5 minutes), and include enterprise and leadership-owned deals. Every answered call counts as
+          rep works in. Call numbers count reps only{props.aircallConnected ? "" : " and appear once Aircall is connected"}. Deal numbers form a funnel: each deal counts at the
+          furthest stage it reached in the period and at every stage before it, so qualified opps are never fewer than demos
+          scheduled. Moving a deal back and forward again doesn&apos;t count, nor does a stage the deal left within 5 minutes.
+          They include enterprise and leadership-owned deals. Every answered call counts as
           connected for now, voicemails included. Talk time adds up outbound calls from when they were answered to when they
           ended, so ringing isn&apos;t counted but voicemails left are.
         </p>
@@ -252,6 +254,9 @@ export function HomeView(props: {
             <thead>
               <tr>
                 <th>Step</th>
+                <th>Reached step</th>
+                <th>Went on</th>
+                <th>Didn&apos;t move on</th>
                 <th>Actual</th>
                 <th>Baseline</th>
                 <th className="left">Status</th>
@@ -263,6 +268,9 @@ export function HomeView(props: {
                 return (
                   <tr key={f.step}>
                     <td>{f.step}</td>
+                    <td>{n(f.from)}</td>
+                    <td>{n(f.to)}</td>
+                    <td className={f.from !== null && f.to !== null && f.from - f.to > 0 ? "warn" : undefined}>{f.from === null || f.to === null ? "–" : n(Math.max(0, f.from - f.to))}</td>
                     <td className="strong">{rate(f.actual)}</td>
                     <td className="muted">{rate(f.baseline)}</td>
                     <td className="left" style={below ? { color: "var(--bad)", fontWeight: 600 } : { color: "var(--good)" }}>
@@ -274,7 +282,11 @@ export function HomeView(props: {
             </tbody>
           </table>
         </div>
-        <p className="muted small">Reps only. Baselines are set in Settings.</p>
+        <p className="muted small">
+          Reps only. Each deal counts at the furthest step it reached in the period and at every step before it, so a deal
+          booked for a demo today counts as a qualified opp today too. &ldquo;Didn&apos;t move on&rdquo; is how many reached a step
+          but not the next one in the period. Baselines are set in Settings.
+        </p>
       </section>
 
       <section className="section">
