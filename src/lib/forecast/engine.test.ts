@@ -57,6 +57,23 @@ const deals: (ForecastDeal & { sheet: (typeof fixture.deals)[number]["sheet"] })
 
 const money = (n: number) => Math.round(n * 100) / 100;
 
+// The sheet with the Oct 16 change: Expected and Ceiling count only deals from
+// Demo Scheduled onwards. A Qualified Opp adds nothing; a Demo Scheduled deal
+// that isn't pushed adds its full ACV to Ceiling (the sheet left it at $0).
+type Sheet = (typeof deals)[number]["sheet"];
+function withNewRule(d: (typeof deals)[number]): Sheet {
+  if (d.stage === "qualified_opp") return { ...d.sheet, probability: 0, expected: 0, ceiling: 0 };
+  if (d.stage === "demo_scheduled" && !d.pushed) return { ...d.sheet, ceiling: (d.amountMonthly ?? 0) * 12 };
+  return d.sheet;
+}
+/** What the rule changes for a group of deals, to add to the sheet's totals. */
+function ruleDelta(group: (typeof deals)[number][]) {
+  return group.reduce(
+    (t, d) => ({ expected: t.expected + withNewRule(d).expected - d.sheet.expected, ceiling: t.ceiling + withNewRule(d).ceiling - d.sheet.ceiling }),
+    { expected: 0, ceiling: 0 },
+  );
+}
+
 describe("every deal matches the GTM Status sheet", () => {
   it("has the 99 deals from the sheet", () => {
     expect(deals).toHaveLength(99);
@@ -64,7 +81,7 @@ describe("every deal matches the GTM Status sheet", () => {
 
   it.each(deals.map((d) => [d.name, d] as const))("%s", (_name, deal) => {
     const got = forecastDeal(deal, CTX, SHEET);
-    const want = deal.sheet;
+    const want = withNewRule(deal);
     expect(TIMING_LABELS[got.timing]).toBe(want.timing);
     expect(got.chance).toBe(want.chance);
     expect(got.probability).toBe(want.probability);
@@ -82,18 +99,20 @@ describe("rep and company totals match the sheet", () => {
   it.each(["Raghu Ramdas", "Alex Ramirez", "Divya Arora", "Mubarak"])("%s", (sheetName) => {
     const row = summary.members.find((m) => m.ownerId === ownerIdOf(sheetName))!;
     const want = sheet[sheetName];
+    const delta = ruleDelta(deals.filter((d) => d.ownerId === ownerIdOf(sheetName) && d.stage !== "closed_lost"));
     expect(row.rampMonth).toBe(want.rampMonth);
     expect(row.target).toBe(want.target);
     expect(money(row.closed)).toBe(money(want.closed));
-    expect(money(row.expected)).toBe(money(want.expected));
-    expect(money(row.ceiling)).toBe(money(want.ceiling));
+    expect(money(row.expected)).toBe(money(want.expected + delta.expected));
+    expect(money(row.ceiling)).toBe(money(want.ceiling + delta.ceiling));
   });
 
   it("Leadership (Angel, Sajid)", () => {
     const want = sheet["Leadership (Angel, Sajid)"];
+    const delta = ruleDelta(deals.filter((d) => (d.ownerId === 6 || d.ownerId === 7) && d.stage !== "closed_lost"));
     expect(money(summary.leadership.closed)).toBe(money(want.closed));
-    expect(money(summary.leadership.expected)).toBe(money(want.expected));
-    expect(money(summary.leadership.ceiling)).toBe(money(want.ceiling));
+    expect(money(summary.leadership.expected)).toBe(money(want.expected + delta.expected));
+    expect(money(summary.leadership.ceiling)).toBe(money(want.ceiling + delta.ceiling));
   });
 
   it("Company, which in the sheet is reps plus leadership (enterprise kept separate)", () => {
@@ -105,9 +124,10 @@ describe("rep and company totals match the sheet", () => {
         expected: summary.leadership.expected,
         ceiling: summary.leadership.ceiling,
       });
+    const delta = ruleDelta(deals.filter((d) => d.ownerId !== 5 && d.stage !== "closed_lost"));
     expect(money(repsAndLeadership.closed)).toBe(money(want.closed));
-    expect(money(repsAndLeadership.expected)).toBe(money(want.expected));
-    expect(money(repsAndLeadership.ceiling)).toBe(money(want.ceiling));
+    expect(money(repsAndLeadership.expected)).toBe(money(want.expected + delta.expected));
+    expect(money(repsAndLeadership.ceiling)).toBe(money(want.ceiling + delta.ceiling));
     expect(summary.members.filter((m) => m.role === "rep").reduce((s, m) => s + m.target!, 0)).toBe(want.target);
   });
 
@@ -126,12 +146,24 @@ describe("the dashboard's $300 rule for deals with no Amount", () => {
     expect(d.expected).toBeCloseTo(3600 * 0.25 * 0.2);
   });
 
-  it("raises Alex Ramirez's Expected from $13,205.40 to $14,825.40 (20 Qualified Opps and 5 Demo Scheduled with no Amount)", () => {
-    expect(money(summary.members.find((m) => m.ownerId === ownerIdOf("Alex Ramirez"))!.expected)).toBe(14_825.4);
+  // With Qualified Opps no longer counted, only a Demo Scheduled deal with no
+  // Amount adds anything: $3,600 x 20% x 25% = $180 to Expected, $3,600 to Ceiling.
+  const sheetRule = forecastMonth(deals, MEMBERS, CTX, SHEET);
+  it("raises Alex Ramirez's Expected by $900 (5 Demo Scheduled with no Amount; his 20 Qualified Opps add nothing)", () => {
+    const id = ownerIdOf("Alex Ramirez");
+    const now = summary.members.find((m) => m.ownerId === id)!;
+    const before = sheetRule.members.find((m) => m.ownerId === id)!;
+    expect(money(now.expected - before.expected)).toBe(900);
+    expect(money(now.ceiling - before.ceiling)).toBe(18_000);
   });
 
-  it("raises leadership's Expected by $396 (two Demo Scheduled and one Qualified Opp with no Amount; the two pushed ones stay at $0)", () => {
-    expect(money(summary.leadership.expected)).toBe(money(18_126 + 396));
+  it("raises leadership's Expected by $360 (two Demo Scheduled with no Amount; the two pushed ones stay at $0)", () => {
+    expect(money(summary.leadership.expected - sheetRule.leadership.expected)).toBe(360);
+  });
+
+  it("Ceiling is never below Expected, for any rep or deal", () => {
+    for (const m of summary.members) expect(m.ceiling).toBeGreaterThanOrEqual(m.expected);
+    for (const d of summary.deals) expect(d.ceiling).toBeGreaterThanOrEqual(d.expected);
   });
 
   it("doesn't change deals that have an Amount", () => {

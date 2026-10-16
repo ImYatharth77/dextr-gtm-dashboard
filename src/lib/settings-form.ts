@@ -4,12 +4,14 @@
 import type { ForecastSettings, Role } from "@/lib/forecast/engine";
 import { FUNNEL_LABELS, type FunnelBaselines, type RigorSettings } from "@/lib/settings";
 
+// counted: false marks a stage (or timing) that Expected and Ceiling leave out,
+// since they count from Demo Scheduled onwards. Its stored value is kept.
 export const STAGE_FIELDS = [
-  { key: "qualified_opp", label: "Qualified Opp", hasDays: false },
-  { key: "demo_scheduled", label: "Demo Scheduled", hasDays: false },
-  { key: "demo_held", label: "Demo Held", hasDays: true },
-  { key: "negotiations", label: "Negotiations", hasDays: true },
-  { key: "contract_sent", label: "Contract Sent", hasDays: true },
+  { key: "qualified_opp", label: "Qualified Opp", hasDays: false, counted: false },
+  { key: "demo_scheduled", label: "Demo Scheduled", hasDays: false, counted: true },
+  { key: "demo_held", label: "Demo Held", hasDays: true, counted: true },
+  { key: "negotiations", label: "Negotiations", hasDays: true, counted: true },
+  { key: "contract_sent", label: "Contract Sent", hasDays: true, counted: true },
 ] as const;
 
 export const TIMING_FIELDS = [
@@ -19,7 +21,7 @@ export const TIMING_FIELDS = [
   { key: "past_pace", label: "Past pace" },
   { key: "stalled", label: "Stalled" },
   { key: "pushed_inactive", label: "Pushed / inactive" },
-  { key: "early_qualified_opp", label: "Early: Qualified Opp" },
+  { key: "early_qualified_opp", label: "Early: Qualified Opp", counted: false },
   { key: "early_demo_scheduled", label: "Early: Demo Scheduled" },
 ] as const;
 

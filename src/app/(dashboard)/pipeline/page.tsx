@@ -83,9 +83,10 @@ async function Forecast() {
           </div>
         </div>
         <p style={{ color: "var(--ink-2)", maxWidth: 860 }}>
-          Expected adds closed deals to every open deal&apos;s ACV times its stage probability and its chance of landing
-          this month. Ceiling assumes every deal at Demo Held or later signs, unless it is pushed or inactive. HubSpot
-          close dates are not used. ACV is the HubSpot Amount (monthly fee) times 12.
+          Both count open deals from Demo Scheduled onwards; Qualified Opps aren&apos;t included. Expected adds closed
+          deals to each open deal&apos;s ACV times its stage probability and its chance of landing this month. Ceiling
+          assumes every one of those deals signs, unless it is pushed or inactive. HubSpot close dates are not used. ACV
+          is the HubSpot Amount (monthly fee) times 12.
         </p>
       </section>
 

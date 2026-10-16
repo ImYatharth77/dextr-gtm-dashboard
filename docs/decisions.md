@@ -60,6 +60,7 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 - (Default, matches the GTM sheet) Closed Lost deals are left out of the forecast entirely.
 - (Default) Stage entry dates and days in stage are Pacific calendar dates. A deal's current-stage entry date is its latest entry into that stage. Its closed date is when it last entered Closed Won.
 - (Yatharth) The GTM sheet's 9 Pushed / inactive marks are not imported. Reps mark their own deals once the screens exist (phase 5). Until then those deals, including REDI (RV Parks) at $76,800 ACV, count in Expected and Ceiling.
+- (Yatharth, Oct 16) Expected and Ceiling both count deals from Demo Scheduled onwards. Qualified Opp deals add nothing to either, and a Demo Scheduled deal counts at full ACV in Ceiling unless pushed, so Ceiling is never below Expected. This departs from the GTM Status sheet, which counted Qualified Opps in Expected and left Demo Scheduled out of Ceiling (Alex Woolsey's one Qualified Opp showed $600 Expected against a $0 Ceiling). The engine tests still use the sheet as the answer key, adjusted by this rule.
 - (Default, follows the spec's $300 rule) A deal with no Amount also counts toward Ceiling at $3,600 ACV (the sheet counts it as $0 in both).
 
 ## Pipeline health (phase 6, 2026-10-16)

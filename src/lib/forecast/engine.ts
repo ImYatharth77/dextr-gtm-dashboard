@@ -15,6 +15,11 @@ export type StageKey =
 
 export const OPEN_STAGES: StageKey[] = ["qualified_opp", "demo_scheduled", "demo_held", "negotiations", "contract_sent"];
 export const LATE_STAGES: StageKey[] = ["demo_held", "negotiations", "contract_sent"];
+/**
+ * Stages that count in Expected and Ceiling (Yatharth, Oct 16). Qualified Opp
+ * deals add nothing to either, so Ceiling is never below Expected.
+ */
+export const FORECAST_STAGES: StageKey[] = ["demo_scheduled", "demo_held", "negotiations", "contract_sent"];
 
 export const STAGE_LABELS: Record<StageKey, string> = {
   qualified_opp: "Qualified Opp",
@@ -147,7 +152,9 @@ function inMonth(date: string | null, month: string): boolean {
 
 /**
  * A deal's timing status, chance of landing this month, Expected and
- * Ceiling, following the sheet's rules in order.
+ * Ceiling, following the sheet's rules in order, except that only
+ * FORECAST_STAGES count (the sheet also counted Qualified Opp in Expected and
+ * left Demo Scheduled out of Ceiling).
  */
 export function forecastDeal(
   deal: ForecastDeal,
@@ -166,11 +173,12 @@ export function forecastDeal(
   }
 
   const stageSettings = settings.stages[deal.stage];
-  const probability = stageSettings.probability;
+  const counted = FORECAST_STAGES.includes(deal.stage);
+  const probability = counted ? stageSettings.probability : 0;
   const timing = timingStatus(deal, daysInStage, ctx.month, stageSettings.typicalDays);
   const chance = settings.timing[timing as Exclude<TimingStatus, "closed">];
   const expected = acv * chance * probability;
-  const ceiling = LATE_STAGES.includes(deal.stage) && timing !== "pushed_inactive" ? acv : 0;
+  const ceiling = counted && timing !== "pushed_inactive" ? acv : 0;
 
   return { ...deal, acv, noAmount, daysInStage, timing, chance, probability, expected, ceiling };
 }

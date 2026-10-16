@@ -197,7 +197,8 @@ export function SettingsForm(props: {
           <h2>Stages</h2>
           <p className="muted">
             Chance of closing feeds Expected. Typical days to close decides each deal&apos;s timing status. HubSpot&apos;s
-            own percentages are ignored.
+            own percentages are ignored. Expected and Ceiling count deals from Demo Scheduled onwards, so Qualified Opp
+            isn&apos;t counted.
           </p>
           <table className="num-table">
             <thead>
@@ -212,13 +213,20 @@ export function SettingsForm(props: {
                 <tr key={s.key}>
                   <td>{s.label}</td>
                   <td>
-                    <NumberInput
-                      name={`stage.${s.key}.probability`}
-                      label={`${s.label} chance of closing, percent`}
-                      defaultValue={pct(forecast.stages[s.key].probability)}
-                      disabled={disabled}
-                      suffix=" %"
-                    />
+                    {s.counted ? (
+                      <NumberInput
+                        name={`stage.${s.key}.probability`}
+                        label={`${s.label} chance of closing, percent`}
+                        defaultValue={pct(forecast.stages[s.key].probability)}
+                        disabled={disabled}
+                        suffix=" %"
+                      />
+                    ) : (
+                      <>
+                        <input type="hidden" name={`stage.${s.key}.probability`} value={pct(forecast.stages[s.key].probability)} />
+                        <span className="muted">Not counted</span>
+                      </>
+                    )}
                   </td>
                   <td>
                     {s.hasDays ? (
@@ -254,13 +262,20 @@ export function SettingsForm(props: {
                 <tr key={t.key}>
                   <td>{t.label}</td>
                   <td>
-                    <NumberInput
-                      name={`timing.${t.key}`}
-                      label={`${t.label}, chance it lands this month, percent`}
-                      defaultValue={pct(forecast.timing[t.key])}
-                      disabled={disabled}
-                      suffix=" %"
-                    />
+                    {"counted" in t && !t.counted ? (
+                      <>
+                        <input type="hidden" name={`timing.${t.key}`} value={pct(forecast.timing[t.key])} />
+                        <span className="muted">Not counted</span>
+                      </>
+                    ) : (
+                      <NumberInput
+                        name={`timing.${t.key}`}
+                        label={`${t.label}, chance it lands this month, percent`}
+                        defaultValue={pct(forecast.timing[t.key])}
+                        disabled={disabled}
+                        suffix=" %"
+                      />
+                    )}
                   </td>
                 </tr>
               ))}
