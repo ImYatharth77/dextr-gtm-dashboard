@@ -63,6 +63,32 @@ describe("countByOwner", () => {
     expect(m.get(10)?.demosHeld).toBe(1);
   });
 
+  it("moving back and forward again on the same day doesn't count as new entries", () => {
+    // In Demo Held since Oct 10, moved back to Demo Scheduled and forward to Demo Held today.
+    const ev = stageEvents([H(1, DS, "2026-10-05T17:00:00Z"), H(1, DH, "2026-10-10T17:00:00Z"), H(1, DS, "2026-10-16T17:00:00Z"), H(1, DH, "2026-10-16T17:05:00Z")]);
+    const today = countByOwner(ev, deals, periodRange("today", new Date("2026-10-16T18:00:00Z")), 300);
+    expect(today.size).toBe(0);
+    const month = countByOwner(ev, deals, periodRange("month", new Date("2026-10-16T18:00:00Z")), 300);
+    expect(month.get(10)).toMatchObject({ demosScheduled: 1, demosHeld: 1 });
+  });
+
+  it("a move back in a later period doesn't count in that period", () => {
+    // Reached Demo Held in September, moved back and forward in October.
+    const ev = stageEvents([H(1, DH, "2026-09-10T17:00:00Z"), H(1, DS, "2026-10-02T17:00:00Z"), H(1, DH, "2026-10-03T17:00:00Z")]);
+    expect(countByOwner(ev, deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300).size).toBe(0);
+  });
+
+  it("a deal reopened and won again counts as closed only the first time", () => {
+    const ev = stageEvents([H(1, CW, "2026-09-20T17:00:00Z"), H(1, NEG, "2026-10-02T17:00:00Z"), H(1, CW, "2026-10-05T17:00:00Z")]);
+    const m = countByOwner(ev, deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300);
+    expect(m.get(10)?.closed ?? 0).toBe(0);
+  });
+
+  it("a lost deal brought back to an earlier stage isn't new", () => {
+    const ev = stageEvents([H(1, DS, "2026-09-20T17:00:00Z"), H(1, CL, "2026-09-25T17:00:00Z"), H(1, DS, "2026-10-05T17:00:00Z")]);
+    expect(countByOwner(ev, deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300).size).toBe(0);
+  });
+
   it("ignores deals that no longer exist", () => {
     const m = countByOwner(stageEvents([H(99, CW, "2026-10-10T17:00:00Z")]), deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300);
     expect(m.size).toBe(0);

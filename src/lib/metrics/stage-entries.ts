@@ -1,4 +1,4 @@
-// Deal counts for Home: how many deals entered each stage in a period,
+// Deal counts for Home: how many deals first reached each stage in a period,
 // credited to the deal owner. A deal that skips a stage (Qualified Opp
 // straight to Demo Held) also counts as entering the stages it skipped, at
 // the time it jumped, because every deal goes through every stage.
@@ -61,8 +61,10 @@ export type DealCounts = {
 const zero = (): DealCounts => ({ qualified: 0, demosScheduled: 0, demosHeld: 0, closed: 0, acvClosed: 0 });
 
 /**
- * Deals that entered each stage in the range, per owner. A deal counts once
- * per stage per period even if it entered that stage twice.
+ * Deals that reached each stage for the first time in the range, per owner.
+ * A deal that moves back to a stage it was already in (Demo Held back to Demo
+ * Scheduled, then forward to Demo Held again) isn't counted again: it was
+ * already there, so nothing new happened.
  */
 export function countByOwner(
   events: StageEvent[],
@@ -70,16 +72,19 @@ export function countByOwner(
   range: Range,
   missingAmountMonthly: number,
 ): Map<number | null, DealCounts> {
-  const seen = new Set<string>();
+  // The first time each deal reached each stage, over its whole history.
+  const first = new Map<string, StageEvent>();
+  for (const e of events) {
+    const key = `${e.dealId}:${e.stage}`;
+    const prev = first.get(key);
+    if (!prev || Date.parse(e.at) < Date.parse(prev.at)) first.set(key, e);
+  }
   const out = new Map<number | null, DealCounts>();
   const start = range.start.getTime();
   const end = range.end.getTime();
-  for (const e of events) {
+  for (const e of first.values()) {
     const t = Date.parse(e.at);
     if (t < start || t >= end) continue;
-    const key = `${e.dealId}:${e.stage}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
     const deal = deals.get(e.dealId);
     if (!deal) continue; // deleted deal
     const c = out.get(deal.ownerId) ?? out.set(deal.ownerId, zero()).get(deal.ownerId)!;

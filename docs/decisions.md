@@ -23,6 +23,7 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 - Ramp month: someone who starts on or before the 15th is in Month 1 for the rest of that calendar month. Someone who starts after the 15th stays in Month 1 until the end of the following calendar month.
 - HubSpot has one deals pipeline.
 - Skipped stages count. A deal that jumps from Qualified Opp to Demo Held also counts as a Demo Scheduled for that period, because every deal goes through every stage.
+- A deal counts toward a stage only the first time it reaches it. Moving a deal back to an earlier stage and forward again, reopening a won deal, or bringing a lost deal back adds nothing to Home's counts, because the deal was already there (changed Oct 16 after Yatharth's test).
 - Stuck: more than 7 days in the same stage. It is a filter, not an alert.
 
 ## Names

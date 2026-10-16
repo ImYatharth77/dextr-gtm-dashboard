@@ -89,8 +89,8 @@ export function HomeView(props: {
         </div>
         <p className="muted small">
           Today, this week (Sunday to Saturday) and this month run midnight to midnight Pacific time, whatever time zone the
-          rep works in. Call numbers count reps only{props.aircallConnected ? "" : " and appear once Aircall is connected"}. Deal numbers count deals that entered the stage in the period,
-          including stages a deal skipped, and include enterprise and leadership-owned deals. Every answered call counts as
+          rep works in. Call numbers count reps only{props.aircallConnected ? "" : " and appear once Aircall is connected"}. Deal numbers count deals that reached the stage for the
+          first time in the period, including stages a deal skipped (moving a deal back and forward again doesn&apos;t count), and include enterprise and leadership-owned deals. Every answered call counts as
           connected for now, voicemails included.
         </p>
       </section>
