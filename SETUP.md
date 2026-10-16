@@ -69,3 +69,41 @@ Open http://localhost:3000 and log in.
 ## Checks
 
 `npm run check` runs the type check, lint, unit tests and a production build.
+
+# Setup (phase 2: HubSpot sync)
+
+## 7. HubSpot access token
+
+In HubSpot: **Settings (gear) > Integrations > Legacy apps** (called **Private Apps** in some accounts) **> Create legacy app > Private**. Name it `Dextr GTM dashboard` and add these read-only scopes:
+
+- `crm.objects.deals.read`
+- `crm.objects.companies.read`
+- `crm.objects.contacts.read` (also covers calls, meetings, notes and tasks)
+- `crm.objects.owners.read`
+- `sales-email-read` (logged emails)
+
+Create the app, copy its access token (`pat-…`) and add it to `.env.local` as `HUBSPOT_ACCESS_TOKEN=`.
+
+## 8. Sync tables
+
+In the Supabase SQL editor, run `supabase/migrations/20261016010000_hubspot_sync.sql`.
+
+## 9. Vercel
+
+Add two environment variables to the Vercel project (Settings > Environment Variables), copied from `.env.local`:
+
+- `HUBSPOT_ACCESS_TOKEN`
+- `CRON_SECRET` (already generated in `.env.local`)
+
+Then redeploy (Deployments > the latest one > Redeploy), because Vercel only reads new variables on a new deploy.
+
+## 10. The 15-minute schedule
+
+In the Supabase SQL editor, store the two values the scheduler needs:
+
+```sql
+select vault.create_secret('<CRON_SECRET from .env.local>', 'cron_secret');
+select vault.create_secret('https://dextr-gtm-dashboard.vercel.app', 'app_url');
+```
+
+Then run `supabase/migrations/20261016020000_sync_schedule.sql`. Check it with `select * from net._http_response order by created desc limit 5;` a few minutes later: each call should show status 202.

@@ -29,6 +29,15 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 - Use HubSpot owner names, with a short display name on screens (for example "Angel Kelchev" shows as "Angel").
 - Mubarak has no name in HubSpot. His name is Mubarak Khan.
 
+## HubSpot (phase 2, answered 2026-10-16)
+
+- HubSpot owner 169021207 has a blank name: it is Mubarak Khan.
+- Deva Amin, GTM Team and Justin Best are left off every leaderboard and target.
+- "Has a next step" means either the custom Next step date or HubSpot's automatic Next activity date (future task or meeting) is in the future.
+- Pushed / inactive is stored only in the dashboard's database, with who set it and when. Nothing is written back to HubSpot; the integration is read-only.
+- A touch on a deal is any call, email or meeting logged on the deal, on a contact associated with the deal, or on the deal's company. Companies are identified by their domain, so contacts at that domain belong to it.
+- Qualified Opps has no "date entered" property in HubSpot, so stage entry dates come from each deal's stage history.
+
 ## Deferred to phase 6 (finishing)
 
 Email setup is postponed to the end, at Yatharth's request (2026-10-16). Before launch:

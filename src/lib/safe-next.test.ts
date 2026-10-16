@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLoggedOutOnlyPath, isPublicPath } from "./routes";
+import { isLoggedOutOnlyPath, isPublicPath, isSelfAuthPath } from "./routes";
 import { safeNext } from "./safe-next";
 
 describe("safeNext", () => {
@@ -31,5 +31,14 @@ describe("route lists", () => {
   it("logged-in users are bounced off login pages but can still confirm links", () => {
     expect(isLoggedOutOnlyPath("/login")).toBe(true);
     expect(isLoggedOutOnlyPath("/auth/confirm")).toBe(false);
+  });
+});
+
+describe("API routes", () => {
+  it("handle their own auth instead of redirecting to login", () => {
+    expect(isSelfAuthPath("/api/sync/hubspot")).toBe(true);
+    expect(isSelfAuthPath("/api")).toBe(true);
+    expect(isSelfAuthPath("/apis")).toBe(false);
+    expect(isSelfAuthPath("/settings")).toBe(false);
   });
 });

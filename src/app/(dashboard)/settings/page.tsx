@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { requireProfile, type Profile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { InviteForm } from "./invite-form";
+import { SyncStatus } from "./sync-status";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -82,6 +83,9 @@ export default function SettingsPage() {
       </div>
       <Suspense fallback={<p className="muted">Loading team…</p>}>
         <Team />
+      </Suspense>
+      <Suspense fallback={<p className="muted">Loading sync history…</p>}>
+        <SyncStatus />
       </Suspense>
     </>
   );

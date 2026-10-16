@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { dateOnly, int, mapActivity, mapDeal, num, stageEntries, stripHtml, text, timestamp } from "./mappers";
+
+describe("value parsing", () => {
+  it("treats HubSpot's blanks as empty", () => {
+    expect(text("")).toBeNull();
+    expect(text("   ")).toBeNull();
+    expect(text(null)).toBeNull();
+    expect(text(" Raghu ")).toBe("Raghu");
+    expect(num("")).toBeNull();
+    expect(timestamp("")).toBeNull();
+    expect(dateOnly("")).toBeNull();
+  });
+
+  it("reads numbers and IDs", () => {
+    expect(num("300")).toBe(300);
+    expect(num("1,100.50")).toBe(1100.5);
+    expect(num("abc")).toBeNull();
+    expect(int("169021207")).toBe(169021207);
+    expect(int("353513237183")).toBe(353513237183);
+  });
+
+  it("reads timestamps as ISO or epoch milliseconds", () => {
+    expect(timestamp("2026-10-14T22:37:10.928Z")).toBe("2026-10-14T22:37:10.928Z");
+    expect(timestamp("1792097029565")).toBe(new Date(1792097029565).toISOString());
+  });
+
+  it("keeps a date-only property as a calendar date (no time zone shift)", () => {
+    expect(dateOnly("2026-10-14")).toBe("2026-10-14");
+    expect(dateOnly(String(Date.UTC(2026, 9, 14)))).toBe("2026-10-14");
+  });
+
+  it("turns HubSpot's HTML bodies into plain text", () => {
+    expect(stripHtml("<p>Called Dana.</p><p>Left VM &amp; email</p>")).toBe("Called Dana.\nLeft VM & email");
+  });
+});
+
+describe("mapDeal", () => {
+  it("maps a real-shaped deal, with blanks as null", () => {
+    const row = mapDeal({
+      id: "353513237183",
+      properties: {
+        dealname: "Creekside Inn - Wendy",
+        dealstage: "closedlost",
+        amount: "",
+        hubspot_owner_id: "167033751",
+        createdate: "2026-10-08T21:09:25.337Z",
+        hs_next_step: "15-min Voice AI demo",
+        next_step_date: "2026-10-14",
+        notes_next_activity_date: "",
+        hs_lastmodifieddate: "2026-10-14T22:37:10.928Z",
+      },
+    });
+    expect(row).toMatchObject({
+      id: 353513237183,
+      name: "Creekside Inn - Wendy",
+      stage_id: "closedlost",
+      amount: null,
+      owner_id: 167033751,
+      next_step_date: "2026-10-14",
+      next_activity_at: null,
+      hs_modified_at: "2026-10-14T22:37:10.928Z",
+    });
+  });
+});
+
+describe("mapActivity", () => {
+  it("maps a call with its Aircall details", () => {
+    const row = mapActivity("call", {
+      id: "9001",
+      properties: {
+        hs_timestamp: "2026-10-06T17:30:00Z",
+        hubspot_owner_id: "167992833",
+        hs_call_direction: "OUTBOUND",
+        hs_call_duration: "372000",
+        hs_call_disposition: "f240bbac-87c9-4f6e-bf70-924b57d47db7",
+        hs_call_source: "INTEGRATIONS_PLATFORM",
+        hs_call_body: "<p>Talked pricing</p>",
+      },
+    });
+    expect(row).toMatchObject({ type: "call", id: 9001, owner_id: 167992833, direction: "OUTBOUND", duration_ms: 372000, body: "Talked pricing" });
+    expect(row.details).toEqual({ disposition: "f240bbac-87c9-4f6e-bf70-924b57d47db7", source: "INTEGRATIONS_PLATFORM" });
+  });
+
+  it("uses a meeting's start time and works out its length", () => {
+    const row = mapActivity("meeting", {
+      id: "1",
+      properties: { hs_timestamp: "2026-10-04T19:00:00Z", hs_meeting_start_time: "2026-10-04T20:00:00Z", hs_meeting_end_time: "2026-10-04T20:45:00Z" },
+    });
+    expect(row.occurred_at).toBe("2026-10-04T20:00:00.000Z");
+    expect(row.duration_ms).toBe(45 * 60 * 1000);
+  });
+
+  it("cuts very long email bodies", () => {
+    const row = mapActivity("email", { id: "2", properties: { hs_email_text: "x".repeat(25_000) } });
+    expect(row.body!.length).toBe(20_001);
+  });
+});
+
+describe("stageEntries", () => {
+  it("lists each stage entry oldest first, from newest-first history", () => {
+    const entries = stageEntries("42", [
+      { value: "qualifiedtobuy", timestamp: "2026-10-04T21:05:00Z", sourceType: "CRM_UI", updatedByUserId: 7 },
+      { value: "appointmentscheduled", timestamp: "2026-09-29T22:50:00Z", sourceType: "CRM_UI" },
+      { value: "4231457510", timestamp: "2026-09-26T20:20:00Z", sourceType: "CRM_UI" },
+    ]);
+    expect(entries.map((e) => [e.stage_id, e.entered_at])).toEqual([
+      ["4231457510", "2026-09-26T20:20:00.000Z"],
+      ["appointmentscheduled", "2026-09-29T22:50:00.000Z"],
+      ["qualifiedtobuy", "2026-10-04T21:05:00.000Z"],
+    ]);
+    expect(entries[2].updated_by_user_id).toBe(7);
+  });
+
+  it("ignores the same stage being set again, but keeps a real move back", () => {
+    const entries = stageEntries("42", [
+      { value: "qualifiedtobuy", timestamp: "2026-10-10T00:00:00Z" },
+      { value: "presentationscheduled", timestamp: "2026-10-08T00:00:00Z" },
+      { value: "qualifiedtobuy", timestamp: "2026-10-05T00:00:00Z" },
+      { value: "qualifiedtobuy", timestamp: "2026-10-04T00:00:00Z" },
+    ]);
+    expect(entries.map((e) => e.stage_id)).toEqual(["qualifiedtobuy", "presentationscheduled", "qualifiedtobuy"]);
+    expect(entries[0].entered_at).toBe("2026-10-04T00:00:00.000Z");
+  });
+
+  it("handles no history", () => {
+    expect(stageEntries("42", undefined)).toEqual([]);
+  });
+});

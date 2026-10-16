@@ -219,3 +219,14 @@ a:focus-visible {
   font-size: 13px;
   font-weight: 500;
 }
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}
