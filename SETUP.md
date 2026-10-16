@@ -107,3 +107,28 @@ select vault.create_secret('https://dextr-gtm-dashboard.vercel.app', 'app_url');
 ```
 
 Then run `supabase/migrations/20261016020000_sync_schedule.sql`. Check it with `select * from net._http_response order by created desc limit 5;` a few minutes later: each call should show status 202.
+
+# Setup (phase 3: Aircall sync)
+
+## 11. Aircall API key
+
+An Aircall admin creates one under **Company settings > API Keys > Add a new API key**. Add both values to `.env.local` (and later to Vercel):
+
+```
+AIRCALL_API_ID=
+AIRCALL_API_TOKEN=
+```
+
+The token is shown once; Aircall can't show it again.
+
+## 12. Aircall tables and schedule
+
+In the Supabase SQL editor, run `supabase/migrations/20261016030000_aircall_sync.sql`. It creates the tables and schedules the Aircall sync every 15 minutes (at :02, :17, :32 and :47), using the vault values from step 10.
+
+## 13. Vercel
+
+Add `AIRCALL_API_ID` and `AIRCALL_API_TOKEN` to the Vercel project and redeploy.
+
+## 14. Webhook (optional, for instant updates)
+
+The webhook URL is `https://dextr-gtm-dashboard.vercel.app/api/webhooks/aircall`, with the events `call.created`, `call.answered`, `call.hungup` and `call.ended`. After creating it, copy its token into `AIRCALL_WEBHOOK_TOKEN` in Vercel and redeploy. Until then, calls arrive with the 15-minute sync.

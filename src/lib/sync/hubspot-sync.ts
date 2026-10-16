@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { HubSpotClient, HubSpotError, chunks, type HubSpotObject } from "@/lib/hubspot/client";
+import { HubSpotClient, HubSpotError, type HubSpotObject } from "@/lib/hubspot/client";
 import {
   ACTIVITY_TYPES,
   OBJECTS,
@@ -15,6 +15,7 @@ import {
   type SyncedObject,
 } from "@/lib/hubspot/mappers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { beginRun, chunks, deleteIn, finishRun, readCursor, upsert, writeCursor } from "./db";
 
 export type SyncTrigger = "cron" | "manual" | "refresh";
 
@@ -63,12 +64,7 @@ export async function runHubSpotSync(opts: {
   if (!token) return { status: "skipped", reason: "HUBSPOT_ACCESS_TOKEN is not set." };
 
   const db = createAdminClient();
-  const { data: runId, error: startError } = await db.rpc("begin_sync_run", {
-    p_source: "hubspot",
-    p_trigger: opts.trigger,
-    p_user: opts.userId ?? null,
-  });
-  if (startError) throw new Error(`Couldn't start the sync: ${startError.message}`);
+  const runId = await beginRun(db, "hubspot", opts.trigger, opts.userId ?? null);
   if (runId === null) return { status: "skipped", reason: "A HubSpot sync is already running." };
 
   const startedAt = Date.now();
@@ -104,11 +100,7 @@ export async function runHubSpotSync(opts: {
   }
 
   counts.hubspot_requests = hs.requestCount;
-  const { error: finishError } = await db
-    .from("sync_runs")
-    .update({ status, finished_at: new Date().toISOString(), counts, error: errorMessage ?? null })
-    .eq("id", runId);
-  if (finishError) console.error("Couldn't record the end of the sync run:", finishError.message);
+  await finishRun(db, runId, status, counts, errorMessage);
 
   return { status, runId, counts, error: errorMessage };
 }
@@ -161,7 +153,7 @@ async function syncObject(
   counts: Record<string, number>,
 ): Promise<boolean> {
   const { hubspot, modified } = OBJECTS[object];
-  const since = await readCursor(db, object);
+  const since = await readCursor(db, "hubspot", object);
   let synced = 0;
 
   for await (const page of hs.searchModifiedSince(hubspot, modified, since, PROPERTIES[object])) {
@@ -173,7 +165,7 @@ async function syncObject(
       // Save progress in case time runs out. Only recent changes need the
       // overlap; for a backlog the cursor must move forward, or a big import
       // with near-identical times would be re-read forever.
-      await writeCursor(db, object, new Date(Math.min(lastModified, runStartedAt - OVERLAP_MS)));
+      await writeCursor(db, "hubspot", object, new Date(Math.min(lastModified, runStartedAt - OVERLAP_MS)));
     }
     if (Date.now() > deadline) {
       counts[object] = synced;
@@ -182,7 +174,7 @@ async function syncObject(
   }
 
   // Finished: next time, start a little before this run began.
-  await writeCursor(db, object, new Date(runStartedAt - OVERLAP_MS));
+  await writeCursor(db, "hubspot", object, new Date(runStartedAt - OVERLAP_MS));
   counts[object] = synced;
   return true;
 }
@@ -298,37 +290,5 @@ async function deletedByComparison(hs: HubSpotClient, db: SupabaseClient, object
     if (error) throw new Error(`Couldn't read ${object} IDs: ${error.message}`);
     for (const row of data) if (!live.has(String(row.id))) gone.push(String(row.id));
     if (data.length < 1000) return gone;
-  }
-}
-
-async function readCursor(db: SupabaseClient, object: SyncedObject): Promise<Date | null> {
-  const { data, error } = await db
-    .from("sync_state")
-    .select("cursor_at")
-    .eq("source", "hubspot")
-    .eq("object", object)
-    .maybeSingle();
-  if (error) throw new Error(`Couldn't read sync progress: ${error.message}`);
-  return data?.cursor_at ? new Date(data.cursor_at) : null;
-}
-
-async function writeCursor(db: SupabaseClient, object: SyncedObject, at: Date) {
-  const { error } = await db
-    .from("sync_state")
-    .upsert({ source: "hubspot", object, cursor_at: at.toISOString(), updated_at: new Date().toISOString() }, { onConflict: "source,object" });
-  if (error) throw new Error(`Couldn't save sync progress: ${error.message}`);
-}
-
-async function upsert(db: SupabaseClient, table: string, rows: object[], onConflict: string) {
-  for (const chunk of chunks(rows, 500)) {
-    const { error } = await db.from(table).upsert(chunk, { onConflict });
-    if (error) throw new Error(`Couldn't save to ${table}: ${error.message}`);
-  }
-}
-
-async function deleteIn(db: SupabaseClient, table: string, column: string, values: number[]) {
-  for (const chunk of chunks(values, 500)) {
-    const { error } = await db.from(table).delete().in(column, chunk);
-    if (error) throw new Error(`Couldn't clear ${table}: ${error.message}`);
   }
 }

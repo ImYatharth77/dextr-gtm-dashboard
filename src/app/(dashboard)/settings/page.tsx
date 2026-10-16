@@ -85,7 +85,10 @@ export default function SettingsPage() {
         <Team />
       </Suspense>
       <Suspense fallback={<p className="muted">Loading sync history…</p>}>
-        <SyncStatus />
+        <SyncStatus source="hubspot" />
+      </Suspense>
+      <Suspense fallback={<p className="muted">Loading sync history…</p>}>
+        <SyncStatus source="aircall" />
       </Suspense>
     </>
   );

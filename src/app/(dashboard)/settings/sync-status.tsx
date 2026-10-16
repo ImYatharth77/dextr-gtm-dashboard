@@ -23,6 +23,7 @@ const COUNT_LABELS: [string, string, string][] = [
   ["meeting", "meeting", "meetings"],
   ["note", "note", "notes"],
   ["task", "task", "tasks"],
+  ["users", "user", "users"],
 ];
 
 function summary(counts: Record<string, number>) {
@@ -38,28 +39,38 @@ function seconds(run: SyncRun) {
   return `${s}s`;
 }
 
-export async function SyncStatus() {
+const SOURCE_TEXT: Record<string, { title: string; intro: string; table: string }> = {
+  hubspot: {
+    title: "HubSpot sync",
+    intro: "HubSpot is copied into the dashboard every 15 minutes, and whenever someone presses Refresh now. Each run only picks up what changed since the last one.",
+    table: "20261016010000_hubspot_sync.sql",
+  },
+  aircall: {
+    title: "Aircall sync",
+    intro: "Aircall calls are copied every 15 minutes (two minutes after HubSpot) and whenever someone presses Refresh now. Each run re-reads the last day of calls so ended calls, tags and notes are picked up.",
+    table: "20261016030000_aircall_sync.sql",
+  },
+};
+
+export async function SyncStatus({ source }: { source: "hubspot" | "aircall" }) {
+  const text = SOURCE_TEXT[source];
   let runs: SyncRun[];
   try {
-    runs = await recentRuns("hubspot", 10);
+    runs = await recentRuns(source, 10);
   } catch {
     return (
       <div className="section">
-        <h2>Data sync</h2>
+        <h2>{text.title}</h2>
         <p className="notice">
-          The sync tables aren&apos;t set up yet. Run supabase/migrations/20261016010000_hubspot_sync.sql in the Supabase
-          SQL editor.
+          The sync tables aren&apos;t set up yet. Run supabase/migrations/{text.table} in the Supabase SQL editor.
         </p>
       </div>
     );
   }
   return (
     <div className="section">
-      <h2>Data sync</h2>
-      <p className="muted">
-        HubSpot is copied into the dashboard every 15 minutes, and whenever someone presses Refresh now. Each run only
-        picks up what changed since the last one.
-      </p>
+      <h2>{text.title}</h2>
+      <p className="muted">{text.intro}</p>
       {runs.length === 0 ? (
         <p className="notice">No syncs yet. Press Refresh now at the top of the page to run the first one.</p>
       ) : (

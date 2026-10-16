@@ -38,6 +38,20 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 - A touch on a deal is any call, email or meeting logged on the deal, on a contact associated with the deal, or on the deal's company. Companies are identified by their domain, so contacts at that domain belong to it.
 - Qualified Opps has no "date entered" property in HubSpot, so stage entry dates come from each deal's stage history.
 
+## Aircall (phase 3, answered 2026-10-16)
+
+- Aircall's API counts an outbound call that reaches voicemail as answered, and Aircall has no answering-machine detection. Dextr doesn't use the Power Dialer or Aircall AI Assist, so there is no reliable voicemail signal. For now every answered outbound call counts as connected, and "Went to voicemail" is not shown. Each call's talk time is stored, so a talk-time cutoff can be added later without re-syncing.
+- Calls attempted counts outbound calls only. Inbound calls are kept but shown separately.
+- Calling numbers count reps only. Angel, Sajid and Alex Woolsey are left off the calling leaderboard and the call sync check.
+- Aircall users are matched to HubSpot owners by email.
+- "Calls missing from HubSpot" compares counts per rep per Pacific day. Only about 30% of HubSpot's Aircall calls carry the Aircall call ID, so call-by-call matching is used only for the account timeline flag.
+- In October, Divya and Mubarak have no calls in HubSpot, so their Aircall-to-HubSpot connection likely isn't set up. The dashboard's data check will show it.
+
+## Deferred
+
+- Check the dashboard's Oct 15 outbound and outbound-connected counts per rep against Aircall's own dashboard filter (spec "Decisions so far").
+- Decide whether to add a talk-time cutoff for voicemails once real numbers are compared.
+
 ## Deferred to phase 6 (finishing)
 
 Email setup is postponed to the end, at Yatharth's request (2026-10-16). Before launch:

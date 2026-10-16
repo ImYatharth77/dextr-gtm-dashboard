@@ -25,7 +25,22 @@ function RefreshIcon({ spinning }: { spinning: boolean }) {
 
 type Result = { status: string; reason?: string; error?: string };
 
-// Pulls the latest changes from HubSpot now, then reloads the page's data.
+const SOURCES = [
+  { path: "/api/sync/hubspot", name: "HubSpot" },
+  { path: "/api/sync/aircall", name: "Aircall" },
+];
+
+async function syncOne(path: string): Promise<Result> {
+  try {
+    const res = await fetch(path, { method: "POST" });
+    return (await res.json().catch(() => ({ status: "failed", error: `Error ${res.status}` }))) as Result;
+  } catch {
+    return { status: "failed", error: "Couldn't reach the server." };
+  }
+}
+
+// Pulls the latest changes from HubSpot and Aircall now, then reloads the
+// page's data.
 export function RefreshButton() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -36,14 +51,17 @@ export function RefreshButton() {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch("/api/sync/hubspot", { method: "POST" });
-      const result = (await res.json().catch(() => ({ status: "failed", error: `Error ${res.status}` }))) as Result;
-      if (result.status === "skipped") setMessage({ text: result.reason ?? "Already up to date." });
-      else if (result.status === "failed") setMessage({ text: result.error ?? "The sync failed.", bad: true });
-      else if (result.status === "partial") setMessage({ text: "Partly synced. The rest arrives with the next sync." });
-      else setMessage({ text: "Up to date." });
-    } catch {
-      setMessage({ text: "Couldn't reach the server.", bad: true });
+      const results = await Promise.all(SOURCES.map((s) => syncOne(s.path)));
+      const failed = results.map((r, i) => ({ r, name: SOURCES[i].name })).filter(({ r }) => r.status === "failed");
+      if (failed.length) {
+        setMessage({ text: failed.map(({ r, name }) => `${name}: ${r.error ?? "the sync failed."}`).join(" "), bad: true });
+      } else if (results.some((r) => r.status === "partial")) {
+        setMessage({ text: "Partly synced. The rest arrives with the next sync." });
+      } else if (results.every((r) => r.status === "skipped")) {
+        setMessage({ text: results[0].reason ?? "Already up to date." });
+      } else {
+        setMessage({ text: "Up to date." });
+      }
     } finally {
       setBusy(false);
       startTransition(() => router.refresh());
@@ -57,7 +75,7 @@ export function RefreshButton() {
         className="btn btn-outline"
         onClick={refreshNow}
         disabled={busy}
-        aria-label="Refresh data from HubSpot now"
+        aria-label="Refresh data from HubSpot and Aircall now"
       >
         <RefreshIcon spinning={busy} />
         {busy ? "Refreshing…" : "Refresh now"}

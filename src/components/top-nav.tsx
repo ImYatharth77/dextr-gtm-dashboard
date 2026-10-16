@@ -8,7 +8,9 @@ import { NavLinks } from "./nav-links";
 import styles from "./top-nav.module.css";
 
 async function SyncNote() {
-  const at = await lastSyncedAt("hubspot");
+  // The older of the two sources, so "last synced" never overstates freshness.
+  const times = (await Promise.all([lastSyncedAt("hubspot"), lastSyncedAt("aircall")])).filter((t): t is string => t !== null);
+  const at = times.length ? times.sort()[0] : null;
   return (
     <span className={styles.note}>
       {at ? `Last synced ${formatPacificStamp(at)}` : "Not synced yet"}. All times Pacific
