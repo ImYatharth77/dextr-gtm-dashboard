@@ -63,7 +63,7 @@ function Detail({ a }: { a: Activity }) {
   if (a.type === "meeting" && a.status) meta.push(["Outcome", a.status.toLowerCase().replace(/_/g, " ")]);
   if (a.type === "task" && a.status) meta.push(["Status", a.status.toLowerCase().replace(/_/g, " ")]);
   return (
-    <div style={{ flex: "2 1 420px", minWidth: 0, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "var(--radius)", padding: "18px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ flex: "2 1 420px", minWidth: 0, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 14, boxShadow: "var(--shadow-card)", padding: "18px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ fontSize: 17, fontWeight: 600 }}>{a.title || summarize({ ...a, disposition: a.details.disposition })}</div>
       <div style={{ display: "grid", gridTemplateColumns: "110px minmax(0, 1fr)", gap: "4px 12px" }}>
         {meta.map(([k, v]) => (
@@ -104,7 +104,7 @@ function Expanded({ deal, canEdit }: { deal: ActivityDeal; canEdit: boolean }) {
     : "Timing status comes from the stage and days in stage. The deal owner can mark it pushed if the prospect asks to wait.";
 
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 16, padding: "16px 12px 20px 40px", background: "var(--surface-tint)", borderBottom: "1px solid var(--line)" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 16, padding: "16px 12px 20px 40px", background: "var(--surface-tint)", borderBottom: "1px solid var(--line)", animation: "rise 220ms var(--ease) both" }}>
       <div style={{ flex: "1 1 340px", minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         {deal.open && (
           <div className="field" style={{ paddingBottom: 14, marginBottom: 6, borderBottom: "1px solid var(--line)" }}>
@@ -161,7 +161,9 @@ function Expanded({ deal, canEdit }: { deal: ActivityDeal; canEdit: boolean }) {
               cursor: "pointer",
               borderRadius: "var(--radius)",
               border: `1px solid ${i === selected ? "var(--accent)" : "var(--line)"}`,
-              background: i === selected ? "var(--surface)" : "#f9fafc",
+              background: "var(--surface)",
+              boxShadow: i === selected ? "0 0 0 1px var(--accent)" : "none",
+              transition: "border-color 150ms, box-shadow 150ms",
             }}
           >
             <span className="muted small">{a.at ? formatPacificDateTime(a.at) : "No date"}</span>
@@ -313,7 +315,7 @@ export function ActivityList(props: {
       </div>
 
       <div className="table-scroll">
-        <div style={{ minWidth: 1080, borderTop: "1px solid var(--line)" }}>
+        <div style={{ minWidth: 1080 }}>
           <div style={{ display: "grid", gridTemplateColumns: GRID, gap: 12, padding: "10px 12px", color: "var(--muted)", fontWeight: 500, borderBottom: "1px solid var(--line)" }}>
             <div />
             <div>Deal</div>
@@ -333,6 +335,7 @@ export function ActivityList(props: {
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpen(isOpen ? null : d.id)}
+                  className="row-button"
                   style={{
                     display: "grid",
                     gridTemplateColumns: GRID,
@@ -347,16 +350,16 @@ export function ActivityList(props: {
                     textAlign: "left",
                     cursor: "pointer",
                     alignItems: "start",
-                    background: isOpen ? "#e9eef7" : "transparent",
+                    background: isOpen ? "var(--surface-tint)" : undefined,
                   }}
                 >
-                  <span aria-hidden="true" style={{ display: "inline-flex", paddingTop: 3, transition: "transform 120ms", transform: `rotate(${isOpen ? 90 : 0}deg)` }}>
+                  <span aria-hidden="true" style={{ display: "inline-flex", paddingTop: 3, transition: "transform 180ms var(--ease)", transform: `rotate(${isOpen ? 90 : 0}deg)` }}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M9 6l6 6-6 6" />
                     </svg>
                   </span>
                   <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    <span style={{ fontWeight: 600, color: "var(--accent-hover)" }}>{d.name}</span>
+                    <span style={{ fontWeight: 600, color: "var(--ink)" }}>{d.name}</span>
                     {d.flags.length > 0 && <span className="warn small">{d.flags.map((f) => FLAG_LABELS[f]).join(", ")}</span>}
                   </span>
                   <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -373,7 +376,7 @@ export function ActivityList(props: {
                     {last ? `${summarize({ ...last, disposition: last.disposition ?? undefined })}${last.ownerName ? `, ${last.ownerName}` : ""}, ${formatPacificDateTime(last.at)}` : "No calls, emails or meetings logged"}
                   </span>
                   <span style={{ textAlign: "right" }}>
-                    <span style={{ display: "inline-block", minWidth: 36, padding: "2px 8px", borderRadius: 4, textAlign: "center", fontWeight: d.touchLevel ? 600 : 400, ...DAY_STYLE[d.open ? d.touchLevel : 0] }}>
+                    <span style={{ display: "inline-block", minWidth: 36, padding: "2px 10px", borderRadius: 999, textAlign: "center", fontWeight: d.touchLevel ? 600 : 400, ...DAY_STYLE[d.open ? d.touchLevel : 0] }}>
                       {d.daysSinceTouch ?? "Never"}
                     </span>
                   </span>

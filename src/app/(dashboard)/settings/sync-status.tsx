@@ -59,7 +59,7 @@ export async function SyncStatus({ source }: { source: "hubspot" | "aircall" }) 
     runs = await recentRuns(source, 10);
   } catch {
     return (
-      <div className="section">
+      <div className="section card">
         <h2>{text.title}</h2>
         <p className="notice">
           The sync tables aren&apos;t set up yet. Run supabase/migrations/{text.table} in the Supabase SQL editor.
@@ -68,7 +68,7 @@ export async function SyncStatus({ source }: { source: "hubspot" | "aircall" }) 
     );
   }
   return (
-    <div className="section">
+    <div className="section card">
       <h2>{text.title}</h2>
       <p className="muted">{text.intro}</p>
       {runs.length === 0 ? (

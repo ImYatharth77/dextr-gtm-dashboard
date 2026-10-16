@@ -192,8 +192,8 @@ export function SettingsForm(props: {
         </p>
       </section>
 
-      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(380px, 100%), 1fr))", gap: 40 }}>
-        <div className="section">
+      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(460px, 100%), 1fr))", gap: 20 }}>
+        <div className="section card" style={{ overflowX: "auto" }}>
           <h2>Stages</h2>
           <p className="muted">
             Chance of closing feeds Expected. Typical days to close decides each deal&apos;s timing status. HubSpot&apos;s
@@ -239,7 +239,7 @@ export function SettingsForm(props: {
           </table>
         </div>
 
-        <div className="section">
+        <div className="section card" style={{ overflowX: "auto" }}>
           <h2>Timing status</h2>
           <p className="muted">Chance a deal lands this month, by its timing status.</p>
           <table className="num-table">
@@ -268,7 +268,7 @@ export function SettingsForm(props: {
           </table>
         </div>
 
-        <div className="section">
+        <div className="section card" style={{ overflowX: "auto" }}>
           <h2>Ramp targets</h2>
           <p className="muted">Monthly ACV target by how many months someone has been on the team.</p>
           <table className="num-table">
@@ -306,7 +306,7 @@ export function SettingsForm(props: {
           </table>
         </div>
 
-        <div className="section">
+        <div className="section card" style={{ overflowX: "auto" }}>
           <h2>Funnel baselines</h2>
           <p className="muted">What each rep&apos;s funnel is compared against on Home.</p>
           <table className="num-table">
@@ -329,9 +329,9 @@ export function SettingsForm(props: {
           </table>
         </div>
 
-        <div className="section">
+        <div className="section card" style={{ overflowX: "auto" }}>
           <h2>Rules</h2>
-          <table className="num-table">
+          <table className="num-table wrap-first">
             <tbody>
               <tr>
                 <td>Who can mark a deal Pushed / inactive</td>

@@ -6,6 +6,7 @@ import { FLAG_LABELS } from "@/lib/activity/rigor";
 import { CALL_OUTCOMES } from "@/lib/hubspot/dispositions";
 import { createClient } from "@/lib/supabase/server";
 import { Timeline } from "./timeline";
+import { Loading } from "@/components/loading";
 
 export const metadata: Metadata = { title: "Accounts" };
 
@@ -20,9 +21,9 @@ const LEVEL_STYLE = [
 
 function SearchBox({ q }: { q: string }) {
   return (
-    <form action="/accounts" className="field" style={{ maxWidth: 520 }} role="search">
+    <form action="/accounts" className="field card" role="search">
       <label htmlFor="acct-search">Find an account</label>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div style={{ display: "flex", gap: 8, maxWidth: 560 }}>
         <input id="acct-search" name="q" type="search" defaultValue={q} placeholder="Search by deal or company name" className="input" />
         <button type="submit" className="btn">
           Search
@@ -95,7 +96,7 @@ async function AccountView({ dealId }: { dealId: number }) {
     <>
       <section className="section" style={{ gap: 16 }}>
         <div>
-          <h1 style={{ fontSize: 28 }}>{a.deal.name}</h1>
+          <h1>{a.deal.name}</h1>
           <div className="muted">{subtitle.join(". ")}</div>
           {a.flags.length > 0 && <div className="warn small" style={{ marginTop: 4 }}>{a.flags.map((f) => FLAG_LABELS[f]).join(", ")}</div>}
         </div>
@@ -117,7 +118,7 @@ async function AccountView({ dealId }: { dealId: number }) {
           <div className="stat">
             <div className="stat-label">Last touch</div>
             <div className="stat-value">
-              <span style={{ padding: "1px 8px", borderRadius: 4, ...(a.deal.open ? LEVEL_STYLE[a.touchLevel] : {}) }}>
+              <span style={{ padding: a.deal.open && a.touchLevel ? "2px 10px" : 0, borderRadius: 999, ...(a.deal.open ? LEVEL_STYLE[a.touchLevel] : {}) }}>
                 {a.daysSinceTouch === null ? "Never" : a.daysSinceTouch === 0 ? "Today" : `${a.daysSinceTouch} day${a.daysSinceTouch === 1 ? "" : "s"} ago`}
               </span>
             </div>
@@ -152,14 +153,16 @@ async function Content({ searchParams }: { searchParams: Search }) {
   return (
     <>
       <SearchBox q={q ?? ""} />
-      {deal && Number.isSafeInteger(dealId) ? <AccountView dealId={dealId} /> : <Results q={q ?? ""} />}
+      <Suspense key={`${deal ?? ""}|${q ?? ""}`} fallback={<Loading label={deal ? "Loading the account" : "Loading deals"} lines={6} />}>
+        {deal && Number.isSafeInteger(dealId) ? <AccountView dealId={dealId} /> : <Results q={q ?? ""} />}
+      </Suspense>
     </>
   );
 }
 
 export default function AccountsPage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<p className="muted">Loading…</p>}>
+    <Suspense fallback={<Loading label="Loading accounts" lines={6} />}>
       <Content searchParams={searchParams} />
     </Suspense>
   );

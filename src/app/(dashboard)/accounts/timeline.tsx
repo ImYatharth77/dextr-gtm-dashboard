@@ -61,7 +61,9 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
               <div className="muted" style={{ whiteSpace: "nowrap" }}>
                 {formatPacificDateTime(i.at)}
               </div>
-              <div style={{ fontWeight: 600 }}>{KIND_LABEL[i.kind]}</div>
+              <div>
+                <span className="badge">{KIND_LABEL[i.kind]}</span>
+              </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
                 <div style={{ overflowWrap: "anywhere" }}>
                   <span style={{ fontWeight: 500 }}>{i.who ?? (i.kind === "stage" ? "HubSpot" : "Someone")}</span>
@@ -72,7 +74,7 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
                     <button type="button" className="btn-link" style={{ alignSelf: "flex-start", minHeight: 32, padding: 0 }} aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? null : i.key)}>
                       {isOpen ? "Hide details" : i.kind === "email" ? "Show email" : "Show details"}
                     </button>
-                    {isOpen && <div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", color: "var(--ink)", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "var(--radius)", padding: "12px 14px" }}>{i.body}</div>}
+                    {isOpen && <div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", color: "var(--ink)", background: "var(--surface-tint)", border: "1px solid var(--line-soft)", animation: "rise 200ms var(--ease) both", borderRadius: "var(--radius)", padding: "12px 14px" }}>{i.body}</div>}
                   </>
                 )}
               </div>

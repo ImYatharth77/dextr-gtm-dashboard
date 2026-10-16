@@ -8,6 +8,7 @@ import { stageEvents } from "@/lib/metrics/stage-entries";
 import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { OpenDeals, type DealRow } from "./open-deals";
+import { Loading } from "@/components/loading";
 
 export const metadata: Metadata = { title: "Pipeline" };
 
@@ -157,7 +158,7 @@ async function Forecast() {
       </section>
 
       <OpenDeals rows={rows} missingAmountLabel={`No amount, counted at ${money(settings.missingAmountMonthly)}/mo`} />
-      <p className="muted small" style={{ marginTop: -24 }}>
+      <p className="muted small" style={{ marginTop: -12, padding: "0 4px" }}>
         On pace: entered stage plus typical days lands by month end. Past pace: longer than typical in stage. Stalled:
         more than double typical. Pushed / inactive: marked by hand by the deal owner or an admin on the Activity screen.
         Typical days ({LATE_STAGES.map((s) => `${STAGE_LABELS[s]} ${settings.stages[s as "demo_held"].typicalDays}`).join(", ")}) and the
@@ -264,10 +265,10 @@ async function Health() {
 export default function PipelinePage() {
   return (
     <>
-      <Suspense fallback={<p className="muted">Loading the forecast…</p>}>
+      <Suspense fallback={<Loading label="Loading the forecast" lines={6} />}>
         <Forecast />
       </Suspense>
-      <Suspense fallback={<p className="muted">Loading pipeline health…</p>}>
+      <Suspense fallback={<Loading label="Loading pipeline health" />}>
         <Health />
       </Suspense>
     </>

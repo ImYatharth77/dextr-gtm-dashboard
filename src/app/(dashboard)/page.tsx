@@ -7,6 +7,7 @@ import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { periodRange, workingDaysWindowStart, type Range } from "@/lib/time/pacific";
 import { HomeView, type PeriodData, type PeriodKey, type RevenueRow } from "./home-view";
+import { Loading } from "@/components/loading";
 
 const GMAIL_WINDOW_DAYS = 3;
 
@@ -139,7 +140,7 @@ async function Home() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<p className="muted">Loading the team&apos;s numbers…</p>}>
+    <Suspense fallback={<Loading label="Loading the team's numbers" lines={6} />}>
       <Home />
     </Suspense>
   );

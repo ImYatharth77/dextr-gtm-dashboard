@@ -79,11 +79,11 @@ export function HomeView(props: {
             ))}
           </div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+        <div className="stat-row" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
           {tiles.map(([label, value]) => (
             <div key={label} className="stat">
               <div className="stat-label">{label}</div>
-              <div style={{ fontSize: 24, fontWeight: 600 }}>{value}</div>
+              <div className="stat-value" style={{ fontSize: 26 }}>{value}</div>
             </div>
           ))}
         </div>
@@ -225,8 +225,8 @@ export function HomeView(props: {
                     <td className="strong">{money(v.closed)}</td>
                     <td className="left">
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <div style={{ flex: 1, height: 8, background: "#e6e8ec", borderRadius: 4, minWidth: 100 }} role="img" aria-label={`${pct(v.closed, v.target)} of target closed`}>
-                          <div style={{ height: 8, borderRadius: 4, background: "var(--accent)", width: `${Math.round(share * 100)}%` }} />
+                        <div className="bar" role="img" aria-label={`${pct(v.closed, v.target)} of target closed`}>
+                          <span style={{ width: `${Math.round(share * 100)}%` }} />
                         </div>
                         <span style={{ width: 40, textAlign: "right" }}>{pct(v.closed, v.target)}</span>
                       </div>

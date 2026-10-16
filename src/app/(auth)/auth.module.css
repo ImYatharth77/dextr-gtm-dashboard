@@ -1,24 +1,77 @@
 .wrap {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: 12vh 16px 48px;
+  overflow: hidden;
+}
+
+/* A soft sky-and-teal wash behind the card, after the panels on dextr.ai. */
+.glow {
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 70vh;
+  background:
+    radial-gradient(50% 60% at 30% 40%, rgba(226, 239, 248, 0.95), transparent 70%),
+    radial-gradient(40% 50% at 70% 30%, rgba(26, 144, 128, 0.12), transparent 70%),
+    radial-gradient(30% 40% at 60% 70%, rgba(244, 122, 56, 0.08), transparent 70%);
+  pointer-events: none;
 }
 
 .card {
+  position: relative;
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow-pop);
+  animation: rise 360ms var(--ease) both;
+}
+@media (max-width: 480px) {
+  .card {
+    padding: 24px 18px;
+  }
 }
 
 .brand {
-  font-weight: 600;
-  font-size: 17px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--ink);
+  color: #fff;
+  flex: none;
+}
+
+.title {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.subtitle {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .form {

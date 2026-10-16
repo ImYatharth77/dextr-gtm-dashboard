@@ -1,46 +1,198 @@
-.nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 28px;
-  padding-bottom: 16px;
+/* A frosted bar that stays at the top, like the header on dextr.ai. */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(247, 247, 247, 0.82);
+  backdrop-filter: saturate(1.6) blur(14px);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
   border-bottom: 1px solid var(--line);
 }
 
+.nav {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "brand links note right";
+  align-items: center;
+  gap: 8px 20px;
+}
+
 .brand {
-  font-weight: 600;
-  font-size: 17px;
-  margin-right: 12px;
+  grid-area: brand;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.links {
+  grid-area: links;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(9, 24, 47, 0.05);
+  justify-self: start;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+  min-width: max-content;
+}
+.links::-webkit-scrollbar {
+  display: none;
 }
 
 .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
   text-decoration: none;
-  padding: 10px 0;
-  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+.link:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.7);
 }
 
-.active {
+.active,
+.active:hover {
   color: var(--ink);
-  font-weight: 600;
-  border-bottom-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(9, 24, 47, 0.12);
 }
 
 .right {
-  margin-left: auto;
+  grid-area: right;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+
+
+.noteSlot {
+  grid-area: note;
+  min-width: 0;
+  justify-self: end;
+  max-width: 100%;
 }
 
 .note {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
   color: var(--muted-2);
-  font-size: 13px;
+  font-size: 12.5px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 3px rgba(26, 144, 128, 0.18);
+  flex: none;
+}
+.dotOff {
+  background: var(--orange);
+  box-shadow: 0 0 0 3px rgba(244, 122, 56, 0.2);
 }
 
 .user {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   font-size: 14px;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  flex: none;
+}
+
+.userName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.role {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--sky);
+  color: #102a4c;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* Narrower screens: brand and account on top, the tabs on their own row. */
+@media (max-width: 1240px) {
+  .nav {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand note right"
+      "links links links";
+  }
+  .noteSlot {
+    justify-self: end;
+  }
+}
+@media (max-width: 760px) {
+  .nav {
+    padding: 8px 12px;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "brand right"
+      "links links"
+      "note note";
+    gap: 6px 10px;
+  }
+  .noteSlot {
+    justify-self: start;
+  }
+  .right {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .userName {
+    display: none;
+  }
+  .links {
+    justify-self: stretch;
+    min-width: 0;
+  }
+  .links {
+    gap: 0;
+  }
+  .link {
+    padding: 0 9px;
+    font-size: 13.5px;
+  }
 }

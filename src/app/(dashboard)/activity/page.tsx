@@ -7,6 +7,7 @@ import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { periodRange, workingDaysWindowStart } from "@/lib/time/pacific";
 import { ActivityList } from "./activity-list";
+import { Loading } from "@/components/loading";
 
 export const metadata: Metadata = { title: "Activity" };
 
@@ -148,10 +149,10 @@ async function DataChecks() {
 export default function ActivityPage() {
   return (
     <>
-      <Suspense fallback={<p className="muted">Loading deals…</p>}>
+      <Suspense fallback={<Loading label="Loading deals" lines={6} />}>
         <Activity />
       </Suspense>
-      <Suspense fallback={<p className="muted">Loading data checks…</p>}>
+      <Suspense fallback={<Loading label="Loading data checks" />}>
         <DataChecks />
       </Suspense>
     </>

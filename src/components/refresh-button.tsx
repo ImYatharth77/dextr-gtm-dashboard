@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 function RefreshIcon({ spinning }: { spinning: boolean }) {
   return (
@@ -47,6 +47,13 @@ export function RefreshButton() {
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
   const [, startTransition] = useTransition();
 
+  // Good news fades away on its own; problems stay until closed.
+  useEffect(() => {
+    if (!message || message.bad) return;
+    const t = setTimeout(() => setMessage(null), 5000);
+    return () => clearTimeout(t);
+  }, [message]);
+
   async function refreshNow() {
     setBusy(true);
     setMessage(null);
@@ -78,11 +85,18 @@ export function RefreshButton() {
         aria-label="Refresh data from HubSpot and Aircall now"
       >
         <RefreshIcon spinning={busy} />
-        {busy ? "Refreshing…" : "Refresh now"}
+        <span className="hide-sm">{busy ? "Refreshing…" : "Refresh now"}</span>
       </button>
-      <span role="status" aria-live="polite" className={message?.bad ? "error-text small" : "muted small"}>
-        {message?.text}
-      </span>
+      <div className="toast-region" role="status" aria-live="polite">
+        {message && (
+          <div className={message.bad ? "toast toast-bad" : "toast"}>
+            <span>{message.text}</span>
+            <button type="button" onClick={() => setMessage(null)} aria-label="Dismiss">
+              ×
+            </button>
+          </div>
+        )}
+      </div>
     </>
   );
 }

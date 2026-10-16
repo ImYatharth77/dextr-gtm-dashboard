@@ -11,6 +11,7 @@ import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "
 import { AddPersonForm, ResetPasswordButton } from "./person-forms";
 import { SettingsForm, type TeamRow } from "./settings-form";
 import { SyncStatus } from "./sync-status";
+import { Loading } from "@/components/loading";
 
 const GMAIL_WINDOW_DAYS = 3;
 
@@ -71,7 +72,7 @@ async function DashboardSettings() {
 
   return (
     <>
-      <p className="muted" style={{ marginTop: -24 }}>
+      <p className="muted" style={{ marginTop: -14 }}>
         {changed?.by ? `Last changed by ${changed.by}, ${formatPacificDateTime(changed.at)} PT.` : "Showing the starting values from the GTM Status sheet."}
       </p>
       <SettingsForm canEdit={me.role === "admin"} month={monthName(month)} team={team} forecast={forecast} funnel={funnel} rigor={rigor} />
@@ -102,7 +103,7 @@ async function Team() {
   return (
     <>
       {me.role === "admin" ? (
-        <div className="section" style={{ gap: 8 }}>
+        <div className="section card" style={{ gap: 8 }}>
           <h2>Add someone</h2>
           <p className="muted">
             Set a starting password and send it to them privately, for example on Slack. No email is sent. They
@@ -115,7 +116,7 @@ async function Team() {
         <p className="muted">Only admins (Yatharth, Angel and Sajid) can add people or reset passwords.</p>
       )}
 
-      <div className="section">
+      <div className="section card">
         <h2>People with a login</h2>
         <div className="table-scroll">
           <table>
@@ -159,16 +160,16 @@ export default function SettingsPage() {
           <Link href="/change-password">Change your password</Link>
         </p>
       </div>
-      <Suspense fallback={<p className="muted">Loading settings…</p>}>
+      <Suspense fallback={<Loading label="Loading settings" lines={6} />}>
         <DashboardSettings />
       </Suspense>
-      <Suspense fallback={<p className="muted">Loading logins…</p>}>
+      <Suspense fallback={<Loading label="Loading logins" />}>
         <Team />
       </Suspense>
-      <Suspense fallback={<p className="muted">Loading sync history…</p>}>
+      <Suspense fallback={<Loading label="Loading sync history" />}>
         <SyncStatus source="hubspot" />
       </Suspense>
-      <Suspense fallback={<p className="muted">Loading sync history…</p>}>
+      <Suspense fallback={<Loading label="Loading sync history" />}>
         <SyncStatus source="aircall" />
       </Suspense>
     </>
