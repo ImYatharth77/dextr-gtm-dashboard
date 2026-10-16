@@ -25,6 +25,27 @@ describe("stageEvents", () => {
     expect(ev.filter((e) => e.stage === "demo_scheduled")).toHaveLength(1);
   });
 
+  it("stages passed through within 5 minutes on the way to Closed Lost don't count (Rose Hill Inn, Oct 16)", () => {
+    const ev = stageEvents([
+      H(5, QO, "2026-10-01T20:46:03Z"),
+      H(5, DS, "2026-10-13T01:35:24Z"),
+      H(5, DH, "2026-10-16T13:14:04Z"),
+      H(5, NEG, "2026-10-16T13:14:07Z"),
+      H(5, CL, "2026-10-16T13:14:11Z"),
+    ]);
+    expect(ev.map((e) => e.stage)).toEqual(["qualified_opp", "demo_scheduled", "closed_lost"]);
+  });
+
+  it("stages passed through on the way forward still count as skipped", () => {
+    const ev = stageEvents([H(6, DS, "2026-10-01T17:00:00Z"), H(6, DH, "2026-10-02T17:00:00Z"), H(6, NEG, "2026-10-02T17:00:30Z")]);
+    expect(ev.filter((e) => e.stage === "demo_held")).toEqual([{ dealId: 6, stage: "demo_held", at: "2026-10-02T17:00:30Z", implied: true }]);
+  });
+
+  it("a stage kept for 5 minutes or more counts; a slip fixed within 5 minutes doesn't", () => {
+    expect(stageEvents([H(7, DS, "2026-10-01T17:00:00Z"), H(7, CL, "2026-10-01T17:05:00Z")]).map((e) => e.stage)).toEqual(["qualified_opp", "demo_scheduled", "closed_lost"]);
+    expect(stageEvents([H(8, QO, "2026-10-01T17:00:00Z"), H(8, DH, "2026-10-02T17:00:00Z"), H(8, QO, "2026-10-02T17:02:00Z")]).map((e) => e.stage)).toEqual(["qualified_opp", "qualified_opp"]);
+  });
+
   it("Closed Lost adds nothing", () => {
     expect(stageEvents([H(4, CL, "2026-10-01T17:00:00Z")]).map((e) => e.stage)).toEqual(["closed_lost"]);
   });
@@ -87,6 +108,12 @@ describe("countByOwner", () => {
   it("a lost deal brought back to an earlier stage isn't new", () => {
     const ev = stageEvents([H(1, DS, "2026-09-20T17:00:00Z"), H(1, CL, "2026-09-25T17:00:00Z"), H(1, DS, "2026-10-05T17:00:00Z")]);
     expect(countByOwner(ev, deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300).size).toBe(0);
+  });
+
+  it("Demo Scheduled, Demo Held, back to Demo Scheduled in one month is one demo scheduled for the rep", () => {
+    const ev = stageEvents([H(1, QO, "2026-10-01T17:00:00Z"), H(1, DS, "2026-10-02T17:00:00Z"), H(1, DH, "2026-10-06T17:00:00Z"), H(1, DS, "2026-10-08T17:00:00Z"), H(2, DS, "2026-10-09T17:00:00Z")]);
+    const m = countByOwner(ev, deals, periodRange("month", new Date("2026-10-16T17:00:00Z")), 300);
+    expect(m.get(10)).toMatchObject({ demosScheduled: 2, demosHeld: 1 }); // deals 1 and 2, each once
   });
 
   it("ignores deals that no longer exist", () => {

@@ -175,7 +175,7 @@ export function HomeView(props: {
         <p className="muted small">
           Today, this week (Sunday to Saturday), this month and custom ranges run midnight to midnight Pacific time, whatever time zone the
           rep works in. Call numbers count reps only{props.aircallConnected ? "" : " and appear once Aircall is connected"}. Deal numbers count deals that reached the stage for the
-          first time in the period, including stages a deal skipped (moving a deal back and forward again doesn&apos;t count), and include enterprise and leadership-owned deals. Every answered call counts as
+          first time in the period, including stages a deal skipped (moving a deal back and forward again doesn&apos;t count, nor does a stage the deal left within 5 minutes), and include enterprise and leadership-owned deals. Every answered call counts as
           connected for now, voicemails included. Talk time adds up outbound calls from when they were answered to when they
           ended, so ringing isn&apos;t counted but voicemails left are.
         </p>

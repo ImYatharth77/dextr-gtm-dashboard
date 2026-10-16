@@ -9,6 +9,13 @@ import type { Range } from "@/lib/time/pacific";
 // The order deals move through. Closed Lost is not part of the path.
 export const PATH: StageKey[] = ["qualified_opp", "demo_scheduled", "demo_held", "negotiations", "contract_sent", "closed_won"];
 
+/**
+ * A stage the deal left within this long was only passed through (a rep
+ * stepping a deal across the board to mark it lost, or fixing a slip), so it
+ * doesn't count as the deal reaching that stage.
+ */
+export const PASS_THROUGH_MS = 5 * 60_000;
+
 export type StageEvent = {
   dealId: number;
   stage: StageKey;
@@ -19,7 +26,9 @@ export type StageEvent = {
 
 /**
  * Every time a deal entered a stage, including stages it skipped. A skipped
- * stage is only added if the deal had never entered it before.
+ * stage is only added if the deal had never entered it before. Stages the
+ * deal left within PASS_THROUGH_MS are left out; if it then landed further
+ * along the path, those stages still count as skipped.
  */
 export function stageEvents(history: { deal_id: number; stage_id: string; entered_at: string }[]): StageEvent[] {
   const byDeal = new Map<number, { stage: StageKey; at: string }[]>();
@@ -31,8 +40,9 @@ export function stageEvents(history: { deal_id: number; stage_id: string; entere
   const out: StageEvent[] = [];
   for (const [dealId, entries] of byDeal) {
     entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const stayed = entries.filter((e, i) => i === entries.length - 1 || Date.parse(entries[i + 1].at) - Date.parse(e.at) >= PASS_THROUGH_MS);
     const reached = new Set<StageKey>();
-    for (const e of entries) {
+    for (const e of stayed) {
       const idx = PATH.indexOf(e.stage);
       if (idx > 0) {
         for (let i = 0; i < idx; i++) {
