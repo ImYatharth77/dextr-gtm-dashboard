@@ -46,3 +46,10 @@ export async function requireAdmin(): Promise<Profile> {
 export function shortName(profile: Pick<Profile, "display_name" | "full_name" | "email">): string {
   return profile.display_name || profile.full_name || profile.email;
 }
+
+/** True when an admin set this person's password and they haven't chosen their own yet. */
+export async function mustChangePassword(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return Boolean((data?.claims?.user_metadata as { must_change_password?: boolean } | undefined)?.must_change_password);
+}

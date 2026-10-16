@@ -8,7 +8,7 @@ import { monthName } from "@/lib/format";
 import { lastSettingsChange, loadFunnelBaselines, loadRigorSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "@/lib/time/pacific";
-import { InviteForm } from "./invite-form";
+import { AddPersonForm, ResetPasswordButton } from "./person-forms";
 import { SettingsForm, type TeamRow } from "./settings-form";
 import { SyncStatus } from "./sync-status";
 
@@ -103,15 +103,16 @@ async function Team() {
     <>
       {me.role === "admin" ? (
         <div className="section" style={{ gap: 8 }}>
-          <h2>Invite someone</h2>
+          <h2>Add someone</h2>
           <p className="muted">
-            They get an email with a link to set their password. Yatharth, Angel and Sajid become admins
-            automatically. Everyone else joins as a member.
+            Set a starting password and send it to them privately, for example on Slack. No email is sent. They
+            choose their own password the first time they log in. Yatharth, Angel and Sajid become admins
+            automatically; everyone else joins as a member.
           </p>
-          <InviteForm />
+          <AddPersonForm />
         </div>
       ) : (
-        <p className="muted">Only admins (Yatharth, Angel and Sajid) can invite people.</p>
+        <p className="muted">Only admins (Yatharth, Angel and Sajid) can add people or reset passwords.</p>
       )}
 
       <div className="section">
@@ -123,6 +124,7 @@ async function Team() {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Access</th>
+                {me.role === "admin" && <th>Password</th>}
               </tr>
             </thead>
             <tbody>
@@ -131,6 +133,9 @@ async function Team() {
                   <td style={{ fontWeight: 500 }}>{p.full_name || <span className="muted">Not set</span>}</td>
                   <td>{p.email}</td>
                   <td>{p.role === "admin" ? "Admin" : "Member"}</td>
+                  {me.role === "admin" && (
+                    <td>{p.id === me.id ? <span className="muted small">Use Change your password</span> : <ResetPasswordButton userId={p.id} email={p.email} />}</td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -151,7 +156,7 @@ export default function SettingsPage() {
         <h1>Settings</h1>
         <p className="muted">
           Everyone can view these. Only admins (Yatharth, Angel and Sajid) can change them.{" "}
-          <Link href="/set-password">Change your password</Link>
+          <Link href="/change-password">Change your password</Link>
         </p>
       </div>
       <Suspense fallback={<p className="muted">Loading settings…</p>}>

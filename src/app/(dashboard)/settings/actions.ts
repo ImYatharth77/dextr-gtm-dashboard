@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { newPasswordProblem } from "@/lib/password";
 import { parseSettingsForm } from "@/lib/settings-form";
 
 export type InviteState = { error?: string; message?: string };
@@ -16,29 +17,34 @@ function field(formData: FormData, name: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-// Admin only: creates a login and emails the person a link to set a password.
-export async function invitePerson(_prev: InviteState, formData: FormData): Promise<InviteState> {
+// Admin only: creates a login with a starting password. No email is sent:
+// the admin shares the password privately, and the person must choose their
+// own the first time they log in.
+export async function addPerson(_prev: InviteState, formData: FormData): Promise<InviteState> {
   await requireAdmin();
 
   const email = field(formData, "email").toLowerCase();
   const fullName = field(formData, "full_name");
+  const password = typeof formData.get("password") === "string" ? (formData.get("password") as string) : "";
   if (!EMAIL_PATTERN.test(email)) return inviteFailed("Enter a valid email address.");
   if (fullName.length > 120) return inviteFailed("That name is too long.");
+  const problem = newPasswordProblem(password, password);
+  if (problem) return inviteFailed(`Starting password: ${problem}`);
 
   const admin = createAdminClient();
-  // The link in the email comes from the "Invite user" template set up in the
-  // Supabase dashboard (see SETUP.md). It points at /auth/confirm.
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email);
-
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { must_change_password: true },
+  });
   if (error) {
     if (error.code === "email_exists" || /already been registered/i.test(error.message)) {
-      return inviteFailed(`${email} already has an account. They can use "Forgot your password?" on the login page.`);
+      return inviteFailed(`${email} already has a login. Use Reset password next to their name instead.`);
     }
-    if (error.status === 429 || error.code === "over_email_send_rate_limit") {
-      return inviteFailed("Supabase's email limit was hit. Wait an hour, or set up custom SMTP (see SETUP.md).");
-    }
-    console.error("Invite failed:", error);
-    return inviteFailed(`The invite didn't go through: ${error.message}`);
+    if (error.code === "weak_password") return inviteFailed("Supabase says that password is too weak. Try Generate.");
+    console.error("Adding a person failed:", error);
+    return inviteFailed(`Couldn't add them: ${error.message}`);
   }
 
   if (fullName && data.user) {
@@ -46,11 +52,36 @@ export async function invitePerson(_prev: InviteState, formData: FormData): Prom
       .from("profiles")
       .update({ full_name: fullName, display_name: fullName.split(/\s+/)[0], updated_at: new Date().toISOString() })
       .eq("id", data.user.id);
-    if (nameError) console.error("Saving the invitee's name failed:", nameError);
+    if (nameError) console.error("Saving the new person's name failed:", nameError);
   }
 
   refresh();
-  return { message: `Invite sent to ${email}. The link in the email expires in 24 hours.` };
+  return { message: `Added ${email}. Send them the starting password privately (not by email). They'll choose their own when they first log in.` };
+}
+
+// Admin only: sets a new starting password for someone who forgot theirs.
+// They must choose their own again at their next login.
+export async function resetPassword(_prev: InviteState, formData: FormData): Promise<InviteState> {
+  const me = await requireAdmin();
+  const userId = field(formData, "user_id");
+  const password = typeof formData.get("password") === "string" ? (formData.get("password") as string) : "";
+  if (!/^[0-9a-f-]{36}$/.test(userId)) return inviteFailed("Unknown person.");
+  if (userId === me.id) return inviteFailed("Change your own password with Change your password at the top of Settings.");
+  const problem = newPasswordProblem(password, password);
+  if (problem) return inviteFailed(`New password: ${problem}`);
+
+  const admin = createAdminClient();
+  const { data: existing } = await admin.auth.admin.getUserById(userId);
+  const { error } = await admin.auth.admin.updateUserById(userId, {
+    password,
+    user_metadata: { ...(existing.user?.user_metadata ?? {}), must_change_password: true },
+  });
+  if (error) {
+    if (error.code === "weak_password") return inviteFailed("Supabase says that password is too weak. Try Generate.");
+    return inviteFailed(`Couldn't reset it: ${error.message}`);
+  }
+  refresh();
+  return { message: `Password reset for ${existing.user?.email ?? "them"}. Send it to them privately; they'll choose their own at their next login.` };
 }
 
 // Admin only: saves the Settings form. Writes go through the admin's own

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
-import { isLoggedOutOnlyPath, isPublicPath, isSelfAuthPath } from "@/lib/routes";
+import { allowedWhileMustChangePassword, CHANGE_PASSWORD_PATH, isLoggedOutOnlyPath, isPublicPath, isSelfAuthPath } from "@/lib/routes";
 
 // Runs before every page. It refreshes the Supabase session cookie and sends
 // anyone who isn't logged in to /login.
@@ -41,6 +41,14 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     if (pathname !== "/") url.searchParams.set("next", `${pathname}${search}`);
+    return redirectKeepingCookies(url, response, noCacheHeaders);
+  }
+
+  const mustChange = Boolean((data?.claims?.user_metadata as { must_change_password?: boolean } | undefined)?.must_change_password);
+  if (loggedIn && mustChange && !allowedWhileMustChangePassword(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = CHANGE_PASSWORD_PATH;
+    url.search = "";
     return redirectKeepingCookies(url, response, noCacheHeaders);
   }
 

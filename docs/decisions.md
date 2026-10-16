@@ -4,7 +4,8 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 
 ## Access
 
-- Only an admin can create accounts. There is no public sign-up. Admins invite people by email and the invitee sets their own password.
+- Only an admin can create accounts. There is no public sign-up.
+- (Yatharth, 2026-10-16) No emails at all. An admin adds a person with a starting password and shares it privately; the person must choose their own password at first login. Changing a password asks for the current one. A forgotten password is reset by an admin to a new starting password. This replaces the email invite and reset flow, so no SMTP or email templates are needed.
 - Admins: yatharth@dextr.ai, angel@dextr.ai, sajid@dextr.ai.
 - Everyone who is logged in sees everything.
 
@@ -69,12 +70,4 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 
 ## Deferred to phase 6 (finishing)
 
-Email setup is postponed to the end, at Yatharth's request (2026-10-16). Before launch:
-
-- Paste the Invite user and Reset password email templates (SETUP.md step 3).
-- Set Email OTP Expiration to 86400 (24 hours).
-- Set up custom SMTP, so invites reach the reps.
-- Update Site URL and Redirect URLs to the Vercel URL.
-- Test an invite and a password reset end to end.
-
-Until then, invites and "Forgot your password?" won't work. Create logins by hand in Supabase (Authentication > Users > Add user, with Auto Confirm User ticked).
+Email setup is no longer needed (see Access: no emails). Nothing is left here.

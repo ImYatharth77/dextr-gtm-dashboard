@@ -1,20 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { logIn, type FormState } from "../actions";
 import styles from "../auth.module.css";
 
-const LINK_ERRORS: Record<string, string> = {
-  link: "That link has expired or was already used. Ask an admin for a new invite, or reset your password below.",
-};
-
 export function LoginForm() {
   const params = useSearchParams();
   const [state, action, pending] = useActionState<FormState, FormData>(logIn, {});
-  const linkError = LINK_ERRORS[params.get("error") ?? ""];
-  const error = state.error ?? linkError;
+  const error = state.error;
 
   return (
     <form action={action} className={styles.form} noValidate>
@@ -52,9 +46,7 @@ export function LoginForm() {
       <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? "Logging in…" : "Log in"}
       </button>
-      <div className={styles.footer}>
-        <Link href="/forgot-password">Forgot your password?</Link>
-      </div>
+      <p className="muted small">Forgot your password? Ask an admin (Yatharth, Angel or Sajid) to reset it.</p>
     </form>
   );
 }

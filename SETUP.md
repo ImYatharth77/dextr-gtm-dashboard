@@ -22,33 +22,19 @@ Open **SQL Editor > New query**, paste the whole of `supabase/migrations/2026101
 
 **Authentication > Sign In / Providers**
 - Turn off **Allow new users to sign up**. Only admins create accounts.
-- Under **Email**: keep it enabled, turn on **Confirm email**, set **Minimum password length** to 10, and set **Email OTP Expiration** to `86400` (24 hours). The default is 1 hour, which is too short for an invite opened the next morning.
+- Under **Email**: keep it enabled and set **Minimum password length** to 10.
 
-**Authentication > URL Configuration**
-- **Site URL**: your Vercel URL, for example `https://dextr-gtm.vercel.app`. Use `http://localhost:3000` until it is deployed.
-- **Redirect URLs**: add `http://localhost:3000/**` and `https://<your-vercel-url>/**`.
-
-**Authentication > Emails > Templates**: change the link in two templates so it goes through the app.
-
-*Invite user*. Replace the template body with:
-```html
-<h2>You're invited to the Dextr GTM dashboard</h2>
-<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/set-password">Set your password</a></p>
-<p>The link works once and expires in 24 hours.</p>
-```
-
-*Reset password*. Replace the template body with:
-```html
-<h2>Reset your Dextr GTM password</h2>
-<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/set-password">Set a new password</a></p>
-<p>If you didn't ask for this, ignore this email.</p>
-```
-
-**Emails to the team (custom SMTP).** Supabase's built-in email only delivers to people who are members of your Supabase organization, and only a few emails an hour. To invite reps you need custom SMTP: go to **Authentication > Emails > SMTP Settings**. Google Workspace SMTP or Resend's free plan both work.
+No email is ever sent: there are no invite or password-reset emails, so no email templates or SMTP are needed. Admins add people with a starting password in Settings, and people change it themselves (see "Adding people" below).
 
 ## 4. Create the first admin (you)
 
-**Authentication > Users > Add user > Create new user**: enter `yatharth@dextr.ai` and a password, and tick **Auto Confirm User**. The database makes this login an admin automatically. After that, invite everyone else from **Settings** inside the app.
+**Authentication > Users > Add user > Create new user**: enter `yatharth@dextr.ai` and a password, and tick **Auto Confirm User**. The database makes this login an admin automatically. After that, add everyone else from **Settings** inside the app.
+
+## Adding people (no emails)
+
+- **Add someone:** Settings > Add someone. Enter their email, name and a starting password (Generate makes a strong one). Send them the password privately, for example on Slack. When they first log in they must choose their own password before they can use the dashboard.
+- **Forgotten password:** an admin opens Settings > People with a login > Reset password, sets a new starting password and sends it privately. The person chooses their own again at their next login.
+- **Change your password:** Settings > Change your password. It asks for your current password first.
 
 ## 5. Run it locally
 

@@ -1,0 +1,116 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { MIN_PASSWORD_LENGTH, generatePassword } from "@/lib/password";
+import { addPerson, resetPassword, type InviteState } from "./actions";
+
+function PasswordField({ id, label }: { id: string; label: string }) {
+  const [value, setValue] = useState("");
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="field" style={{ flex: "1 1 380px", maxWidth: 480 }}>
+      <label htmlFor={id}>{label}</label>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input
+          id={id}
+          name="password"
+          type={shown ? "text" : "password"}
+          autoComplete="new-password"
+          minLength={MIN_PASSWORD_LENGTH}
+          required
+          className="input"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          style={{ fontFamily: shown ? "ui-monospace, Menlo, monospace" : undefined, minWidth: 210 }}
+        />
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setValue(generatePassword());
+            setShown(true);
+          }}
+        >
+          Generate
+        </button>
+        <button type="button" className="btn" aria-pressed={shown} onClick={() => setShown(!shown)}>
+          {shown ? "Hide" : "Show"}
+        </button>
+      </div>
+      <span className="muted small">At least {MIN_PASSWORD_LENGTH} characters. Copy it before saving; it isn&apos;t shown again.</span>
+    </div>
+  );
+}
+
+function Result({ state }: { state: InviteState }) {
+  return (
+    <div style={{ flexBasis: "100%" }} aria-live="polite">
+      {state.error && (
+        <p role="alert" className="error-text">
+          {state.error}
+        </p>
+      )}
+      {state.message && <p className="notice notice-good">{state.message}</p>}
+    </div>
+  );
+}
+
+export function AddPersonForm() {
+  const [state, action, pending] = useActionState<InviteState, FormData>(addPerson, {});
+
+  return (
+    // A new key after each success clears the form, including the password.
+    <form key={state.message ?? "add-person"} action={action} noValidate style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start" }}>
+      <div className="field" style={{ flex: "1 1 220px", maxWidth: 300 }}>
+        <label htmlFor="new-email">Email</label>
+        <input id="new-email" name="email" type="email" required className="input" placeholder="name@dextr.ai" autoComplete="off" />
+      </div>
+      <div className="field" style={{ flex: "1 1 200px", maxWidth: 260 }}>
+        <label htmlFor="new-name">Full name</label>
+        <input id="new-name" name="full_name" type="text" className="input" placeholder="Mubarak Khan" autoComplete="off" />
+      </div>
+      <PasswordField id="new-password" label="Starting password" />
+      <div className="field">
+        <span aria-hidden="true" style={{ fontSize: 13 }}>
+          &nbsp;
+        </span>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? "Adding…" : "Add person"}
+        </button>
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function ResetPasswordButton({ userId, email }: { userId: string; email: string }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState<InviteState, FormData>(async (prev, formData) => {
+    const result = await resetPassword(prev, formData);
+    if (result.message) setOpen(false); // close the form once the password is set
+    return result;
+  }, {});
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {!open && (
+        <button type="button" className="btn-link" style={{ minHeight: 32, padding: 0, textAlign: "left" }} onClick={() => setOpen(true)}>
+          Reset password
+        </button>
+      )}
+      {open && (
+        <form action={action} noValidate style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
+          <input type="hidden" name="user_id" value={userId} />
+          <PasswordField id={`reset-${userId}`} label={`New starting password for ${email}`} />
+          <button type="submit" className="btn btn-primary" disabled={pending}>
+            {pending ? "Saving…" : "Set password"}
+          </button>
+          <button type="button" className="btn" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        </form>
+      )}
+      <Result state={state} />
+    </div>
+  );
+}

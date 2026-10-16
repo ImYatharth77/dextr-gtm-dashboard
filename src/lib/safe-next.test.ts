@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLoggedOutOnlyPath, isPublicPath, isSelfAuthPath } from "./routes";
+import { allowedWhileMustChangePassword, isLoggedOutOnlyPath, isPublicPath, isSelfAuthPath } from "./routes";
 import { safeNext } from "./safe-next";
 
 describe("safeNext", () => {
@@ -18,19 +18,28 @@ describe("safeNext", () => {
 });
 
 describe("route lists", () => {
-  it("only the login pages are public", () => {
+  it("only the login page is public", () => {
     expect(isPublicPath("/login")).toBe(true);
-    expect(isPublicPath("/forgot-password")).toBe(true);
-    expect(isPublicPath("/auth/confirm")).toBe(true);
+    expect(isPublicPath("/forgot-password")).toBe(false);
+    expect(isPublicPath("/auth/confirm")).toBe(false);
+    expect(isPublicPath("/change-password")).toBe(false);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/settings")).toBe(false);
     expect(isPublicPath("/set-password")).toBe(false);
     expect(isPublicPath("/loginx")).toBe(false);
   });
 
-  it("logged-in users are bounced off login pages but can still confirm links", () => {
+  it("logged-in users are bounced off the login page", () => {
     expect(isLoggedOutOnlyPath("/login")).toBe(true);
-    expect(isLoggedOutOnlyPath("/auth/confirm")).toBe(false);
+    expect(isLoggedOutOnlyPath("/change-password")).toBe(false);
+  });
+
+  it("someone who must change their password can only reach that page (and APIs)", () => {
+    expect(allowedWhileMustChangePassword("/change-password")).toBe(true);
+    expect(allowedWhileMustChangePassword("/api/sync/hubspot")).toBe(true);
+    expect(allowedWhileMustChangePassword("/")).toBe(false);
+    expect(allowedWhileMustChangePassword("/settings")).toBe(false);
+    expect(allowedWhileMustChangePassword("/change-passwordx")).toBe(false);
   });
 });
 
