@@ -47,6 +47,14 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 - "Calls missing from HubSpot" compares counts per rep per Pacific day. Only about 30% of HubSpot's Aircall calls carry the Aircall call ID, so call-by-call matching is used only for the account timeline flag.
 - In October, Divya and Mubarak have no calls in HubSpot, so their Aircall-to-HubSpot connection likely isn't set up. The dashboard's data check will show it.
 
+## Forecast (phase 4, 2026-10-16)
+
+- (Yatharth) Ramp months are stored per person as the calendar month their ramp starts, not worked out from start dates. October 2026 is month 2 for Raghu Ramdas and Alex Ramirez (ramp starts September 2026) and month 1 for Divya Arora, Mubarak Khan and Alex Woolsey (ramp starts October 2026). The after-the-15th rule is applied by whoever sets the month in Settings.
+- (Default, matches the GTM sheet) Closed Lost deals are left out of the forecast entirely.
+- (Default) Stage entry dates and days in stage are Pacific calendar dates. A deal's current-stage entry date is its latest entry into that stage. Its closed date is when it last entered Closed Won.
+- (Yatharth) The GTM sheet's 9 Pushed / inactive marks are not imported. Reps mark their own deals once the screens exist (phase 5). Until then those deals, including REDI (RV Parks) at $76,800 ACV, count in Expected and Ceiling.
+- (Default, follows the spec's $300 rule) A deal with no Amount also counts toward Ceiling at $3,600 ACV (the sheet counts it as $0 in both).
+
 ## Deferred
 
 - Check the dashboard's Oct 15 outbound and outbound-connected counts per rep against Aircall's own dashboard filter (spec "Decisions so far").

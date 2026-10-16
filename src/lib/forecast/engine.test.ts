@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest";
+import fixture from "./__fixtures__/gtm-status-oct-2026.json";
+import {
+  DEFAULT_FORECAST_SETTINGS,
+  TIMING_LABELS,
+  daysBetween,
+  forecastDeal,
+  forecastMonth,
+  lastDayOfMonth,
+  monthlyTarget,
+  rampMonth,
+  type ForecastDeal,
+  type Member,
+  type StageKey,
+} from "./engine";
+
+// The answer key is the GTM Status sheet (docs/Dextr GTM Status.xlsx), as of
+// Oct 14, 2026. The sheet counts a deal with no Amount as $0, so these checks
+// run with missingAmountMonthly = 0 to reproduce it exactly. The dashboard's
+// own rule ($300) is checked separately below.
+const SHEET = { ...DEFAULT_FORECAST_SETTINGS, missingAmountMonthly: 0 };
+const CTX = { asOf: fixture.asOf, month: fixture.month };
+
+const STAGE_BY_LABEL: Record<string, StageKey> = {
+  "Qualified Opp": "qualified_opp",
+  "Demo Scheduled": "demo_scheduled",
+  "Demo Held": "demo_held",
+  Negotiations: "negotiations",
+  "Contract Sent": "contract_sent",
+  "Closed Won": "closed_won",
+  "Closed Lost": "closed_lost",
+};
+
+// Owner names in the sheet, with made-up IDs for the test.
+const MEMBERS: (Member & { sheetName: string })[] = [
+  { ownerId: 1, name: "Alex Ramirez", sheetName: "Alex Ramirez", role: "rep", rampStartMonth: "2026-09-01" },
+  { ownerId: 2, name: "Raghu Ramdas", sheetName: "Raghu Ramdas", role: "rep", rampStartMonth: "2026-09-01" },
+  { ownerId: 3, name: "Divya Arora", sheetName: "Divya Arora", role: "rep", rampStartMonth: "2026-10-01" },
+  { ownerId: 4, name: "Mubarak Khan", sheetName: "Mubarak", role: "rep", rampStartMonth: "2026-10-01" },
+  { ownerId: 5, name: "Alex Woolsey", sheetName: "Alex Woolsey", role: "enterprise", rampStartMonth: "2026-10-01" },
+  { ownerId: 6, name: "Angel Kelchev", sheetName: "Angel Kelchev", role: "leadership", rampStartMonth: null },
+  { ownerId: 7, name: "Sajid Shariff", sheetName: "Sajid Shariff", role: "leadership", rampStartMonth: null },
+];
+const ownerIdOf = (sheetName: string) => MEMBERS.find((m) => m.sheetName === sheetName)!.ownerId;
+
+const deals: (ForecastDeal & { sheet: (typeof fixture.deals)[number]["sheet"] })[] = fixture.deals.map((d, i) => ({
+  id: i + 1,
+  name: d.name,
+  ownerId: ownerIdOf(d.owner),
+  stage: STAGE_BY_LABEL[d.stage],
+  amountMonthly: d.fee ?? null,
+  enteredStageOn: d.entered,
+  closedOn: d.closed,
+  pushed: d.override === "Pushed / inactive",
+  sheet: d.sheet,
+}));
+
+const money = (n: number) => Math.round(n * 100) / 100;
+
+describe("every deal matches the GTM Status sheet", () => {
+  it("has the 99 deals from the sheet", () => {
+    expect(deals).toHaveLength(99);
+  });
+
+  it.each(deals.map((d) => [d.name, d] as const))("%s", (_name, deal) => {
+    const got = forecastDeal(deal, CTX, SHEET);
+    const want = deal.sheet;
+    expect(TIMING_LABELS[got.timing]).toBe(want.timing);
+    expect(got.chance).toBe(want.chance);
+    expect(got.probability).toBe(want.probability);
+    expect(money(got.expected)).toBe(money(want.expected));
+    expect(money(got.ceiling)).toBe(money(want.ceiling));
+    if (want.daysInStage !== null) expect(got.daysInStage).toBe(want.daysInStage);
+    else expect(got.daysInStage).toBeNull();
+  });
+});
+
+describe("rep and company totals match the sheet", () => {
+  const summary = forecastMonth(deals, MEMBERS, CTX, SHEET);
+  const sheet = fixture.summary as Record<string, { rampMonth: number | null; target: number | null; closed: number; expected: number; ceiling: number }>;
+
+  it.each(["Raghu Ramdas", "Alex Ramirez", "Divya Arora", "Mubarak"])("%s", (sheetName) => {
+    const row = summary.members.find((m) => m.ownerId === ownerIdOf(sheetName))!;
+    const want = sheet[sheetName];
+    expect(row.rampMonth).toBe(want.rampMonth);
+    expect(row.target).toBe(want.target);
+    expect(money(row.closed)).toBe(money(want.closed));
+    expect(money(row.expected)).toBe(money(want.expected));
+    expect(money(row.ceiling)).toBe(money(want.ceiling));
+  });
+
+  it("Leadership (Angel, Sajid)", () => {
+    const want = sheet["Leadership (Angel, Sajid)"];
+    expect(money(summary.leadership.closed)).toBe(money(want.closed));
+    expect(money(summary.leadership.expected)).toBe(money(want.expected));
+    expect(money(summary.leadership.ceiling)).toBe(money(want.ceiling));
+  });
+
+  it("Company, which in the sheet is reps plus leadership (enterprise kept separate)", () => {
+    const want = sheet.Company;
+    const repsAndLeadership = summary.members
+      .filter((m) => m.role === "rep")
+      .reduce((t, m) => ({ closed: t.closed + m.closed, expected: t.expected + m.expected, ceiling: t.ceiling + m.ceiling }), {
+        closed: summary.leadership.closed,
+        expected: summary.leadership.expected,
+        ceiling: summary.leadership.ceiling,
+      });
+    expect(money(repsAndLeadership.closed)).toBe(money(want.closed));
+    expect(money(repsAndLeadership.expected)).toBe(money(want.expected));
+    expect(money(repsAndLeadership.ceiling)).toBe(money(want.ceiling));
+    expect(summary.members.filter((m) => m.role === "rep").reduce((s, m) => s + m.target!, 0)).toBe(want.target);
+  });
+
+  it("the dashboard's company target also includes Alex Woolsey ($152,000 + $180,000)", () => {
+    expect(summary.company.target).toBe(332_000);
+  });
+});
+
+describe("the dashboard's $300 rule for deals with no Amount", () => {
+  const summary = forecastMonth(deals, MEMBERS, CTX, DEFAULT_FORECAST_SETTINGS);
+
+  it("counts a blank-Amount deal at $3,600 ACV and flags it", () => {
+    const d = summary.deals.find((x) => x.name === "1895 Washington Hotel & Spa - Mark & Valerie")!;
+    expect(d.noAmount).toBe(true);
+    expect(d.acv).toBe(3600);
+    expect(d.expected).toBeCloseTo(3600 * 0.25 * 0.2);
+  });
+
+  it("raises Alex Ramirez's Expected from $13,205.40 to $14,825.40 (20 Qualified Opps and 5 Demo Scheduled with no Amount)", () => {
+    expect(money(summary.members.find((m) => m.ownerId === ownerIdOf("Alex Ramirez"))!.expected)).toBe(14_825.4);
+  });
+
+  it("raises leadership's Expected by $396 (two Demo Scheduled and one Qualified Opp with no Amount; the two pushed ones stay at $0)", () => {
+    expect(money(summary.leadership.expected)).toBe(money(18_126 + 396));
+  });
+
+  it("doesn't change deals that have an Amount", () => {
+    const withAmount = summary.deals.filter((d) => !d.noAmount);
+    const sheetVersion = forecastMonth(deals, MEMBERS, CTX, SHEET).deals.filter((d) => !d.noAmount);
+    expect(withAmount.map((d) => d.expected)).toEqual(sheetVersion.map((d) => d.expected));
+  });
+});
+
+describe("timing rules, edge by edge", () => {
+  const base: ForecastDeal = { id: 1, name: "x", ownerId: 1, stage: "demo_held", amountMonthly: 300, enteredStageOn: null, closedOn: null, pushed: false };
+  const timingOf = (d: Partial<ForecastDeal>, asOf = "2026-10-14") => forecastDeal({ ...base, ...d }, { asOf, month: "2026-10" }).timing;
+
+  it("Demo Held entered Oct 1 + 30 days = Oct 31: on pace (on or before month end)", () => {
+    expect(timingOf({ enteredStageOn: "2026-10-01" })).toBe("on_pace");
+  });
+  it("entered Oct 2 + 30 = Nov 1: first week next month", () => {
+    expect(timingOf({ enteredStageOn: "2026-10-02" })).toBe("first_week_next_month");
+  });
+  it("entered Oct 8 + 30 = Nov 7: still first week next month", () => {
+    expect(timingOf({ enteredStageOn: "2026-10-08" })).toBe("first_week_next_month");
+  });
+  it("entered Oct 9 + 30 = Nov 8: later next month", () => {
+    expect(timingOf({ enteredStageOn: "2026-10-09" })).toBe("later_next_month");
+  });
+  it("exactly 30 days in Demo Held is not past pace; 31 is", () => {
+    expect(timingOf({ enteredStageOn: "2026-09-14" })).toBe("on_pace");
+    expect(timingOf({ enteredStageOn: "2026-09-13" })).toBe("past_pace");
+  });
+  it("exactly 60 days is past pace; 61 is stalled", () => {
+    expect(timingOf({ enteredStageOn: "2026-08-15" })).toBe("past_pace");
+    expect(timingOf({ enteredStageOn: "2026-08-14" })).toBe("stalled");
+  });
+  it("no stage date: past pace", () => {
+    expect(timingOf({ enteredStageOn: null })).toBe("past_pace");
+  });
+  it("pushed beats everything except Closed Won", () => {
+    expect(timingOf({ stage: "qualified_opp", pushed: true })).toBe("pushed_inactive");
+    expect(timingOf({ stage: "closed_won", pushed: true, closedOn: "2026-10-02" })).toBe("closed");
+  });
+  it("a pushed late-stage deal has no ceiling", () => {
+    const d = forecastDeal({ ...base, enteredStageOn: "2026-10-01", pushed: true }, { asOf: "2026-10-14", month: "2026-10" });
+    expect(d.ceiling).toBe(0);
+    expect(d.expected).toBe(0);
+  });
+  it("Closed Won counts only if it closed this month", () => {
+    const ctx = { asOf: "2026-10-14", month: "2026-10" };
+    expect(forecastDeal({ ...base, stage: "closed_won", closedOn: "2026-10-12" }, ctx).expected).toBe(3600);
+    expect(forecastDeal({ ...base, stage: "closed_won", closedOn: "2026-09-30" }, ctx).expected).toBe(0);
+  });
+  it("Closed Lost deals are left out of the month", () => {
+    const s = forecastMonth([{ ...base, stage: "closed_lost" }], [], { asOf: "2026-10-14", month: "2026-10" });
+    expect(s.deals).toHaveLength(0);
+  });
+});
+
+describe("ramp targets", () => {
+  it("counts ramp months from the ramp start month", () => {
+    expect(rampMonth("2026-09-01", "2026-10")).toBe(2);
+    expect(rampMonth("2026-10-01", "2026-10")).toBe(1);
+    expect(rampMonth("2026-10-01", "2026-09")).toBeNull();
+    expect(rampMonth(null, "2026-10")).toBeNull();
+    expect(rampMonth("2026-09-01", "2027-03")).toBe(7);
+  });
+  it("uses the ramp table, month 6 onward at the top rate", () => {
+    expect(monthlyTarget("rep", 1)).toBe(36_000);
+    expect(monthlyTarget("rep", 2)).toBe(40_000);
+    expect(monthlyTarget("rep", 6)).toBe(55_000);
+    expect(monthlyTarget("rep", 14)).toBe(55_000);
+    expect(monthlyTarget("enterprise", 1)).toBe(180_000);
+    expect(monthlyTarget("enterprise", 9)).toBe(275_000);
+    expect(monthlyTarget("leadership", 1)).toBeNull();
+  });
+  it("adds up to the sheet's first-year totals ($605,000 rep, $3,025,000 enterprise)", () => {
+    const year = (role: "rep" | "enterprise") => Array.from({ length: 12 }, (_, i) => monthlyTarget(role, i + 1)!).reduce((a, b) => a + b, 0);
+    expect(year("rep")).toBe(605_000);
+    expect(year("enterprise")).toBe(3_025_000);
+  });
+});
+
+describe("calendar helpers", () => {
+  it("handles month ends, including February", () => {
+    expect(lastDayOfMonth("2026-10")).toBe("2026-10-31");
+    expect(lastDayOfMonth("2027-02")).toBe("2027-02-28");
+    expect(lastDayOfMonth("2028-02")).toBe("2028-02-29");
+  });
+  it("counts calendar days, unaffected by daylight saving", () => {
+    expect(daysBetween("2026-10-31", "2026-11-02")).toBe(2);
+    expect(daysBetween("2026-09-14", "2026-10-14")).toBe(30);
+  });
+});

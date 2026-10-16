@@ -1,0 +1,2038 @@
+{
+ "source": "docs/Dextr GTM Status.xlsx, sheet 'October 2026' (computed values)",
+ "asOf": "2026-10-14",
+ "month": "2026-10",
+ "deals": [
+  {
+   "row": 23,
+   "name": "Cold Spring Resort - Chris",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Contract Sent",
+   "fee": 300.0,
+   "entered": "2026-09-22",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 22,
+    "timing": "Stalled",
+    "chance": 0.25,
+    "probability": 0.9,
+    "expected": 810,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 24,
+   "name": "Four Seasons - Paul Pusateri",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Negotiations",
+   "fee": 300.0,
+   "entered": "2026-10-06",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 8,
+    "timing": "On pace",
+    "chance": 1,
+    "probability": 0.6,
+    "expected": 2160,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 25,
+   "name": "KOHOE Properties - Nina Oliveira",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Negotiations",
+   "fee": 300.0,
+   "entered": "2026-10-13",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 1,
+    "timing": "On pace",
+    "chance": 1,
+    "probability": 0.6,
+    "expected": 2160,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 26,
+   "name": "Misty Mountain Lodge - Jamie Rady",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Negotiations",
+   "fee": 300.0,
+   "entered": "2026-09-22",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 22,
+    "timing": "Past pace",
+    "chance": 0.5,
+    "probability": 0.6,
+    "expected": 1080,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 27,
+   "name": "Steamboat Lake Marina - Karl Bunker",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Negotiations",
+   "fee": 300.0,
+   "entered": "2026-10-08",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 6,
+    "timing": "On pace",
+    "chance": 1,
+    "probability": 0.6,
+    "expected": 2160,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 28,
+   "name": "Vista Grande Resort - Tom",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Negotiations",
+   "fee": 300.0,
+   "entered": "2026-10-01",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 13,
+    "timing": "Past pace",
+    "chance": 0.5,
+    "probability": 0.6,
+    "expected": 1080,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 29,
+   "name": "Wellness Retreat (8 cabins) - Meaghan Johnson",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Negotiations",
+   "fee": 300.0,
+   "entered": "2026-10-07",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 7,
+    "timing": "On pace",
+    "chance": 1,
+    "probability": 0.6,
+    "expected": 2160,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 30,
+   "name": "Wildhaven Yosemite - Scott Randall",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Negotiations",
+   "fee": 300.0,
+   "entered": "2026-10-01",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 13,
+    "timing": "Past pace",
+    "chance": 0.5,
+    "probability": 0.6,
+    "expected": 1080,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 31,
+   "name": "Lantern Light Inn - Nina & Dharmesh",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Held",
+   "fee": 250.0,
+   "entered": "2026-09-14",
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": 30,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.4,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 3000
+   }
+  },
+  {
+   "row": 32,
+   "name": "1895 Washington Hotel & Spa - Mark & Valerie",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 33,
+   "name": "Alpine Lodge - Katie Swigart",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 250.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 150,
+    "ceiling": 0,
+    "acv": 3000
+   }
+  },
+  {
+   "row": 34,
+   "name": "Creekside Inn - Wendy",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 35,
+   "name": "Desert View RV Resort - Pete",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 249.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 149.4,
+    "ceiling": 0,
+    "acv": 2988
+   }
+  },
+  {
+   "row": 36,
+   "name": "Glen Echo Resort – Andrea Neumann",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 37,
+   "name": "Pine Creek Cabins Resort",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 250.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 150,
+    "ceiling": 0,
+    "acv": 3000
+   }
+  },
+  {
+   "row": 38,
+   "name": "The Jadan Group - Michael Hernandez",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 39,
+   "name": "YP Adventures - Brad Persinger",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 40,
+   "name": "Acterra Properties - David Acton",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 41,
+   "name": "Bells Marina & Resort - Jud Yaski",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 42,
+   "name": "Camp Elena - Mark Shearer",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 43,
+   "name": "CFF - Bobby Cofield",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 44,
+   "name": "Clear Summit Investments - Zander Kempf",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 45,
+   "name": "Emberglow Outdoor Resort - Tim Murphy",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 46,
+   "name": "Evercrest Holdings - Cynthia & Gregory Brand",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 47,
+   "name": "Highland Retreat - Ezra Kuenzi",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 48,
+   "name": "Iconic Bloom - Mack Rivkin",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 49,
+   "name": "Julian Farm and Orchard - Jim Madaffer",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 50,
+   "name": "Mexican Glamping Association - Miguel Huerta",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 51,
+   "name": "Nashville Shores - Mistie Byrd",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 52,
+   "name": "NightSwan Inn - David",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 250.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 30,
+    "ceiling": 0,
+    "acv": 3000
+   }
+  },
+  {
+   "row": 53,
+   "name": "Roam Free Properties - Pablo Velasco",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 54,
+   "name": "RVolve Group - Jessica Miller",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 55,
+   "name": "Starstruck Glamping - Ziad Almufti",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 56,
+   "name": "The Landing Hospitality - Jenna Jacobson",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 57,
+   "name": "Turtle Rocks Oceanfront Inn",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 58,
+   "name": "Twyst Hospitality - Loraine Louise Bon",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 59,
+   "name": "Valley Bear Farms - Michelle Yorick",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 60,
+   "name": "Wander29 - Gerrell Johnson",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 61,
+   "name": "Wonderland RV Park - Chad",
+   "owner": "Alex Ramirez",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 62,
+   "name": "Luana Inn",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Demo Held",
+   "fee": 300.0,
+   "entered": "2026-10-13",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 1,
+    "timing": "Later next month",
+    "chance": 0,
+    "probability": 0.4,
+    "expected": 0,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 63,
+   "name": "Ontario Inn LLC",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Demo Held",
+   "fee": 300.0,
+   "entered": "2026-10-08",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 6,
+    "timing": "First week next month",
+    "chance": 0.5,
+    "probability": 0.4,
+    "expected": 720,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 64,
+   "name": "Rose Hill Inn",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 180,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 65,
+   "name": "Castine Inn",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 66,
+   "name": "Harbor Inn",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 67,
+   "name": "Lenox Hotel & Suites",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 68,
+   "name": "Maple Hill Farm Inn and Conference Center",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 69,
+   "name": "QM Resorts",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 70,
+   "name": "Siebkens Resort",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 71,
+   "name": "Talus Rock Retreat",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 72,
+   "name": "THE INN OF CHAGRIN FALLS LIMITED PARTNERSHIP",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 73,
+   "name": "The Sanford House Inn & Spa",
+   "owner": "Divya Arora",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 74,
+   "name": "Alpine Vilage Inn - Catherine",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Closed Won",
+   "fee": 250.0,
+   "entered": null,
+   "override": null,
+   "closed": "2026-09-18",
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Closed",
+    "chance": 1,
+    "probability": 1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 3000
+   }
+  },
+  {
+   "row": 75,
+   "name": "Big Rock Candy Mountain Resort (Kristal Thomposon)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Closed Won",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": "2026-10-12",
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Closed",
+    "chance": 1,
+    "probability": 1,
+    "expected": 3600,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 76,
+   "name": "Ouray Riverside Resort (Jason Perkins)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Closed Won",
+   "fee": 500.0,
+   "entered": null,
+   "override": null,
+   "closed": "2026-10-12",
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Closed",
+    "chance": 1,
+    "probability": 1,
+    "expected": 6000,
+    "ceiling": 6000,
+    "acv": 6000
+   }
+  },
+  {
+   "row": 77,
+   "name": "A-Lodge (Asa Firestone)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Held",
+   "fee": 300.0,
+   "entered": "2026-10-12",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 2,
+    "timing": "Later next month",
+    "chance": 0,
+    "probability": 0.4,
+    "expected": 0,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 78,
+   "name": "Guadalupe River Houses (Tom Hovestadt)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Held",
+   "fee": 300.0,
+   "entered": "2026-09-30",
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": 14,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.4,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 79,
+   "name": "Pu'u O Hoku Ranch - Eric",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Held",
+   "fee": 300.0,
+   "entered": "2026-09-16",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 28,
+    "timing": "On pace",
+    "chance": 1,
+    "probability": 0.4,
+    "expected": 1440,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 80,
+   "name": "Starlight Haven (Kevin)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Held",
+   "fee": 300.0,
+   "entered": "2026-10-01",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 13,
+    "timing": "On pace",
+    "chance": 1,
+    "probability": 0.4,
+    "expected": 1440,
+    "ceiling": 3600,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 81,
+   "name": "Antlers Motel (Mark and Lilly/Jonathan at the front desk)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 300.0,
+   "entered": null,
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.2,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 82,
+   "name": "Degas House (David Villarrubia)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 180,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 83,
+   "name": "Lantern Inn (Laura)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 180,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 84,
+   "name": "Loon's Haven - Mike Mason",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 250.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 150,
+    "ceiling": 0,
+    "acv": 3000
+   }
+  },
+  {
+   "row": 85,
+   "name": "San Vicente Resort (Kelly Rickard)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 180,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 86,
+   "name": "Sevier River RV Park (Danny and Ella)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Demo Scheduled",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 180,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 87,
+   "name": "Bar M Resort and Campground (Gary)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 88,
+   "name": "Branson's Resort (Nick Kilgore)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 89,
+   "name": "Cedar Crest Inn (Kelly)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 900.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 108,
+    "ceiling": 0,
+    "acv": 10800
+   }
+  },
+  {
+   "row": 90,
+   "name": "Cranmore Mountain Lodge (Shirley Chu)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 91,
+   "name": "Giles Hotel Inn & Suites (Mayur Patel)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 500.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 60,
+    "ceiling": 0,
+    "acv": 6000
+   }
+  },
+  {
+   "row": 92,
+   "name": "Host Extraordinaires (Alex)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 93,
+   "name": "Keowee Marina (Bradey)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 94,
+   "name": "Medina Hospitality (Nick Medina)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 900.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 108,
+    "ceiling": 0,
+    "acv": 10800
+   }
+  },
+  {
+   "row": 95,
+   "name": "Midland RV Park (Venky/Jan)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 500.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 60,
+    "ceiling": 0,
+    "acv": 6000
+   }
+  },
+  {
+   "row": 96,
+   "name": "Open Sky Resort (Wesley McCloskey)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 97,
+   "name": "Stumbling Moose (Jacob Schellenberg)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 600.0,
+   "entered": null,
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 7200
+   }
+  },
+  {
+   "row": 98,
+   "name": "The Stowe Village Inn (Amanda)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 99,
+   "name": "Timberholm Inn - Jen/Shannon",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 250.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 30,
+    "ceiling": 0,
+    "acv": 3000
+   }
+  },
+  {
+   "row": 100,
+   "name": "Vello Properties (Connor - Regional Director)",
+   "owner": "Raghu Ramdas",
+   "team": "Rep",
+   "stage": "Qualified Opp",
+   "fee": 300.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 36,
+    "ceiling": 0,
+    "acv": 3600
+   }
+  },
+  {
+   "row": 101,
+   "name": "Skye Texas Hill Country Resort",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Closed Won",
+   "fee": 600.0,
+   "entered": null,
+   "override": null,
+   "closed": "2026-09-25",
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Closed",
+    "chance": 1,
+    "probability": 1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 7200
+   }
+  },
+  {
+   "row": 102,
+   "name": "Inn on Charlotte Boutique Hotel",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Contract Sent",
+   "fee": 1100.0,
+   "entered": "2026-09-11",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 33,
+    "timing": "Stalled",
+    "chance": 0.25,
+    "probability": 0.9,
+    "expected": 2970,
+    "ceiling": 13200,
+    "acv": 13200
+   }
+  },
+  {
+   "row": 103,
+   "name": "Your Future Vacation",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Negotiations",
+   "fee": 1500.0,
+   "entered": "2026-09-10",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 34,
+    "timing": "Stalled",
+    "chance": 0.25,
+    "probability": 0.6,
+    "expected": 2700,
+    "ceiling": 18000,
+    "acv": 18000
+   }
+  },
+  {
+   "row": 104,
+   "name": "Hotel Nikko",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": null,
+   "entered": "2026-09-01",
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": 43,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.4,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 105,
+   "name": "Midway Motel",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": 500.0,
+   "entered": "2026-10-08",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 6,
+    "timing": "First week next month",
+    "chance": 0.5,
+    "probability": 0.4,
+    "expected": 1200,
+    "ceiling": 6000,
+    "acv": 6000
+   }
+  },
+  {
+   "row": 106,
+   "name": "OutpostX",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": 1000.0,
+   "entered": "2026-10-02",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 12,
+    "timing": "First week next month",
+    "chance": 0.5,
+    "probability": 0.4,
+    "expected": 2400,
+    "ceiling": 12000,
+    "acv": 12000
+   }
+  },
+  {
+   "row": 107,
+   "name": "REDI (RV Parks)",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": 6400.0,
+   "entered": "2026-09-03",
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": 41,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.4,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": 76800
+   }
+  },
+  {
+   "row": 108,
+   "name": "Skyview Escapes",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": 600.0,
+   "entered": "2026-10-13",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 1,
+    "timing": "Later next month",
+    "chance": 0,
+    "probability": 0.4,
+    "expected": 0,
+    "ceiling": 7200,
+    "acv": 7200
+   }
+  },
+  {
+   "row": 109,
+   "name": "South End Hospitality",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": 1200.0,
+   "entered": "2026-09-03",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 41,
+    "timing": "Past pace",
+    "chance": 0.5,
+    "probability": 0.4,
+    "expected": 2880,
+    "ceiling": 14400,
+    "acv": 14400
+   }
+  },
+  {
+   "row": 110,
+   "name": "Talking Rock Motorcoach RV Resort",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": 500.0,
+   "entered": "2026-09-23",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 21,
+    "timing": "On pace",
+    "chance": 1,
+    "probability": 0.4,
+    "expected": 2400,
+    "ceiling": 6000,
+    "acv": 6000
+   }
+  },
+  {
+   "row": 111,
+   "name": "Bells Marina & Resort",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Scheduled",
+   "fee": 500.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 300,
+    "ceiling": 0,
+    "acv": 6000
+   }
+  },
+  {
+   "row": 112,
+   "name": "Ferncrest",
+   "owner": "Angel Kelchev",
+   "team": "Leadership",
+   "stage": "Demo Scheduled",
+   "fee": 500.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 300,
+    "ceiling": 0,
+    "acv": 6000
+   }
+  },
+  {
+   "row": 113,
+   "name": "Andrew Tilton (2 properties)",
+   "owner": "Sajid Shariff",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": 600.0,
+   "entered": "2026-09-07",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 37,
+    "timing": "Past pace",
+    "chance": 0.5,
+    "probability": 0.4,
+    "expected": 1440,
+    "ceiling": 7200,
+    "acv": 7200
+   }
+  },
+  {
+   "row": 114,
+   "name": "Embergrove Hospitality",
+   "owner": "Sajid Shariff",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": null,
+   "entered": "2026-09-01",
+   "override": "Pushed / inactive",
+   "closed": null,
+   "sheet": {
+    "daysInStage": 43,
+    "timing": "Pushed / inactive",
+    "chance": 0,
+    "probability": 0.4,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 115,
+   "name": "Terra Stratton (Washington Park)",
+   "owner": "Sajid Shariff",
+   "team": "Leadership",
+   "stage": "Demo Held",
+   "fee": 400.0,
+   "entered": "2026-09-07",
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": 37,
+    "timing": "Past pace",
+    "chance": 0.5,
+    "probability": 0.4,
+    "expected": 960,
+    "ceiling": 4800,
+    "acv": 4800
+   }
+  },
+  {
+   "row": 116,
+   "name": "Ideal HSP",
+   "owner": "Sajid Shariff",
+   "team": "Leadership",
+   "stage": "Demo Scheduled",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 117,
+   "name": "Paul Burgoa",
+   "owner": "Sajid Shariff",
+   "team": "Leadership",
+   "stage": "Demo Scheduled",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Demo Scheduled",
+    "chance": 0.25,
+    "probability": 0.2,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 118,
+   "name": "Ember Grove Hospitality",
+   "owner": "Sajid Shariff",
+   "team": "Leadership",
+   "stage": "Qualified Opp",
+   "fee": 4000.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 480,
+    "ceiling": 0,
+    "acv": 48000
+   }
+  },
+  {
+   "row": 119,
+   "name": "ITC - Email Marketing agent",
+   "owner": "Sajid Shariff",
+   "team": "Leadership",
+   "stage": "Qualified Opp",
+   "fee": 800.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 96,
+    "ceiling": 0,
+    "acv": 9600
+   }
+  },
+  {
+   "row": 120,
+   "name": "ITC - Group Sales agent",
+   "owner": "Sajid Shariff",
+   "team": "Leadership",
+   "stage": "Qualified Opp",
+   "fee": null,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 0,
+    "ceiling": 0,
+    "acv": null
+   }
+  },
+  {
+   "row": 121,
+   "name": "Schulte Hospitality",
+   "owner": "Alex Woolsey",
+   "team": "Enterprise",
+   "stage": "Qualified Opp",
+   "fee": 5000.0,
+   "entered": null,
+   "override": null,
+   "closed": null,
+   "sheet": {
+    "daysInStage": null,
+    "timing": "Early: Qualified Opp",
+    "chance": 0.1,
+    "probability": 0.1,
+    "expected": 600,
+    "ceiling": 0,
+    "acv": 60000
+   }
+  }
+ ],
+ "summary": {
+  "Raghu Ramdas": {
+   "rampMonth": 2.0,
+   "target": 40000,
+   "closed": 9600,
+   "expected": 13968,
+   "ceiling": 20400
+  },
+  "Alex Ramirez": {
+   "rampMonth": 2.0,
+   "target": 40000,
+   "closed": 0,
+   "expected": 13205.4,
+   "ceiling": 28800
+  },
+  "Divya Arora": {
+   "rampMonth": 1.0,
+   "target": 36000,
+   "closed": 0,
+   "expected": 1188,
+   "ceiling": 7200
+  },
+  "Mubarak": {
+   "rampMonth": 1.0,
+   "target": 36000,
+   "closed": 0,
+   "expected": 0,
+   "ceiling": 0
+  },
+  "Reps total": {
+   "rampMonth": null,
+   "target": 152000,
+   "closed": 9600,
+   "expected": 28361.4,
+   "ceiling": 56400
+  },
+  "Leadership (Angel, Sajid)": {
+   "rampMonth": null,
+   "target": null,
+   "closed": 0,
+   "expected": 18126,
+   "ceiling": 88800
+  },
+  "Company": {
+   "rampMonth": null,
+   "target": 152000,
+   "closed": 9600,
+   "expected": 46487.4,
+   "ceiling": 145200
+  }
+ }
+}
