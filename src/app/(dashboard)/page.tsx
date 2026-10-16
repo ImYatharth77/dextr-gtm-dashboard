@@ -126,7 +126,7 @@ async function Home({ searchParams }: { searchParams: Search }) {
     const todayCalls = await calls(ranges.today);
     const gaps = await Promise.all(
       reps.map(async ([id, o]) => {
-        const { count } = await db.from("hubspot_activities").select("id", { count: "exact", head: true }).eq("type", "call").eq("direction", "OUTBOUND").eq("archived", false).eq("owner_id", id).gte("occurred_at", ranges.today.start.toISOString()).lt("occurred_at", ranges.today.end.toISOString());
+        const { count } = await db.from("hubspot_activities").select("id", { count: "exact", head: true }).eq("type", "call").eq("direction", "OUTBOUND").eq("archived", false).is("duplicate_of", null).eq("owner_id", id).gte("occurred_at", ranges.today.start.toISOString()).lt("occurred_at", ranges.today.end.toISOString());
         return { name: o.displayName, gap: Math.max(0, (todayCalls.get(id)?.calls ?? 0) - (count ?? 0)) };
       }),
     );

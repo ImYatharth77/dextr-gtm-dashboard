@@ -25,7 +25,7 @@ const MAX_BODY = 20_000;
 
 export const PROPERTIES: Record<SyncedObject, string[]> = {
   company: ["name", "domain", "city", "state", "phone", "hubspot_owner_id", "hs_merged_object_ids"],
-  contact: ["firstname", "lastname", "email", "jobtitle", "phone", "company", "hubspot_owner_id", "hs_merged_object_ids"],
+  contact: ["firstname", "lastname", "email", "jobtitle", "phone", "mobilephone", "company", "hubspot_owner_id", "hs_merged_object_ids"],
   deal: [
     "hs_merged_object_ids",
     "dealname",
@@ -183,6 +183,7 @@ export function mapContact(o: HubSpotObject) {
     email: text(p.email)?.toLowerCase() ?? null,
     job_title: text(p.jobtitle),
     phone: text(p.phone),
+    mobile_phone: text(p.mobilephone),
     company_name: text(p.company),
     owner_id: int(p.hubspot_owner_id),
     hs_modified_at: timestamp(p.lastmodifieddate),

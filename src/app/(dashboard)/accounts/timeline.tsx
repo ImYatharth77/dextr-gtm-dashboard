@@ -19,6 +19,8 @@ function what(i: TimelineItem): string {
   switch (i.kind) {
     case "call": {
       const parts = [i.direction?.toLowerCase(), i.details.disposition ? CALL_OUTCOMES[i.details.disposition]?.toLowerCase() : undefined, callLength(i.durationMs)].filter(Boolean);
+      // Calls only in Aircall (not logged in HubSpot) say so.
+      if (i.details.source === "aircall") parts.push("from Aircall, not in HubSpot");
       return parts.length ? `, ${parts.join(", ")}` : "";
     }
     case "email":

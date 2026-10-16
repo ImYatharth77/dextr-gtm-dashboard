@@ -28,6 +28,20 @@ export async function writeCursor(db: SupabaseClient, source: string, object: st
   if (error) throw new Error(`Couldn't save sync progress: ${error.message}`);
 }
 
+/**
+ * Works out again which deal each Aircall call belongs to, and which calls
+ * HubSpot already has. Runs after every sync. A problem here is logged but
+ * doesn't fail the sync. Returns how many calls matched, or null.
+ */
+export async function refreshCallMatches(db: SupabaseClient): Promise<number | null> {
+  const { data, error } = await db.rpc("refresh_call_matches");
+  if (error) {
+    console.error("Couldn't match Aircall calls to deals:", error.message);
+    return null;
+  }
+  return data as number;
+}
+
 /** Saves rows 500 at a time. */
 export async function upsert(db: SupabaseClient, table: string, rows: object[], onConflict: string) {
   for (const chunk of chunks(rows, 500)) {

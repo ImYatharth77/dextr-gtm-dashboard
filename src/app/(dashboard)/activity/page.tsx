@@ -65,7 +65,7 @@ async function DataChecks() {
           m.email
             ? db.from("aircall_calls").select("id", { count: "exact", head: true }).eq("direction", "outbound").eq("user_email", m.email.toLowerCase()).gte("started_at", from).lt("started_at", to)
             : Promise.resolve({ count: 0 }),
-          db.from("hubspot_activities").select("id", { count: "exact", head: true }).eq("type", "call").eq("direction", "OUTBOUND").eq("archived", false).eq("owner_id", m.ownerId).gte("occurred_at", from).lt("occurred_at", to),
+          db.from("hubspot_activities").select("id", { count: "exact", head: true }).eq("type", "call").eq("direction", "OUTBOUND").eq("archived", false).is("duplicate_of", null).eq("owner_id", m.ownerId).gte("occurred_at", from).lt("occurred_at", to),
         ]);
         return { name: m.name, aircall: ac.count ?? 0, hubspot: hs.count ?? 0 };
       }),

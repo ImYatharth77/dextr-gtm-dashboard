@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateOnly, int, mapActivity, mapDeal, mergedIds, num, stageEntries, stripHtml, text, timestamp } from "./mappers";
+import { dateOnly, int, mapActivity, mapContact, mapDeal, mergedIds, num, stageEntries, stripHtml, text, timestamp } from "./mappers";
 
 describe("value parsing", () => {
   it("treats HubSpot's blanks as empty", () => {
@@ -139,5 +139,12 @@ describe("mergedIds", () => {
     expect(mergedIds({ id: "5", properties: { hs_merged_object_ids: "" } })).toEqual([]);
     expect(mergedIds({ id: "5", properties: {} })).toEqual([]);
     expect(mergedIds({ id: "5", properties: { hs_merged_object_ids: "5;7;;abc" } })).toEqual([7]);
+  });
+});
+
+describe("mapContact", () => {
+  it("keeps the phone and mobile numbers used to match Aircall calls", () => {
+    const c = mapContact({ id: "11", properties: { firstname: "Asa", email: "ASA@Lodge.com", phone: "+1 480-423-5700", mobilephone: " 650.219.0299 " } } as never);
+    expect(c).toMatchObject({ id: 11, email: "asa@lodge.com", phone: "+1 480-423-5700", mobile_phone: "650.219.0299" });
   });
 });

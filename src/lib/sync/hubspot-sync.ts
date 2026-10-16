@@ -15,7 +15,7 @@ import {
   type SyncedObject,
 } from "@/lib/hubspot/mappers";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { beginRun, chunks, deleteIn, finishRun, readCursor, upsert, writeCursor } from "./db";
+import { beginRun, chunks, deleteIn, finishRun, readCursor, refreshCallMatches, upsert, writeCursor } from "./db";
 
 export type SyncTrigger = "cron" | "manual" | "refresh";
 
@@ -100,6 +100,11 @@ export async function runHubSpotSync(opts: {
   }
 
   counts.hubspot_requests = hs.requestCount;
+  if (status !== "failed") {
+    // New contacts, numbers or links can change where Aircall calls belong.
+    const matched = await refreshCallMatches(db);
+    if (matched !== null) counts.call_matches = matched;
+  }
   await finishRun(db, runId, status, counts, errorMessage);
 
   return { status, runId, counts, error: errorMessage };

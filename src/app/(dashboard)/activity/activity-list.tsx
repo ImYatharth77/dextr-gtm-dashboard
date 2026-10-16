@@ -53,7 +53,9 @@ function Detail({ a }: { a: Activity }) {
     if (outcome) meta.push(["Outcome", outcome]);
     const len = callLength(a.durationMs);
     if (len) meta.push(["Length", len]);
-    if (a.details.to_number) meta.push(["Number", String(a.details.to_number)]);
+    const number = a.details.to_number ?? a.details.from_number;
+    if (number) meta.push(["Number", String(number)]);
+    if (a.details.source === "aircall") meta.push(["Source", "Aircall only, not logged in HubSpot"]);
     if (a.details.recording_url) meta.push(["Recording", "Available in Aircall"]);
   }
   if (a.type === "email") {
