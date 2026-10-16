@@ -39,3 +39,22 @@ export function monthEndLabel(month: string): string {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${monthName(month).slice(0, 3)} ${last}`;
 }
+
+/** Seconds as "2h 05m", "14m 30s" or "45s". */
+export function duration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h) return `${h}h ${String(m).padStart(2, "0")}m`;
+  if (m) return `${m}m ${String(sec).padStart(2, "0")}s`;
+  return `${sec}s`;
+}
+
+/** "Oct 1 – Oct 10, 2026", or one day "Oct 1, 2026", from YYYY-MM-DD dates. */
+export function dateSpan(from: string, to: string): string {
+  const year = (d: string) => d.slice(0, 4);
+  if (from === to) return `${shortDate(from)}, ${year(from)}`;
+  if (year(from) === year(to)) return `${shortDate(from)} – ${shortDate(to)}, ${year(to)}`;
+  return `${shortDate(from)}, ${year(from)} – ${shortDate(to)}, ${year(to)}`;
+}

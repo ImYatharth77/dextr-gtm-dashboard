@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  customRange,
   formatPacificDateTime,
   formatPacificDay,
   formatPacificStamp,
@@ -154,5 +155,26 @@ describe("workingDaysWindowStart", () => {
   it("uses Pacific days: 8 PM Thursday Pacific is still Thursday", () => {
     // Fri 03:00 UTC = Thu 8 PM PDT, so the window is Tue to Thu.
     expect(iso(workingDaysWindowStart(3, new Date("2026-10-16T03:00:00Z")))).toBe("2026-10-13T07:00:00.000Z");
+  });
+});
+
+describe("customRange", () => {
+  it("covers whole Pacific days, both ends included", () => {
+    const r = customRange("2026-10-01", "2026-10-10")!;
+    expect(r.start.toISOString()).toBe("2026-10-01T07:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-10-11T07:00:00.000Z");
+  });
+  it("one day across the November daylight saving change is 25 hours", () => {
+    const r = customRange("2026-11-01", "2026-11-01")!;
+    expect(r.start.toISOString()).toBe("2026-11-01T07:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-11-02T08:00:00.000Z");
+  });
+  it("rejects missing, unreal, backwards and over-long ranges", () => {
+    expect(customRange(undefined, "2026-10-10")).toBeNull();
+    expect(customRange("2026-02-30", "2026-03-01")).toBeNull();
+    expect(customRange("2026-10-10", "2026-10-01")).toBeNull();
+    expect(customRange("2025-01-01", "2026-10-01")).toBeNull();
+    expect(customRange("2025-10-02", "2026-10-02")).not.toBeNull(); // 366 days
+    expect(customRange("abc", "2026-10-01")).toBeNull();
   });
 });

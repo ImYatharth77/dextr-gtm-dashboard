@@ -1,15 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { duration } from "@/lib/format";
 
-export type PeriodKey = "today" | "week" | "month";
+export type PeriodKey = "today" | "week" | "month" | "custom";
+
+const MAX_DAYS = 366;
 
 export type RepRow = {
   ownerId: number;
   name: string;
   calls: number | null; // null until Aircall is connected
   connected: number | null;
+  talk: number | null; // seconds; null until Aircall is connected
   qualified: number;
   demosScheduled: number;
   demosHeld: number;
@@ -18,7 +23,7 @@ export type RepRow = {
 
 export type PeriodData = {
   label: string; // "today", "this week", "October to date"
-  totals: { calls: number | null; connected: number | null; qualified: number; demosScheduled: number; demosHeld: number; closed: number; acvClosed: number };
+  totals: { calls: number | null; connected: number | null; talk: number | null; qualified: number; demosScheduled: number; demosHeld: number; closed: number; acvClosed: number };
   reps: RepRow[];
   funnel: { step: string; actual: number | null; baseline: number }[];
 };
@@ -33,26 +38,78 @@ const rate = (r: number | null) => (r === null ? "–" : `${Math.round(r * 1000)
 const SORTS: { key: keyof RepRow; label: string }[] = [
   { key: "calls", label: "Attempted" },
   { key: "connected", label: "Connected" },
+  { key: "talk", label: "Talk time" },
   { key: "qualified", label: "Qualified" },
   { key: "closed", label: "Closed" },
 ];
 
+const dur = (x: number | null) => (x === null ? "–" : duration(x));
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10)) - Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10))) / 86_400_000) + 1;
+}
+
+// Two date boxes for a custom range. Applying it reloads Home's numbers for
+// those Pacific days through the address (?from=…&to=…), so it can be shared.
+function CustomRange({ today, initial, onCancel }: { today: string; initial: { from: string; to: string } | null; onCancel?: () => void }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [from, setFrom] = useState(initial?.from ?? `${today.slice(0, 8)}01`);
+  const [to, setTo] = useState(initial?.to ?? today);
+  const problem = !from || !to ? "Choose both dates." : to < from ? "The end date is before the start date." : daysBetween(from, to) > MAX_DAYS ? `Choose ${MAX_DAYS} days or fewer.` : null;
+  return (
+    <form
+      className="custom-range"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (problem) return;
+        startTransition(() => router.push(`/?from=${from}&to=${to}`, { scroll: false }));
+      }}
+    >
+      <div className="field">
+        <label htmlFor="range-from">From</label>
+        <input id="range-from" type="date" className="input" value={from} max={today} onChange={(e) => setFrom(e.target.value)} required />
+      </div>
+      <div className="field">
+        <label htmlFor="range-to">To</label>
+        <input id="range-to" type="date" className="input" value={to} max={today} onChange={(e) => setTo(e.target.value)} required />
+      </div>
+      <button type="submit" className="btn btn-primary" disabled={pending || Boolean(problem)}>
+        {pending ? "Loading…" : "Apply"}
+      </button>
+      {onCancel && (
+        <button type="button" className="btn-link" onClick={onCancel}>
+          Cancel
+        </button>
+      )}
+      <span className={problem ? "error-text small" : "muted small"} aria-live="polite" style={{ flexBasis: "100%" }}>
+        {problem ?? "Whole days, midnight to midnight Pacific. Up to a year."}
+      </span>
+    </form>
+  );
+}
+
 export function HomeView(props: {
-  periods: Record<PeriodKey, PeriodData>;
+  today: string;
+  periods: Partial<Record<PeriodKey, PeriodData>>;
+  custom: { from: string; to: string } | null;
+  customInvalid: boolean;
   monthName: string;
   aircallConnected: boolean;
   dataCheck: string[];
   revenue: RevenueRow[];
   company: { target: number; closed: number; expected: number };
 }) {
-  const [period, setPeriod] = useState<PeriodKey>("month");
+  const [period, setPeriod] = useState<PeriodKey>(props.custom ? "custom" : "month");
+  const [picking, setPicking] = useState(props.customInvalid);
   const [sort, setSort] = useState<keyof RepRow>(props.aircallConnected ? "calls" : "qualified");
-  const d = props.periods[period];
+  const d = props.periods[period] ?? props.periods.month!;
   const reps = [...d.reps].sort((a, b) => ((b[sort] as number | null) ?? -1) - ((a[sort] as number | null) ?? -1) || a.name.localeCompare(b.name));
   const t = d.totals;
   const tiles: [string, string][] = [
     ["Calls attempted", n(t.calls)],
     ["Connected", n(t.connected)],
+    ["Talk time", dur(t.talk)],
     ["Qualified opps", n(t.qualified)],
     ["Demos scheduled", n(t.demosScheduled)],
     ["Demos held", n(t.demosHeld)],
@@ -73,13 +130,41 @@ export function HomeView(props: {
                 ["month", "This month"],
               ] as const
             ).map(([k, label]) => (
-              <button key={k} type="button" className="chip" aria-pressed={period === k} onClick={() => setPeriod(k)}>
+              <button
+                key={k}
+                type="button"
+                className="chip"
+                aria-pressed={period === k}
+                onClick={() => {
+                  setPeriod(k);
+                  setPicking(false);
+                }}
+              >
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={period === "custom"}
+              aria-expanded={picking}
+              onClick={() => {
+                if (props.custom) setPeriod("custom");
+                setPicking(true);
+              }}
+            >
+              {props.custom ? props.periods.custom?.label : "Custom range"}
+            </button>
           </div>
         </div>
-        <div className="stat-row" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+        {picking && <CustomRange today={props.today} initial={props.custom} onCancel={() => setPicking(false)} />}
+        {props.customInvalid && (
+          <p className="notice small" role="status">
+            Those dates aren&apos;t a range Home can show (the end must be on or after the start, up to a year apart), so
+            this month is shown instead.
+          </p>
+        )}
+        <div className="stat-row" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))" }}>
           {tiles.map(([label, value]) => (
             <div key={label} className="stat">
               <div className="stat-label">{label}</div>
@@ -88,10 +173,11 @@ export function HomeView(props: {
           ))}
         </div>
         <p className="muted small">
-          Today, this week (Sunday to Saturday) and this month run midnight to midnight Pacific time, whatever time zone the
+          Today, this week (Sunday to Saturday), this month and custom ranges run midnight to midnight Pacific time, whatever time zone the
           rep works in. Call numbers count reps only{props.aircallConnected ? "" : " and appear once Aircall is connected"}. Deal numbers count deals that reached the stage for the
           first time in the period, including stages a deal skipped (moving a deal back and forward again doesn&apos;t count), and include enterprise and leadership-owned deals. Every answered call counts as
-          connected for now, voicemails included.
+          connected for now, voicemails included. Talk time adds up outbound calls from when they were answered to when they
+          ended, so ringing isn&apos;t counted but voicemails left are.
         </p>
       </section>
 
@@ -127,6 +213,7 @@ export function HomeView(props: {
                 <th>Attempted</th>
                 <th>Connected</th>
                 <th>Connect rate</th>
+                <th>Talk time</th>
                 <th>Qualified opps</th>
                 <th>Demos scheduled</th>
                 <th>Demos held</th>
@@ -145,6 +232,7 @@ export function HomeView(props: {
                   <td>{n(r.calls)}</td>
                   <td>{n(r.connected)}</td>
                   <td>{r.calls ? rate((r.connected ?? 0) / r.calls) : "–"}</td>
+                  <td>{dur(r.talk)}</td>
                   <td>{r.qualified}</td>
                   <td>{r.demosScheduled}</td>
                   <td>{r.demosHeld}</td>

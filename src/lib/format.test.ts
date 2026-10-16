@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { money, monthEndLabel, monthName, percentOf, rate, shortDate } from "./format";
+import { dateSpan, duration, money, monthEndLabel, monthName, percentOf, rate, shortDate } from "./format";
 
 describe("format", () => {
   it("money rounds to whole dollars with separators", () => {
@@ -32,5 +32,23 @@ describe("format", () => {
     expect(monthName("2026-10")).toBe("October");
     expect(monthEndLabel("2026-10")).toBe("Oct 31");
     expect(monthEndLabel("2027-02")).toBe("Feb 28");
+  });
+});
+
+describe("duration", () => {
+  it("hours and minutes, minutes and seconds, or seconds", () => {
+    expect(duration(0)).toBe("0s");
+    expect(duration(45)).toBe("45s");
+    expect(duration(870)).toBe("14m 30s");
+    expect(duration(7500)).toBe("2h 05m");
+    expect(duration(-5)).toBe("0s");
+  });
+});
+
+describe("dateSpan", () => {
+  it("one day, same year and across years", () => {
+    expect(dateSpan("2026-10-01", "2026-10-01")).toBe("Oct 1, 2026");
+    expect(dateSpan("2026-10-01", "2026-10-10")).toBe("Oct 1 – Oct 10, 2026");
+    expect(dateSpan("2025-12-20", "2026-01-05")).toBe("Dec 20, 2025 – Jan 5, 2026");
   });
 });

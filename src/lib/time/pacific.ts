@@ -70,6 +70,28 @@ export function periodRange(period: Period, now: Date = new Date()): Range {
   return { start: new Date(start.getTime()), end: new Date(end.getTime()) };
 }
 
+/** The longest custom range Home will add up, in days. */
+export const MAX_CUSTOM_DAYS = 366;
+
+/**
+ * A custom range of whole Pacific days, from the start of `from` to the end of
+ * `to` (both YYYY-MM-DD, inclusive). Null when either date isn't real, `to` is
+ * before `from`, or the range is longer than MAX_CUSTOM_DAYS.
+ */
+export function customRange(from: string | undefined, to: string | undefined): Range | null {
+  if (!from || !to) return null;
+  try {
+    const start = pacificMidnight(from);
+    const lastDay = pacificMidnight(to);
+    if (lastDay.getTime() < start.getTime()) return null;
+    const end = new Date(startOfDay(addDays(inPacific(lastDay), 1)).getTime());
+    if (differenceInCalendarDays(inPacific(lastDay), inPacific(start)) + 1 > MAX_CUSTOM_DAYS) return null;
+    return { start, end };
+  } catch {
+    return null;
+  }
+}
+
 export function isInRange(instant: Date | string | number, range: Range): boolean {
   const t = (instant instanceof Date ? instant : new Date(instant)).getTime();
   return t >= range.start.getTime() && t < range.end.getTime();

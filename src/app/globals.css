@@ -618,3 +618,18 @@ summary:focus-visible {
   white-space: normal;
   min-width: 160px;
 }
+
+/* Home's custom date range. */
+.custom-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface-tint);
+  animation: rise 200ms var(--ease) both;
+}
+.custom-range .field {
+  width: 170px;
+}

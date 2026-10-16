@@ -1,20 +1,29 @@
 import { Suspense } from "react";
 import { loadForecastView } from "@/lib/forecast/load";
-import { monthName } from "@/lib/format";
+import { dateSpan, monthName } from "@/lib/format";
 import { countByOwner, stageEvents, sumCounts, type DealCounts } from "@/lib/metrics/stage-entries";
 import { loadFunnelBaselines } from "@/lib/settings";
 import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
-import { periodRange, workingDaysWindowStart, type Range } from "@/lib/time/pacific";
+import { customRange, pacificDateKey, periodRange, workingDaysWindowStart, type Range } from "@/lib/time/pacific";
 import { HomeView, type PeriodData, type PeriodKey, type RevenueRow } from "./home-view";
 import { Loading } from "@/components/loading";
 
 const GMAIL_WINDOW_DAYS = 3;
 
-async function Home() {
+type Search = Promise<{ from?: string; to?: string }>;
+
+async function Home({ searchParams }: { searchParams: Search }) {
   const db = await createClient();
   const now = new Date();
-  const ranges: Record<PeriodKey, Range> = { today: periodRange("today", now), week: periodRange("week", now), month: periodRange("month", now) };
+  const { from, to } = await searchParams;
+  const custom = customRange(from, to);
+  const ranges: Partial<Record<PeriodKey, Range>> & Record<"today" | "week" | "month", Range> = {
+    today: periodRange("today", now),
+    week: periodRange("week", now),
+    month: periodRange("month", now),
+  };
+  if (custom) ranges.custom = custom;
 
   const [view, funnel, history, deals, aircallAny, emails] = await Promise.all([
     loadForecastView(db, now),
@@ -45,43 +54,58 @@ async function Home() {
   const events = stageEvents(history);
   const aircallConnected = !aircallAny.error && (aircallAny.data?.length ?? 0) > 0;
 
-  // Outbound calls per rep in a range, and how many were answered. Counted in
-  // the database (no 1,000-row limit). Every answered call counts as connected.
+  // Outbound calls per rep in a range, how many were answered and their talk
+  // time, added up in the database (no 1,000-row limit). Every answered call
+  // counts as connected. talk is null until the call-time SQL has been run.
+  type CallStats = { calls: number; connected: number; talk: number | null };
   async function calls(range: Range) {
-    if (!aircallConnected) return new Map<number, { calls: number; connected: number }>();
-    const out = new Map<number, { calls: number; connected: number }>();
+    const out = new Map<number, CallStats>();
+    if (!aircallConnected) return out;
+    const { data, error } = await db.rpc("aircall_call_stats", { p_start: range.start.toISOString(), p_end: range.end.toISOString() });
+    if (!error) {
+      const byEmail = new Map((data as { user_email: string; calls: number; connected: number; talk_s: number }[]).map((r) => [r.user_email, r]));
+      for (const [id] of reps) {
+        const r = byEmail.get(repEmail.get(id)?.toLowerCase() ?? "");
+        out.set(id, { calls: Number(r?.calls ?? 0), connected: Number(r?.connected ?? 0), talk: Number(r?.talk_s ?? 0) });
+      }
+      return out;
+    }
+    // The function isn't there yet: count calls the slower way, without talk time.
     await Promise.all(
       reps.map(async ([id]) => {
         const email = repEmail.get(id)?.toLowerCase();
-        if (!email) return out.set(id, { calls: 0, connected: 0 });
+        if (!email) return out.set(id, { calls: 0, connected: 0, talk: null });
         const base = () =>
           db.from("aircall_calls").select("id", { count: "exact", head: true }).eq("direction", "outbound").eq("user_email", email).gte("started_at", range.start.toISOString()).lt("started_at", range.end.toISOString());
         const [all, answered] = await Promise.all([base(), base().not("answered_at", "is", null)]);
-        out.set(id, { calls: all.count ?? 0, connected: answered.count ?? 0 });
+        out.set(id, { calls: all.count ?? 0, connected: answered.count ?? 0, talk: null });
       }),
     );
     return out;
   }
 
   const month = view.forecast.month;
-  const periods = {} as Record<PeriodKey, PeriodData>;
-  for (const key of ["today", "week", "month"] as PeriodKey[]) {
-    const byOwner = countByOwner(events, dealInfo, ranges[key], view.settings.missingAmountMonthly);
-    const callCounts = await calls(ranges[key]);
+  const periods = {} as Partial<Record<PeriodKey, PeriodData>>;
+  const keys: PeriodKey[] = custom ? ["today", "week", "month", "custom"] : ["today", "week", "month"];
+  await Promise.all(keys.map(async (key) => {
+    const range = ranges[key]!;
+    const byOwner = countByOwner(events, dealInfo, range, view.settings.missingAmountMonthly);
+    const callCounts = await calls(range);
     const empty: DealCounts = { qualified: 0, demosScheduled: 0, demosHeld: 0, closed: 0, acvClosed: 0 };
     const repRows = reps.map(([id, o]) => {
       const c = byOwner.get(id) ?? empty;
       const k = callCounts.get(id);
-      return { ownerId: id, name: o.name, calls: aircallConnected ? (k?.calls ?? 0) : null, connected: aircallConnected ? (k?.connected ?? 0) : null, ...c };
+      return { ownerId: id, name: o.name, calls: aircallConnected ? (k?.calls ?? 0) : null, connected: aircallConnected ? (k?.connected ?? 0) : null, talk: aircallConnected ? (k?.talk ?? null) : null, ...c };
     });
     const total = sumCounts(byOwner.values());
     const repTotal = sumCounts(repRows);
     const callsTotal = aircallConnected ? repRows.reduce((s, r) => s + (r.calls ?? 0), 0) : null;
     const connectedTotal = aircallConnected ? repRows.reduce((s, r) => s + (r.connected ?? 0), 0) : null;
+    const talkTotal = repRows.some((r) => r.talk !== null) ? repRows.reduce((s, r) => s + (r.talk ?? 0), 0) : null;
     const ratio = (a: number | null, b: number | null) => (a === null || !b ? null : a / b);
     periods[key] = {
-      label: key === "today" ? "today" : key === "week" ? "this week" : `${monthName(month)} to date`,
-      totals: { calls: callsTotal, connected: connectedTotal, ...total },
+      label: key === "today" ? "today" : key === "week" ? "this week" : key === "month" ? `${monthName(month)} to date` : dateSpan(from!, to!),
+      totals: { calls: callsTotal, connected: connectedTotal, talk: talkTotal, ...total },
       reps: repRows,
       funnel: [
         { step: "Attempted to connected", actual: ratio(connectedTotal, callsTotal), baseline: funnel.attempted_to_connected },
@@ -90,7 +114,7 @@ async function Home() {
         { step: "Demo held to closed", actual: ratio(repTotal.closed, repTotal.demosHeld), baseline: funnel.demo_to_close },
       ],
     };
-  }
+  }));
 
   // Data check: people with open deals but no emails logged, and calls missing from HubSpot today.
   const openBy = new Map<number, number>();
@@ -128,7 +152,11 @@ async function Home() {
 
   return (
     <HomeView
+      key={custom ? `${from}|${to}` : "presets"}
+      today={pacificDateKey(now)}
       periods={periods}
+      custom={custom ? { from: from!, to: to! } : null}
+      customInvalid={Boolean(from || to) && !custom}
       monthName={monthName(month)}
       aircallConnected={aircallConnected}
       dataCheck={dataCheck}
@@ -138,10 +166,10 @@ async function Home() {
   );
 }
 
-export default function HomePage() {
+export default function HomePage({ searchParams }: { searchParams: Search }) {
   return (
     <Suspense fallback={<Loading label="Loading the team's numbers" lines={6} />}>
-      <Home />
+      <Home searchParams={searchParams} />
     </Suspense>
   );
 }

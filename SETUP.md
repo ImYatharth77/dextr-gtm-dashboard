@@ -128,5 +128,6 @@ In the Supabase SQL editor, run these in order (each is safe to run again):
 1. `supabase/migrations/20261016040000_forecast.sql`: settings, the team roster and Pushed / inactive marks
 2. `supabase/migrations/20261016050000_activity.sql`: last touch and timeline lookups for the Activity and Accounts screens
 3. `supabase/migrations/20261016060000_review_fixes.sql`: one-transaction Settings saves, "marked by" filled from the profile, and per-deal activity counts for the Accounts page
+4. `supabase/migrations/20261016070000_call_time.sql`: calls, connected calls and talk time per rep for Home, added up in the database
 
 The full list, oldest first, is every file in `supabase/migrations`, run in filename order.

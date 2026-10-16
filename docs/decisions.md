@@ -46,6 +46,7 @@ Answers from Yatharth on 2026-10-16 that settle or change the spec. When this fi
 - Calls attempted counts outbound calls only. Inbound calls are kept but shown separately.
 - Calling numbers count reps only. Angel, Sajid and Alex Woolsey are left off the calling leaderboard and the call sync check.
 - Aircall users are matched to HubSpot owners by email.
+- (Default, Oct 16) Home's talk time adds up outbound Aircall calls from answered to ended: ringing isn't counted, voicemails left are. Custom date ranges on Home are whole Pacific days, up to a year, and also drive the calling leaderboard and funnel.
 - "Calls missing from HubSpot" compares counts per rep per Pacific day. Only about 30% of HubSpot's Aircall calls carry the Aircall call ID, so call-by-call matching is used only for the account timeline flag.
 - In October, Divya and Mubarak have no calls in HubSpot, so their Aircall-to-HubSpot connection likely isn't set up. The dashboard's data check will show it.
 
