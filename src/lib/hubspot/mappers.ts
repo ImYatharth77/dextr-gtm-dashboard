@@ -24,9 +24,10 @@ export const ACTIVITY_TYPES: ActivityType[] = ["call", "email", "meeting", "note
 const MAX_BODY = 20_000;
 
 export const PROPERTIES: Record<SyncedObject, string[]> = {
-  company: ["name", "domain", "city", "state", "phone", "hubspot_owner_id"],
-  contact: ["firstname", "lastname", "email", "jobtitle", "phone", "company", "hubspot_owner_id"],
+  company: ["name", "domain", "city", "state", "phone", "hubspot_owner_id", "hs_merged_object_ids"],
+  contact: ["firstname", "lastname", "email", "jobtitle", "phone", "company", "hubspot_owner_id", "hs_merged_object_ids"],
   deal: [
+    "hs_merged_object_ids",
     "dealname",
     "pipeline",
     "dealstage",
@@ -288,6 +289,19 @@ export function mapActivity(type: ActivityType, o: HubSpotObject) {
         }),
       };
   }
+}
+
+/**
+ * IDs of records merged into this one. HubSpot keeps the surviving record
+ * and lists the absorbed IDs, separated by semicolons.
+ */
+export function mergedIds(o: HubSpotObject): number[] {
+  const t = text(o.properties.hs_merged_object_ids);
+  if (t === null) return [];
+  return t
+    .split(";")
+    .map((v) => int(v))
+    .filter((v): v is number => v !== null && v !== Number(o.id));
 }
 
 function compact(o: Record<string, unknown>) {

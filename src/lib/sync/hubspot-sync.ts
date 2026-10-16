@@ -9,6 +9,7 @@ import {
   mapCompany,
   mapContact,
   mapDeal,
+  mergedIds,
   stageEntries,
   type ActivityType,
   type SyncedObject,
@@ -206,6 +207,10 @@ async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObj
     await upsert(db, TABLE[type], page.map((r) => ({ ...mapActivity(type, r), synced_at: now })), "type,id");
   }
 
+  if (object === "company" || object === "contact" || object === "deal") {
+    await absorbMerged(db, object, page);
+  }
+
   const targets = ASSOCIATIONS[object] ?? [];
   if (targets.length) {
     const linkSets = await Promise.all(targets.map((t) => hs.associations(OBJECTS[object].hubspot, OBJECTS[t].hubspot, ids)));
@@ -223,13 +228,53 @@ async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObj
   }
 }
 
+// When HubSpot merges records, the absorbed ones vanish without showing up
+// as deleted, and their links move to the survivor. Do the same in the copy.
+async function absorbMerged(db: SupabaseClient, object: "company" | "contact" | "deal", page: HubSpotObject[]) {
+  const survivorOf = new Map<number, number>();
+  for (const r of page) for (const gone of mergedIds(r)) survivorOf.set(gone, Number(r.id));
+  if (!survivorOf.size) return;
+  const absorbed = [...survivorOf.keys()];
+
+  for (const idChunk of chunks(absorbed, 500)) {
+    const { error } = await db.from(TABLE[object]).update({ archived: true }).in("id", idChunk);
+    if (error) throw new Error(`Couldn't mark merged ${object} records: ${error.message}`);
+
+    // Links from other records (a call logged on the old contact) move to the survivor.
+    const { data: inbound, error: readError } = await db
+      .from("hubspot_associations")
+      .select("from_type, from_id, to_type, to_id")
+      .eq("to_type", object)
+      .in("to_id", idChunk);
+    if (readError) throw new Error(`Couldn't read links to merged ${object} records: ${readError.message}`);
+    // Two absorbed records can point to the same survivor, so drop duplicates.
+    const moved = [
+      ...new Map(
+        (inbound ?? []).map((a) => {
+          const row = { ...a, to_id: survivorOf.get(a.to_id)! };
+          return [`${row.from_type}:${row.from_id}:${row.to_type}:${row.to_id}`, row] as const;
+        }),
+      ).values(),
+    ];
+    await upsert(db, "hubspot_associations", moved, "from_type,from_id,to_type,to_id");
+    const { error: delIn } = await db.from("hubspot_associations").delete().eq("to_type", object).in("to_id", idChunk);
+    // The absorbed record's own links are replaced by the survivor's, which this page re-reads.
+    const { error: delOut } = await db.from("hubspot_associations").delete().eq("from_type", object).in("from_id", idChunk);
+    if (delIn || delOut) throw new Error(`Couldn't clear links of merged ${object} records: ${(delIn ?? delOut)!.message}`);
+  }
+}
+
 // Search never returns deleted records, so ask for them separately.
 async function markArchived(hs: HubSpotClient, db: SupabaseClient) {
   let total = 0;
   for (const object of SYNC_ORDER) {
     const listed = await hs.listArchivedIds(OBJECTS[object].hubspot);
     // HubSpot can't list deleted meetings, so compare every live ID instead.
-    const ids = (listed ?? (await deletedByComparison(hs, db, object))).map(Number);
+    // Deals are always compared too (one request for ~125 deals): a deal
+    // that was permanently deleted never appears in the deleted list, and a
+    // lingering deal would be counted in the pipeline and forecast.
+    const fromComparison = listed === null || object === "deal" ? await deletedByComparison(hs, db, object) : [];
+    const ids = [...new Set([...(listed ?? []), ...fromComparison])].map(Number);
     if (!ids.length) continue;
     for (const idChunk of chunks(ids, 500)) {
       let q = db.from(TABLE[object]).update({ archived: true }).in("id", idChunk).eq("archived", false);

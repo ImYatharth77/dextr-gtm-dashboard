@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateOnly, int, mapActivity, mapDeal, num, stageEntries, stripHtml, text, timestamp } from "./mappers";
+import { dateOnly, int, mapActivity, mapDeal, mergedIds, num, stageEntries, stripHtml, text, timestamp } from "./mappers";
 
 describe("value parsing", () => {
   it("treats HubSpot's blanks as empty", () => {
@@ -125,5 +125,19 @@ describe("stageEntries", () => {
 
   it("handles no history", () => {
     expect(stageEntries("42", undefined)).toEqual([]);
+  });
+});
+
+describe("mergedIds", () => {
+  it("lists the records a survivor absorbed, as HubSpot sends them", () => {
+    expect(mergedIds({ id: "564543943371", properties: { hs_merged_object_ids: "531484851944;536588222192" } })).toEqual([
+      531484851944, 536588222192,
+    ]);
+  });
+
+  it("ignores blanks, junk and the record's own ID", () => {
+    expect(mergedIds({ id: "5", properties: { hs_merged_object_ids: "" } })).toEqual([]);
+    expect(mergedIds({ id: "5", properties: {} })).toEqual([]);
+    expect(mergedIds({ id: "5", properties: { hs_merged_object_ids: "5;7;;abc" } })).toEqual([7]);
   });
 });
