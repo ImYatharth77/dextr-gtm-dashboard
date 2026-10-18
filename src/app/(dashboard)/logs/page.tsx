@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Loading } from "@/components/loading";
+import { requireProfile } from "@/lib/auth";
+import { canViewLogs } from "@/lib/logs";
+import { createClient } from "@/lib/supabase/server";
+import { LogsView, type LogRow, type RunRow, type Scheduler } from "./logs-view";
+
+export const metadata: Metadata = { title: "Logs" };
+
+// Debugging page, for the people in LOG_VIEWERS only. Everyone else gets a 404.
+async function Logs() {
+  const me = await requireProfile();
+  if (!canViewLogs(me.email)) notFound();
+  const db = await createClient();
+  const [logs, runs, scheduler] = await Promise.all([
+    db.from("app_logs").select("id, at, level, source, message, path, digest, user_email, detail").order("at", { ascending: false }).limit(300),
+    db.from("sync_runs").select("id, source, trigger, status, started_at, finished_at, counts, error").order("started_at", { ascending: false }).limit(60),
+    db.rpc("debug_scheduler"),
+  ]);
+  return (
+    <LogsView
+      logs={(logs.data ?? []) as LogRow[]}
+      logsError={logs.error ? (logs.error.code === "42P01" ? "The logs table isn't set up yet. Run supabase/migrations/20261016090000_app_logs.sql in the Supabase SQL editor." : logs.error.message) : null}
+      runs={(runs.data ?? []) as RunRow[]}
+      scheduler={scheduler.error ? null : (scheduler.data as Scheduler)}
+      schedulerError={scheduler.error?.message ?? null}
+      now={new Date().toISOString()}
+    />
+  );
+}
+
+export default function LogsPage() {
+  return (
+    <Suspense fallback={<Loading label="Loading logs" lines={8} />}>
+      <Logs />
+    </Suspense>
+  );
+}

@@ -37,6 +37,8 @@ export async function refreshCallMatches(db: SupabaseClient): Promise<number | n
   const { data, error } = await db.rpc("refresh_call_matches");
   if (error) {
     console.error("Couldn't match Aircall calls to deals:", error.message);
+    const { logEvent } = await import("@/lib/logs");
+    await logEvent({ level: "warn", source: "sync:matching", message: `Couldn't match Aircall calls to deals: ${error.message}` });
     return null;
   }
   return data as number;

@@ -130,5 +130,6 @@ In the Supabase SQL editor, run these in order (each is safe to run again):
 3. `supabase/migrations/20261016060000_review_fixes.sql`: one-transaction Settings saves, "marked by" filled from the profile, and per-deal activity counts for the Accounts page
 4. `supabase/migrations/20261016070000_call_time.sql`: calls, connected calls and talk time per rep for Home, added up in the database
 5. `supabase/migrations/20261016080000_aircall_deal_matching.sql`: puts Aircall calls on deals by phone number, counts a call in both Aircall and HubSpot once, and sets aside calls HubSpot logged twice. Run it before deploying the code that uses it. The next HubSpot sync re-reads all contacts and companies (to pick up mobile numbers), which takes a few minutes.
+6. `supabase/migrations/20261016090000_app_logs.sql`: the debug logs behind the Logs page (only yatharth@dextr.ai can see it), a view of the 15-minute scheduler, and a daily clean-up of logs older than 30 days.
 
 The full list, oldest first, is every file in `supabase/migrations`, run in filename order.

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { logOut } from "@/app/(auth)/actions";
 import { requireProfile, shortName } from "@/lib/auth";
+import { canViewLogs } from "@/lib/logs";
 import { lastSyncedAt } from "@/lib/sync/status";
 import { formatPacificDateTime, formatPacificStamp, pacificDateKey } from "@/lib/time/pacific";
 import { BrandLockup } from "./logo";
@@ -42,6 +43,11 @@ async function UserMenu() {
         {name.includes("@") ? name.split("@")[0] : name}
         {profile.role === "admin" && <span className={styles.role}>Admin</span>}
       </span>
+      {canViewLogs(profile.email) && (
+        <Link href="/logs" className="btn-link">
+          Logs
+        </Link>
+      )}
       <form action={logOut}>
         <button type="submit" className="btn-link">
           Log out

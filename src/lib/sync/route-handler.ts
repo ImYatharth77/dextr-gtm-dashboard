@@ -1,11 +1,33 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
+import { describeError, logEvent } from "@/lib/logs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { SyncResult, SyncTrigger } from "./hubspot-sync";
 
 type Runner = (opts: { trigger: SyncTrigger; userId?: string | null }) => Promise<SyncResult>;
+
+/** Failed and partly finished syncs go to the Logs page; crashes too. */
+async function runAndLog(source: string, run: Runner, opts: { trigger: SyncTrigger; userId?: string | null }): Promise<SyncResult> {
+  try {
+    const result = await run(opts);
+    if (result.status === "failed" || result.status === "partial") {
+      await logEvent({
+        level: result.status === "failed" ? "error" : "warn",
+        source: `sync:${source}`,
+        message: result.status === "failed" ? `${source} sync failed: ${result.error ?? "no reason given"}` : `${source} sync stopped early; the next run continues`,
+        path: `/api/sync/${source}`,
+        detail: { trigger: opts.trigger, runId: result.runId, counts: result.counts },
+      });
+    }
+    return result;
+  } catch (err) {
+    const { message, detail } = describeError(err);
+    await logEvent({ level: "error", source: `sync:${source}`, message: `${source} sync crashed: ${message}`, path: `/api/sync/${source}`, detail: { ...detail, trigger: opts.trigger } });
+    return { status: "failed", runId: -1, counts: {}, error: message };
+  }
+}
 
 // The POST handler for /api/sync/<source>. Two callers:
 // - Supabase's scheduler every 15 minutes, with "Authorization: Bearer
@@ -15,7 +37,7 @@ export function syncRoute(source: string, run: Runner) {
   return async function POST(request: NextRequest) {
     if (hasCronSecret(request)) {
       after(async () => {
-        const result = await run({ trigger: "cron" });
+        const result = await runAndLog(source, run, { trigger: "cron" });
         console.log(`Scheduled ${source} sync:`, JSON.stringify(result));
       });
       return NextResponse.json({ status: "started" }, { status: 202 });
@@ -24,7 +46,13 @@ export function syncRoute(source: string, run: Runner) {
     const supabase = await createClient();
     const { data } = await supabase.auth.getClaims();
     const userId = data?.claims?.sub;
-    if (!userId) return NextResponse.json({ error: "Log in first." }, { status: 401 });
+    if (!userId) {
+      // A wrong scheduler secret looks like this; worth knowing about.
+      if (request.headers.get("authorization")) {
+        await logEvent({ level: "warn", source: `sync:${source}`, message: `${source} sync was called with a secret that doesn't match CRON_SECRET`, path: `/api/sync/${source}` });
+      }
+      return NextResponse.json({ error: "Log in first." }, { status: 401 });
+    }
 
     // Pressing Refresh again within a minute of a finished sync does nothing.
     const { data: recent } = await createAdminClient()
@@ -38,7 +66,7 @@ export function syncRoute(source: string, run: Runner) {
       return NextResponse.json({ status: "skipped", reason: "Synced less than a minute ago." });
     }
 
-    const result = await run({ trigger: "refresh", userId });
+    const result = await runAndLog(source, run, { trigger: "refresh", userId });
     return NextResponse.json(result, { status: result.status === "failed" ? 502 : 200 });
   };
 }
