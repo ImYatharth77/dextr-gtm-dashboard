@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { logOut } from "@/app/(auth)/actions";
 import { requireProfile, shortName } from "@/lib/auth";
 import { canViewLogs } from "@/lib/logs";
+import { createClient } from "@/lib/supabase/server";
 import { lastSyncedAt } from "@/lib/sync/status";
 import { formatPacificDateTime, formatPacificStamp, pacificDateKey } from "@/lib/time/pacific";
 import { BrandLockup } from "./logo";
@@ -31,6 +32,26 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
+// The Logs link, with a warning when the database nears the Free Plan's
+// 500 MB limit (70% and up). Only shown to log viewers.
+async function LogsLink() {
+  const db = await createClient();
+  const { data } = await db.rpc("db_usage_share");
+  const share = typeof data === "number" ? data : Number(data ?? 0);
+  if (share >= 0.7) {
+    return (
+      <Link href="/logs#usage" className={`btn-link ${styles.usageWarn}`} title="The database is nearing Supabase's Free Plan limit">
+        Logs · DB {Math.round(share * 100)}% full
+      </Link>
+    );
+  }
+  return (
+    <Link href="/logs" className="btn-link">
+      Logs
+    </Link>
+  );
+}
+
 async function UserMenu() {
   const profile = await requireProfile();
   const name = shortName(profile);
@@ -44,9 +65,9 @@ async function UserMenu() {
         {profile.role === "admin" && <span className={styles.role}>Admin</span>}
       </span>
       {canViewLogs(profile.email) && (
-        <Link href="/logs" className="btn-link">
-          Logs
-        </Link>
+        <Suspense fallback={<Link href="/logs" className="btn-link">Logs</Link>}>
+          <LogsLink />
+        </Suspense>
       )}
       <form action={logOut}>
         <button type="submit" className="btn-link">

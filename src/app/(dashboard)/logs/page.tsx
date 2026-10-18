@@ -5,6 +5,7 @@ import { Loading } from "@/components/loading";
 import { requireProfile } from "@/lib/auth";
 import { canViewLogs } from "@/lib/logs";
 import { createClient } from "@/lib/supabase/server";
+import type { Usage } from "@/lib/usage";
 import { LogsView, type LogRow, type RunRow, type Scheduler } from "./logs-view";
 
 export const metadata: Metadata = { title: "Logs" };
@@ -14,10 +15,11 @@ async function Logs() {
   const me = await requireProfile();
   if (!canViewLogs(me.email)) notFound();
   const db = await createClient();
-  const [logs, runs, scheduler] = await Promise.all([
+  const [logs, runs, scheduler, usage] = await Promise.all([
     db.from("app_logs").select("id, at, level, source, message, path, digest, user_email, detail").order("at", { ascending: false }).limit(300),
     db.from("sync_runs").select("id, source, trigger, status, started_at, finished_at, counts, error").order("started_at", { ascending: false }).limit(60),
     db.rpc("debug_scheduler"),
+    db.rpc("debug_usage"),
   ]);
   return (
     <LogsView
@@ -26,6 +28,7 @@ async function Logs() {
       runs={(runs.data ?? []) as RunRow[]}
       scheduler={scheduler.error ? null : (scheduler.data as Scheduler)}
       schedulerError={scheduler.error?.message ?? null}
+      usage={usage.error ? null : (usage.data as Usage)}
       now={new Date().toISOString()}
     />
   );

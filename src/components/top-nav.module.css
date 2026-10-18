@@ -197,3 +197,8 @@
     font-size: 13.5px;
   }
 }
+
+.usageWarn {
+  color: var(--bad);
+  font-weight: 600;
+}

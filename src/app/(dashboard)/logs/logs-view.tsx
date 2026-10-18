@@ -2,6 +2,7 @@
 
 import { Fragment, useState, useTransition } from "react";
 import { formatPacificDateTime } from "@/lib/time/pacific";
+import { mb, MIN_SNAPSHOT_DAYS, summarizeUsage, type Usage } from "@/lib/usage";
 import { writeTestEntry } from "./actions";
 
 export type LogRow = { id: number; at: string; level: "error" | "warn" | "info"; source: string; message: string; path: string | null; digest: string | null; user_email: string | null; detail: Record<string, unknown> };
@@ -56,7 +57,94 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
   );
 }
 
-export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs: RunRow[]; scheduler: Scheduler | null; schedulerError: string | null; now: string }) {
+const BAR = { ok: "var(--teal)", warn: "#d98a1f", alarm: "#b4321c" };
+
+function UsagePanel({ usage }: { usage: Usage | null }) {
+  if (!usage) {
+    return (
+      <section className="section" id="usage">
+        <h2>Usage</h2>
+        <p className="notice">The usage meter isn&apos;t set up yet. Run supabase/migrations/20261016100000_usage.sql in the Supabase SQL editor.</p>
+      </section>
+    );
+  }
+  const u = summarizeUsage(usage);
+  const pct = Math.round(u.share * 100);
+  const since = [...usage.snapshots].sort((a, b) => a.day.localeCompare(b.day))[0]?.day;
+  return (
+    <section className="section" id="usage">
+      <h2>Usage</h2>
+      {u.warnings.map((w) => (
+        <p key={w} className="notice" style={u.level === "alarm" || u.share >= 1 ? { background: "#f3e1df", borderColor: "#e8c4be", color: "#5a1f14" } : undefined}>
+          {w}
+        </p>
+      ))}
+      <div>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+          <strong>
+            Database: {mb(usage.db_bytes)} of {mb(usage.limit_bytes)} ({pct}%)
+          </strong>
+          <span className="muted small">Supabase Free Plan. At 500 MB it turns read-only.</span>
+        </div>
+        <div className="bar" style={{ height: 12 }} role="img" aria-label={`Database ${pct}% full`}>
+          <span style={{ width: `${Math.min(100, pct)}%`, background: BAR[u.level] }} />
+        </div>
+      </div>
+      <div className="stat-row">
+        <div className="stat">
+          <div className="stat-label">Growth per month</div>
+          <div className="stat-value">{mb(u.growthPerMonth)}</div>
+          <div className="muted small">{u.growthMeasured ? "Measured from daily snapshots" : `Estimated from the last 30 days; measured once ${MIN_SNAPSHOT_DAYS} days of snapshots exist${since ? ` (since ${since})` : ""}`}</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Full in about</div>
+          <div className={u.monthsLeft !== null && u.monthsLeft < 3 ? "stat-value warn" : "stat-value"}>
+            {u.monthsLeft === null ? "Not growing" : u.monthsLeft >= 24 ? "2+ years" : `${Math.max(0, Math.round(u.monthsLeft))} months`}
+          </div>
+          <div className="muted small">At the current pace</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Warn at</div>
+          <div className="stat-value">350 MB</div>
+          <div className="muted small">70% full; alarm at 90%</div>
+        </div>
+      </div>
+      <div className="table-scroll">
+        <table className="num-table">
+          <thead>
+            <tr>
+              <th>Biggest tables</th>
+              <th>Size</th>
+              <th>Rows (about)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {usage.tables.slice(0, 6).map((t) => (
+              <tr key={t.name}>
+                <td>{t.name}</td>
+                <td>{mb(t.bytes)}</td>
+                <td>{t.rows.toLocaleString("en-US")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        Two limits can&apos;t be read from here; check them monthly. Supabase egress (5 GB a month on Free) is under{" "}
+        <a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noreferrer">
+          Organization &gt; Usage
+        </a>
+        . Vercel&apos;s limits (Active CPU 4 hours, 1 million function calls a month on Hobby) are on the project&apos;s{" "}
+        <a href="https://vercel.com/dextr-ai1/~/usage" target="_blank" rel="noreferrer">
+          Usage tab
+        </a>
+        . Upgrade when either passes 70%.
+      </p>
+    </section>
+  );
+}
+
+export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs: RunRow[]; scheduler: Scheduler | null; schedulerError: string | null; usage: Usage | null; now: string }) {
   const [level, setLevel] = useState<"all" | LogRow["level"]>("all");
   const [source, setSource] = useState("all");
   const [open, setOpen] = useState<number | null>(null);
@@ -80,6 +168,9 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
     { label: "App errors, last 24 h", value: String(errors24), bad: errors24 > 0 },
     { label: "Scheduler calls failing, last 24 h", value: props.scheduler ? String(badCalls.length) : "–", bad: badCalls.length > 0 },
     { label: "Syncs stuck running", value: String(stuck.length), bad: stuck.length > 0 },
+    ...(props.usage
+      ? [{ label: "Database used", value: `${Math.round((props.usage.db_bytes / props.usage.limit_bytes) * 100)}% of 500 MB`, bad: props.usage.db_bytes / props.usage.limit_bytes >= 0.7 }]
+      : []),
   ];
 
   return (
@@ -98,6 +189,8 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
           ))}
         </div>
       </section>
+
+      <UsagePanel usage={props.usage} />
 
       <section className="section">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
