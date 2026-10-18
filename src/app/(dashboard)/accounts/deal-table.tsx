@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Pagination, usePages } from "@/components/pagination";
 import { shortDate } from "@/lib/format";
 import styles from "./accounts.module.css";
 
@@ -44,7 +45,6 @@ type Filters = {
 const DEFAULTS: Filters = { q: "", owners: [], stages: [], status: "all", touch: "any", amount: "any", flag: "any", from: "", to: "", sort: "name", dir: "asc" };
 const STAGE_ORDER = ["qualified_opp", "demo_scheduled", "demo_held", "negotiations", "contract_sent", "closed_won", "closed_lost"];
 const TOUCH_STYLE = [{}, { background: "#fbe7c6", color: "#4a2a0e" }, { background: "#f8d3b9", color: "#4a1e05" }, { background: "#eab0a8", color: "#4a0f0a" }];
-const PAGE = 100;
 
 function readFilters(p: URLSearchParams): Filters {
   const pick = <T extends string>(key: string, allowed: readonly T[], fallback: T) => (allowed.includes(p.get(key) as T) ? (p.get(key) as T) : fallback);
@@ -193,11 +193,9 @@ function Select<T extends string>({ label, value, options, onChange }: { label: 
 export function DealTable({ deals, touchLevels }: { deals: DealRow[]; touchLevels: [number, number, number] }) {
   const params = useSearchParams();
   const [f, setF] = useState<Filters>(() => readFilters(new URLSearchParams(params.toString())));
-  const [limit, setLimit] = useState(PAGE);
   const [showFilters, setShowFilters] = useState(false); // phones only
   const set = (patch: Partial<Filters>) => {
     setF((prev) => ({ ...prev, ...patch }));
-    setLimit(PAGE);
   };
 
   // Keep the filters in the address, so a filtered view can be bookmarked or shared.
@@ -211,6 +209,7 @@ export function DealTable({ deals, touchLevels }: { deals: DealRow[]; touchLevel
     rows.sort((a, b) => blanksLast(a, b, f.sort) || compare(a, b, f.sort) * (f.dir === "asc" ? 1 : -1) || a.name.localeCompare(b.name));
     return rows;
   }, [deals, f]);
+  const paged = usePages(shown, writeFilters(f));
 
   // Each option's count respects the other filters, as in HubSpot.
   const forOwners = deals.filter((d) => matches(d, { ...f, owners: [] }));
@@ -307,7 +306,7 @@ export function DealTable({ deals, touchLevels }: { deals: DealRow[]; touchLevel
             </tr>
           </thead>
           <tbody>
-            {shown.slice(0, limit).map((d) => (
+            {paged.rows.map((d) => (
               <tr key={d.id}>
                 <td>
                   <div className={styles.dealCell}>
@@ -353,11 +352,7 @@ export function DealTable({ deals, touchLevels }: { deals: DealRow[]; touchLevel
           </p>
         )}
       </div>
-      {shown.length > limit && (
-        <button type="button" className="btn btn-outline" style={{ alignSelf: "center" }} onClick={() => setLimit(limit + PAGE)}>
-          Show {Math.min(PAGE, shown.length - limit)} more
-        </button>
-      )}
+      <Pagination paged={paged} label="Deals" />
       <p className="muted small">
         Last touch is the latest call, email or meeting on the deal, its contacts or its company (Pacific dates). Highlighted
         when an open deal hasn&apos;t been touched for over {touchLevels[0]}, {touchLevels[1]} or {touchLevels[2]} days. ACV is the

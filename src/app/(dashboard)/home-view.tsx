@@ -102,6 +102,8 @@ export function HomeView(props: {
 }) {
   const [period, setPeriod] = useState<PeriodKey>(props.custom ? "custom" : "month");
   const [picking, setPicking] = useState(props.customInvalid);
+  const router = useRouter();
+  const [clearing, startClearing] = useTransition();
   const [sort, setSort] = useState<keyof RepRow>(props.aircallConnected ? "calls" : "qualified");
   const d = props.periods[period] ?? props.periods.month!;
   const reps = [...d.reps].sort((a, b) => ((b[sort] as number | null) ?? -1) - ((a[sort] as number | null) ?? -1) || a.name.localeCompare(b.name));
@@ -143,18 +145,35 @@ export function HomeView(props: {
                 {label}
               </button>
             ))}
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={period === "custom"}
-              aria-expanded={picking}
-              onClick={() => {
-                if (props.custom) setPeriod("custom");
-                setPicking(true);
-              }}
-            >
-              {props.custom ? props.periods.custom?.label : "Custom range"}
-            </button>
+            <span className={props.custom ? "chip-group" : undefined}>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={period === "custom"}
+                aria-expanded={picking}
+                onClick={() => {
+                  if (props.custom) setPeriod("custom");
+                  setPicking(true);
+                }}
+              >
+                {props.custom ? props.periods.custom?.label : "Custom range"}
+              </button>
+              {props.custom && (
+                <button
+                  type="button"
+                  className="chip chip-clear"
+                  aria-pressed={period === "custom"}
+                  aria-label="Clear custom range"
+                  title="Clear custom range"
+                  disabled={clearing}
+                  onClick={() => startClearing(() => router.push("/", { scroll: false }))}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              )}
+            </span>
           </div>
         </div>
         {picking && <CustomRange today={props.today} initial={props.custom} onCancel={() => setPicking(false)} />}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Pagination, usePages } from "@/components/pagination";
 
 export type DealRow = {
   id: number;
@@ -34,6 +35,7 @@ const FILTERS: { key: string; label: string; matches: (timing: string) => boolea
 export function OpenDeals({ rows, missingAmountLabel }: { rows: DealRow[]; missingAmountLabel: string }) {
   const [filter, setFilter] = useState("all");
   const shown = useMemo(() => rows.filter((r) => FILTERS.find((f) => f.key === filter)!.matches(r.timing)), [rows, filter]);
+  const paged = usePages(shown, filter);
 
   return (
     <section className="section">
@@ -68,7 +70,7 @@ export function OpenDeals({ rows, missingAmountLabel }: { rows: DealRow[]; missi
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
+            {paged.rows.map((r) => (
               <tr key={r.id}>
                 <td style={{ whiteSpace: "normal", minWidth: 220 }}>
                   <Link href={`/accounts?deal=${r.id}`}>{r.name}</Link>
@@ -100,6 +102,7 @@ export function OpenDeals({ rows, missingAmountLabel }: { rows: DealRow[]; missi
           </tbody>
         </table>
       </div>
+      <Pagination paged={paged} label="Open deals" />
     </section>
   );
 }

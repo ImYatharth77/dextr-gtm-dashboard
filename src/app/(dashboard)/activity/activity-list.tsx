@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { Pagination, usePages } from "@/components/pagination";
 import type { ActivityDeal } from "@/lib/activity/load";
 import { FLAG_LABELS } from "@/lib/activity/rigor";
 import { CALL_OUTCOMES, callLength } from "@/lib/hubspot/dispositions";
@@ -231,6 +232,7 @@ export function ActivityList(props: {
     };
     return list.sort((a, b) => sorters[sort](a, b) || a.name.localeCompare(b.name));
   }, [deals, query, owner, stage, sort, minDays, flag]);
+  const paged = usePages(shown, JSON.stringify([query, owner, stage, sort, minDays, flag]));
 
   const [w, x, y] = touchLevels;
   return (
@@ -327,7 +329,7 @@ export function ActivityList(props: {
             <div style={{ textAlign: "right" }}>Days since</div>
             <div>Next step</div>
           </div>
-          {shown.map((d) => {
+          {paged.rows.map((d) => {
             const isOpen = open === d.id;
             const canEdit = props.isAdmin || (props.myOwnerId !== null && d.ownerId === props.myOwnerId);
             const last = d.lastTouch;
@@ -393,6 +395,7 @@ export function ActivityList(props: {
           {shown.length === 0 && <p className="muted" style={{ padding: 12 }}>No deals match these filters.</p>}
         </div>
       </div>
+      <Pagination paged={paged} label="Deals" />
     </section>
   );
 }

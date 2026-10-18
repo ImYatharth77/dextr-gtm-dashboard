@@ -645,3 +645,63 @@ summary:focus-visible {
 .back-link:hover {
   text-decoration: underline;
 }
+
+/* A chip with its own clear (×) button joined on the right. */
+.chip-group {
+  display: inline-flex;
+}
+.chip-group > .chip:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-right: 12px;
+}
+.chip-group > .chip-clear {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-color: rgba(255, 255, 255, 0.25);
+  min-width: 40px;
+  padding: 0 12px 0 10px;
+  display: inline-grid;
+  place-items: center;
+}
+.chip-group > .chip-clear[aria-pressed="false"] {
+  border-left-color: var(--input-line);
+  margin-left: -1px;
+}
+
+/* Page numbers under long lists. */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 4px;
+}
+.pagination-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.chip:disabled:hover {
+  border-color: var(--input-line);
+}
+.page-number {
+  min-width: 40px;
+  padding: 6px 10px;
+}
+
+/* Scrolling to a section stops below the sticky top bar. */
+main section {
+  scroll-margin-top: 88px;
+}
+@media (max-width: 760px) {
+  main section {
+    scroll-margin-top: 150px;
+  }
+}
