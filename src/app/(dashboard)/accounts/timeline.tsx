@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { TimelineItem } from "@/lib/activity/account";
 import { CALL_OUTCOMES, callLength } from "@/lib/hubspot/dispositions";
 import { formatPacificDateTime } from "@/lib/time/pacific";
+import { LinkedText } from "@/components/linked-text";
 
 const FILTERS: { key: string; label: string; kinds: TimelineItem["kind"][] }[] = [
   { key: "all", label: "All", kinds: ["call", "email", "meeting", "note", "task", "stage"] },
@@ -76,7 +77,7 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
                     <button type="button" className="btn-link" style={{ alignSelf: "flex-start", minHeight: 32, padding: 0 }} aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? null : i.key)}>
                       {isOpen ? "Hide details" : i.kind === "email" ? "Show email" : "Show details"}
                     </button>
-                    {isOpen && <div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", color: "var(--ink)", background: "var(--surface-tint)", border: "1px solid var(--line-soft)", animation: "rise 200ms var(--ease) both", borderRadius: "var(--radius)", padding: "12px 14px" }}>{i.body}</div>}
+                    {isOpen && <div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", color: "var(--ink)", background: "var(--surface-tint)", border: "1px solid var(--line-soft)", animation: "rise 200ms var(--ease) both", borderRadius: "var(--radius)", padding: "12px 14px" }}><LinkedText text={i.body ?? ""} /></div>}
                   </>
                 )}
               </div>

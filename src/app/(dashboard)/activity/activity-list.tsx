@@ -8,6 +8,7 @@ import { FLAG_LABELS } from "@/lib/activity/rigor";
 import { CALL_OUTCOMES, callLength } from "@/lib/hubspot/dispositions";
 import { formatPacificDateTime } from "@/lib/time/pacific";
 import { setPushed } from "./actions";
+import { LinkedText } from "@/components/linked-text";
 
 type Activity = {
   key: string;
@@ -76,7 +77,7 @@ function Detail({ a }: { a: Activity }) {
           </div>
         ))}
       </div>
-      {a.body && <div style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 12, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{a.body}</div>}
+      {a.body && <div style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 12, whiteSpace: "pre-line", overflowWrap: "anywhere" }}><LinkedText text={a.body} /></div>}
     </div>
   );
 }

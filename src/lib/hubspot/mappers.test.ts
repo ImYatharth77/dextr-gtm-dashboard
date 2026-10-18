@@ -32,6 +32,12 @@ describe("value parsing", () => {
 
   it("turns HubSpot's HTML bodies into plain text", () => {
     expect(stripHtml("<p>Called Dana.</p><p>Left VM &amp; email</p>")).toBe("Called Dana.\nLeft VM & email");
+    // Fathom's action-item tasks are just a link to the clip.
+    expect(stripHtml('<a href="https://fathom.video/share/abc?timestamp=18&amp;x=1" target="_blank" style="font-size: 18.5px;">WATCH FATHOM CLIP</a>')).toBe(
+      "[WATCH FATHOM CLIP](https://fathom.video/share/abc?timestamp=18&x=1)",
+    );
+    expect(stripHtml("See <a href='https://dextr.ai'>https://dextr.ai</a> now")).toBe("See https://dextr.ai now");
+    expect(stripHtml('<a href="mailto:a@b.co">mail</a>')).toBe("mail");
   });
 });
 

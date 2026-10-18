@@ -146,6 +146,12 @@ export function stripHtml(value: string | null | undefined): string | null {
   const t = text(value);
   if (t === null) return null;
   const plain = t
+    // Keep links as [label](url), so "WATCH FATHOM CLIP" still goes somewhere.
+    .replace(/<a\b[^>]*\bhref\s*=\s*["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, inner: string) => {
+      const label = inner.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      const url = href.replace(/&amp;/g, "&");
+      return !label || label === url ? url : `[${label}](${url})`;
+    })
     .replace(/<(br|\/p|\/div|\/li)\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ")
