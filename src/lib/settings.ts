@@ -20,12 +20,13 @@ export const DEFAULT_FUNNEL: FunnelBaselines = {
   demo_to_close: 0.33,
 };
 
+/** Each funnel step as the rate it measures ("next / previous"), on Home and in Settings. */
 export const FUNNEL_LABELS: Record<keyof FunnelBaselines, string> = {
-  attempted_to_connected: "Attempted to connected",
-  connected_to_qualified: "Connected to qualified",
-  qualified_to_demo: "Qualified to demo booked",
-  demo_scheduled_to_held: "Demo booked to demo held",
-  demo_to_close: "Demo held to closed",
+  attempted_to_connected: "Connected / Attempted",
+  connected_to_qualified: "Qualified opps / Connected",
+  qualified_to_demo: "Demos booked / Qualified opps",
+  demo_scheduled_to_held: "Demos held / Demos booked",
+  demo_to_close: "Closed / Demos held",
 };
 
 export type RigorSettings = {

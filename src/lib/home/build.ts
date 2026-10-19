@@ -2,7 +2,7 @@
 // unit-tested (build.test.ts); lib/home/load.ts does the reading.
 
 import type { DealCounts } from "@/lib/metrics/stage-entries";
-import type { FunnelBaselines } from "@/lib/settings";
+import { FUNNEL_LABELS, type FunnelBaselines } from "@/lib/settings";
 
 export type PeriodKey = "today" | "week" | "month" | "custom";
 
@@ -65,11 +65,11 @@ export function funnelRows(rows: RepRow[], aircallConnected: boolean, baselines:
   const t = rows.reduce((a, r) => ({ qualified: a.qualified + r.qualified, demosScheduled: a.demosScheduled + r.demosScheduled, demosHeld: a.demosHeld + r.demosHeld, closed: a.closed + r.closed }), { qualified: 0, demosScheduled: 0, demosHeld: 0, closed: 0 });
   const qualified = aircallConnected ? t.qualified : null;
   return [
-    { step: "Attempted to connected", from: calls, to: connected, actual: ratio(connected, calls), baseline: baselines.attempted_to_connected },
-    { step: "Connected to qualified", from: connected, to: qualified, actual: ratio(qualified, connected), baseline: baselines.connected_to_qualified },
-    { step: "Qualified to demo booked", from: t.qualified, to: t.demosScheduled, actual: ratio(t.demosScheduled, t.qualified), baseline: baselines.qualified_to_demo },
-    { step: "Demo booked to demo held", from: t.demosScheduled, to: t.demosHeld, actual: ratio(t.demosHeld, t.demosScheduled), baseline: baselines.demo_scheduled_to_held },
-    { step: "Demo held to closed", from: t.demosHeld, to: t.closed, actual: ratio(t.closed, t.demosHeld), baseline: baselines.demo_to_close },
+    { step: FUNNEL_LABELS.attempted_to_connected, from: calls, to: connected, actual: ratio(connected, calls), baseline: baselines.attempted_to_connected },
+    { step: FUNNEL_LABELS.connected_to_qualified, from: connected, to: qualified, actual: ratio(qualified, connected), baseline: baselines.connected_to_qualified },
+    { step: FUNNEL_LABELS.qualified_to_demo, from: t.qualified, to: t.demosScheduled, actual: ratio(t.demosScheduled, t.qualified), baseline: baselines.qualified_to_demo },
+    { step: FUNNEL_LABELS.demo_scheduled_to_held, from: t.demosScheduled, to: t.demosHeld, actual: ratio(t.demosHeld, t.demosScheduled), baseline: baselines.demo_scheduled_to_held },
+    { step: FUNNEL_LABELS.demo_to_close, from: t.demosHeld, to: t.closed, actual: ratio(t.closed, t.demosHeld), baseline: baselines.demo_to_close },
   ];
 }
 

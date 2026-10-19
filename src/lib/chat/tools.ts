@@ -168,7 +168,7 @@ async function teamNumbers(input: Input, now: Date) {
       link: `/accounts?owner=${encodeURIComponent(r.name)}`,
     })),
     not_ranked: home.offLeaderboard,
-    team_funnel: d.funnel.map((f) => ({ step: f.step, reached: f.from, went_on: f.to, rate: pct(f.actual), baseline: pct(f.baseline) })),
+    team_funnel: d.funnel.map((f) => ({ step: f.step, total: f.from, moved_to_next_stage: f.to, drop_offs: f.from === null || f.to === null ? null : Math.max(0, f.from - f.to), actual: pct(f.actual), baseline: pct(f.baseline) })),
     data_check: home.dataCheck,
   };
 }

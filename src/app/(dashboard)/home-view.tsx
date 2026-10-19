@@ -259,7 +259,7 @@ export function HomeView(props: HomeData) {
           <h2>Team funnel vs baseline, {d.label}</h2>
           <InfoTip>
             <span>Reps only. Each deal counts at the furthest step it reached in the period and at every step before it, so a deal booked for a demo today counts as a qualified opp today too.</span>
-            <span>&ldquo;Didn&apos;t move on&rdquo; is how many reached a step but not the next one in the period. Baselines are set in Settings.</span>
+            <span>Each row is a conversion rate: of the total at one step, how many moved to the next in the period. Drop-offs are the ones that didn&apos;t. On the calls rows, the totals are calls. Baselines are set in Settings.</span>
           </InfoTip>
         </div>
         <div className="table-scroll">
@@ -267,9 +267,9 @@ export function HomeView(props: HomeData) {
             <thead>
               <tr>
                 <th>Step</th>
-                <th>Reached step</th>
-                <th>Went on</th>
-                <th>Didn&apos;t move on</th>
+                <th>Total prospects</th>
+                <th>Moved to next stage</th>
+                <th>Drop-offs</th>
                 <th>Actual</th>
                 <th>Baseline</th>
                 <th className="left">Status</th>
@@ -281,9 +281,9 @@ export function HomeView(props: HomeData) {
                 return (
                   <tr key={f.step}>
                     <td>{f.step}</td>
-                    <td data-label="Reached step">{n(f.from)}</td>
-                    <td data-label="Went on">{n(f.to)}</td>
-                    <td data-label="Didn't move on" className={f.from !== null && f.to !== null && f.from - f.to > 0 ? "warn" : undefined}>{f.from === null || f.to === null ? "–" : n(Math.max(0, f.from - f.to))}</td>
+                    <td data-label="Total prospects">{n(f.from)}</td>
+                    <td data-label="Moved to next stage">{n(f.to)}</td>
+                    <td data-label="Drop-offs" className={f.from !== null && f.to !== null && f.from - f.to > 0 ? "warn" : undefined}>{f.from === null || f.to === null ? "–" : n(Math.max(0, f.from - f.to))}</td>
                     <td data-label="Actual" className="strong">{rate(f.actual)}</td>
                     <td data-label="Baseline" className="muted">{rate(f.baseline)}</td>
                     <td data-label="Status" className="left" style={below ? { color: "var(--bad)", fontWeight: 600 } : { color: "var(--good)" }}>
