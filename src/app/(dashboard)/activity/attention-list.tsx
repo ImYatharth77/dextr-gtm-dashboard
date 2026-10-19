@@ -65,7 +65,7 @@ export function AttentionList({ deals, rigor, myOwnerId, isAdmin }: { deals: Act
       <div className="card-head">
         <h1>Needs attention</h1>
         <InfoTip>
-          <span>Every open deal with a warning, grouped by owner. The most urgent deal comes first: a missed demo follow-up, then past due, then no next step, then the longest without a touch.</span>
+          <span>Every open deal with a warning, grouped by owner. The most urgent deal comes first: a missed demo follow-up, then past due, then the longest without a touch.</span>
           <span>
             A touch is a call, email or meeting logged on the deal, its contacts or its company. Untouched for over {w} days is amber, over {x} orange, over {y} (or never) red. Stuck is over {rigor.stuckDays} days in one stage; past due is over {rigor.pastDueDaysAfterDemoHeld} days since Demo Held.
           </span>

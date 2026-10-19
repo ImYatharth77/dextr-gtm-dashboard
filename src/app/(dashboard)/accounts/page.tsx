@@ -106,7 +106,7 @@ async function AccountView({ dealId }: { dealId: number }) {
           </div>
           <div className="stat">
             <div className="stat-label">Next step</div>
-            <div className={a.nextStepLabel || !a.deal.open ? "stat-value" : "stat-value warn"}>{a.nextStepLabel ?? (a.deal.open ? "None scheduled" : "Closed")}</div>
+            <div className={a.nextStepLabel ? "stat-value" : "stat-value muted"}>{a.nextStepLabel ?? (a.deal.open ? "None scheduled" : "Closed")}</div>
           </div>
         </div>
         <div style={{ color: "var(--ink-2)" }}>

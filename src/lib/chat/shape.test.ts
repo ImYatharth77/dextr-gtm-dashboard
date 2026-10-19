@@ -43,7 +43,7 @@ describe("name matching", () => {
 
 describe("filterDeals", () => {
   const deals = [
-    deal({ id: 1, name: "Harbor Inn", acv: 3600, flags: ["no_next_step"] }),
+    deal({ id: 1, name: "Harbor Inn", acv: 3600, flags: ["stuck"] }),
     deal({ id: 2, name: "Lenox Hotel", owner: "Alex Ramirez", acv: 9600, daysSinceTouch: 12, stage: "negotiations", stageLabel: "Negotiations" }),
     deal({ id: 3, name: "Closed One", open: false, stage: "closed_won", stageLabel: "Closed Won", acv: 1200 }),
     deal({ id: 4, name: "Never Touched", acv: null, daysSinceTouch: null }),
@@ -59,7 +59,7 @@ describe("filterDeals", () => {
     expect(filterDeals(deals, { query: "lenox group" }, companies).shown.map((d) => d.id)).toEqual([2]);
     expect(filterDeals(deals, { owner: "alex" }, companies)).toMatchObject({ total: 1, owners_matched: ["Alex Ramirez"] });
     expect(filterDeals(deals, { stage: "negotiations" }, companies).total).toBe(1);
-    expect(filterDeals(deals, { warning: "No next step" }, companies).shown.map((d) => d.id)).toEqual([1]);
+    expect(filterDeals(deals, { warning: "Stuck" }, companies).shown.map((d) => d.id)).toEqual([1]);
     expect(filterDeals(deals, { warning: "made up" }, companies).total).toBe(0);
   });
   it("amount missing or set, at any stage", () => {
@@ -84,7 +84,7 @@ describe("filterDeals", () => {
   });
   it("each row links to the deal's page and names its warnings", () => {
     const [row] = filterDeals(deals, { query: "harbor" }, companies).shown;
-    expect(row).toMatchObject({ link: "/accounts?deal=1", warnings: ["No next step"], company: null });
+    expect(row).toMatchObject({ link: "/accounts?deal=1", warnings: ["Stuck"], company: null });
   });
 });
 

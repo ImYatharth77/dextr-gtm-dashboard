@@ -25,11 +25,10 @@ export type RigorInput = {
   firstCallOrEmailAfterDemoAt: string | null;
 };
 
-export type Flag = "no_recent_touch" | "no_next_step" | "no_follow_up_after_demo" | "stuck" | "past_due" | "no_amount";
+export type Flag = "no_recent_touch" | "no_follow_up_after_demo" | "stuck" | "past_due" | "no_amount";
 
 export const FLAG_LABELS: Record<Flag, string> = {
   no_recent_touch: "No recent touch",
-  no_next_step: "No next step",
   no_follow_up_after_demo: "No follow-up after demo",
   stuck: "Stuck",
   past_due: "Past due",
@@ -72,10 +71,10 @@ export function rigorFor(d: RigorInput, settings: RigorSettings, now: Date): Rig
           ? `Activity ${short(pacificDateKey(activity))}`
           : null;
 
+  // A missing next step is shown (as "None scheduled") but isn't a warning.
   const flags: Flag[] = [];
   if (open) {
     if (daysSinceTouch === null || daysSinceTouch > warn) flags.push("no_recent_touch");
-    if (!nextStepLabel) flags.push("no_next_step");
     if (d.stage === "demo_held" && d.latestDemoHeldAt) {
       const due = Date.parse(d.latestDemoHeldAt) + DAY_MS;
       const followed = d.firstCallOrEmailAfterDemoAt !== null && Date.parse(d.firstCallOrEmailAfterDemoAt) <= due;

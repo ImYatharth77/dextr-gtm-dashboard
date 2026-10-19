@@ -59,10 +59,10 @@ describe("rigorFor", () => {
 
   describe("next step", () => {
     it("today's next step date still counts", () => {
-      expect(run({ nextStepDate: "2026-10-16" }).flags).not.toContain("no_next_step");
+      expect(run({ nextStepDate: "2026-10-16" }).nextStepLabel).toMatch(/, Oct 16$/);
     });
     it("a past next step date doesn't", () => {
-      expect(run({ nextStepDate: "2026-10-15" }).flags).toContain("no_next_step");
+      expect(run({ nextStepDate: "2026-10-15" }).nextStepLabel).toBeNull();
     });
     it("a future meeting, open task or HubSpot next activity counts", () => {
       expect(run({ nextStepDate: null, nextMeetingAt: "2026-10-20T16:00:00Z" }).nextStepLabel).toBe("Meeting Oct 20");
@@ -72,7 +72,8 @@ describe("rigorFor", () => {
     it("nothing scheduled", () => {
       const r = run({ nextStepDate: null, nextMeetingAt: "2026-10-01T16:00:00Z" });
       expect(r.nextStepLabel).toBeNull();
-      expect(r.flags).toContain("no_next_step");
+      // Shown as "None scheduled", but not a warning.
+      expect(r.flags).not.toContain("no_next_step" as never);
     });
   });
 

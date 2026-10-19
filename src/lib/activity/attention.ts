@@ -24,7 +24,7 @@ export type Fix = { flag: Flag; label: string; fix: string; level: 1 | 2 | 3 };
 
 // How much each warning weighs when ranking deals. A missed demo follow-up
 // is the most urgent; a missing amount only affects the forecast.
-const WEIGHT: Record<Flag, number> = { no_follow_up_after_demo: 40, past_due: 30, no_next_step: 20, no_recent_touch: 10, stuck: 10, no_amount: 5 };
+const WEIGHT: Record<Flag, number> = { no_follow_up_after_demo: 40, past_due: 30, no_recent_touch: 10, stuck: 10, no_amount: 5 };
 // Warnings a pushed deal has been excused from.
 const TIMING_FLAGS: Flag[] = ["stuck", "past_due"];
 
@@ -34,15 +34,13 @@ const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 export function fixesFor(d: AttentionInput, settings: RigorSettings): Fix[] {
   const flags = d.pushed ? d.flags.filter((f) => !TIMING_FLAGS.includes(f)) : d.flags;
   return flags
-    .map((flag): Fix => {
+    .map((flag): Fix | null => {
       const label = FLAG_LABELS[flag];
       switch (flag) {
         case "no_follow_up_after_demo":
           return { flag, label, level: 3, fix: "No call or email within a day of the demo. Follow up today." };
         case "past_due":
           return { flag, label, level: 3, fix: `Over ${days(settings.pastDueDaysAfterDemoHeld)} since the demo. Close it, or mark it pushed below.` };
-        case "no_next_step":
-          return { flag, label, level: 2, fix: "No next step. Add one in HubSpot, or book the next meeting." };
         case "no_recent_touch":
           return d.daysSinceTouch === null
             ? { flag, label, level: 3, fix: "Never contacted. Call or email them and log it in HubSpot." }
@@ -51,8 +49,12 @@ export function fixesFor(d: AttentionInput, settings: RigorSettings): Fix[] {
           return { flag, label, level: 2, fix: `In ${d.stageLabel} for ${days(d.daysInStage ?? settings.stuckDays + 1)}. Move it on, or mark it lost.` };
         case "no_amount":
           return { flag, label, level: 1, fix: "No amount. Add the monthly fee in HubSpot so it counts in the forecast." };
+        default:
+          // A warning this version doesn't know (one that was retired, say) is skipped rather than breaking the list.
+          return null;
       }
     })
+    .filter((f): f is Fix => f !== null)
     .sort((a, b) => WEIGHT[b.flag] - WEIGHT[a.flag]);
 }
 

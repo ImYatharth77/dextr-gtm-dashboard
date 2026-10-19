@@ -19,9 +19,9 @@ const deal = (d: Partial<AttentionInput>): AttentionInput => ({
 
 describe("fixesFor", () => {
   it("says what to do, most urgent first", () => {
-    const fixes = fixesFor(deal({ flags: ["no_amount", "no_next_step", "no_follow_up_after_demo"] }), DEFAULT_RIGOR);
-    expect(fixes.map((f) => f.flag)).toEqual(["no_follow_up_after_demo", "no_next_step", "no_amount"]);
-    expect(fixes[1].fix).toBe("No next step. Add one in HubSpot, or book the next meeting.");
+    const fixes = fixesFor(deal({ flags: ["no_amount", "past_due", "no_follow_up_after_demo"] }), DEFAULT_RIGOR);
+    expect(fixes.map((f) => f.flag)).toEqual(["no_follow_up_after_demo", "past_due", "no_amount"]);
+    expect(fixes[2].fix).toBe("No amount. Add the monthly fee in HubSpot so it counts in the forecast.");
   });
 
   it("uses the deal's own numbers", () => {
@@ -33,9 +33,15 @@ describe("fixesFor", () => {
     expect(never).toMatchObject({ level: 3, fix: "Never contacted. Call or email them and log it in HubSpot." });
   });
 
+  it("skips a warning it doesn't know instead of breaking", () => {
+    const fixes = fixesFor(deal({ flags: ["no_next_step" as never, "stuck"] }), DEFAULT_RIGOR);
+    expect(fixes.map((f) => f.flag)).toEqual(["stuck"]);
+    expect(attentionQueue([deal({ flags: ["no_next_step" as never] })], DEFAULT_RIGOR)).toEqual([]);
+  });
+
   it("a deal marked pushed isn't nagged about timing, but still about the rest", () => {
-    const fixes = fixesFor(deal({ pushed: true, flags: ["stuck", "past_due", "no_next_step"] }), DEFAULT_RIGOR);
-    expect(fixes.map((f) => f.flag)).toEqual(["no_next_step"]);
+    const fixes = fixesFor(deal({ pushed: true, flags: ["stuck", "past_due", "no_amount"] }), DEFAULT_RIGOR);
+    expect(fixes.map((f) => f.flag)).toEqual(["no_amount"]);
   });
 });
 
@@ -53,9 +59,9 @@ describe("attentionQueue", () => {
       [
         deal({ id: 1, owner: "Rep One", flags: ["no_amount"] }),
         deal({ id: 2, owner: "Rep Two", flags: ["no_amount"] }),
-        deal({ id: 3, owner: "Rep Two", flags: ["no_next_step"] }),
+        deal({ id: 3, owner: "Rep Two", flags: ["stuck"] }),
         deal({ id: 4, owner: "Rep Two", flags: [] }), // nothing to do
-        deal({ id: 5, owner: "Rep Two", flags: ["no_next_step"], open: false }), // closed
+        deal({ id: 5, owner: "Rep Two", flags: ["no_amount"], open: false }), // closed
         deal({ id: 6, owner: "Rep Three", flags: ["stuck"], pushed: true }), // excused
       ],
       DEFAULT_RIGOR,
@@ -69,10 +75,10 @@ describe("attentionQueue", () => {
   it("within an owner: most urgent, then biggest, then longest untouched", () => {
     const q = attentionQueue(
       [
-        deal({ id: 1, name: "Small", acv: 1200, flags: ["no_next_step"] }),
-        deal({ id: 2, name: "Big", acv: 9600, flags: ["no_next_step"] }),
+        deal({ id: 1, name: "Small", acv: 1200, flags: ["no_amount"] }),
+        deal({ id: 2, name: "Big", acv: 9600, flags: ["no_amount"] }),
         deal({ id: 3, name: "Urgent", acv: 100, flags: ["no_follow_up_after_demo"] }),
-        deal({ id: 4, name: "Big, quiet", acv: 9600, daysSinceTouch: 6, flags: ["no_next_step"] }),
+        deal({ id: 4, name: "Big, quiet", acv: 9600, daysSinceTouch: 6, flags: ["no_amount"] }),
       ],
       DEFAULT_RIGOR,
     );

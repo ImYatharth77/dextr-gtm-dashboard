@@ -129,7 +129,7 @@ export function DealTable({ deals, touchLevels }: { deals: DealRow[]; touchLevel
                     )}
                   </div>
                 </td>
-                <td data-label="Next step" className={d.nextStep || !d.open ? undefined : "warn"} style={{ whiteSpace: "nowrap" }}>{d.nextStep ?? (d.open ? "None scheduled" : "Closed")}</td>
+                <td data-label="Next step" className={d.nextStep ? undefined : "muted"} style={{ whiteSpace: "nowrap" }}>{d.nextStep ?? (d.open ? "None scheduled" : "Closed")}</td>
               </tr>
             ))}
           </tbody>
