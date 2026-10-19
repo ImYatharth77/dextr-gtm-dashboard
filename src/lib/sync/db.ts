@@ -1,4 +1,5 @@
 import "server-only";
+import { oneLineError } from "@/lib/error-text";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Helpers shared by the HubSpot and Aircall syncs.
@@ -68,7 +69,7 @@ export async function finishRun(
 ) {
   const { error: dbError } = await db
     .from("sync_runs")
-    .update({ status, finished_at: new Date().toISOString(), counts, error: error ?? null })
+    .update({ status, finished_at: new Date().toISOString(), counts, error: error ? oneLineError(error) : null })
     .eq("id", runId);
   if (dbError) console.error("Couldn't record the end of the sync run:", dbError.message);
 }

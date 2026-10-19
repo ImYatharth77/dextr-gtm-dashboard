@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
+import { oneLineError } from "@/lib/error-text";
 import { runSummary, runTook, STATUS_LABEL, TRIGGER_LABEL } from "@/lib/sync/run-text";
 import { formatPacificDateTime } from "@/lib/time/pacific";
 import { mb, MIN_SNAPSHOT_DAYS, summarizeUsage, type Usage } from "@/lib/usage";
@@ -50,7 +51,7 @@ const ago = (iso: string, now: string) => {
 function asText(l: LogRow): string {
   return [
     `[${l.level.toUpperCase()}] ${when(l.at)} (${l.at}) · ${l.source}${l.path ? ` · ${l.path}` : ""}`,
-    l.message,
+    oneLineError(l.message),
     l.digest ? `digest: ${l.digest}` : null,
     l.user_email ? `user: ${l.user_email}` : null,
     Object.keys(l.detail ?? {}).length ? JSON.stringify(l.detail, null, 2) : null,
@@ -288,7 +289,7 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
                         </span>
                       </td>
                       <td style={{ whiteSpace: "nowrap" }}>{l.source}</td>
-                      <td style={{ overflowWrap: "anywhere", minWidth: 280 }}>{l.message}</td>
+                      <td style={{ overflowWrap: "anywhere", minWidth: 280 }}>{oneLineError(l.message)}</td>
                       <td className="muted small" style={{ overflowWrap: "anywhere" }}>
                         <PageLink path={l.path} />
                         {l.user_email ? ` · ${l.user_email}` : ""}
@@ -340,7 +341,7 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
                   <td style={{ whiteSpace: "nowrap" }}>{TRIGGER_LABEL[r.trigger] ?? r.trigger}</td>
                   <td className={r.status === "failed" || stuck.includes(r) ? "warn" : undefined}>
                     {stuck.includes(r) ? "Stuck running" : (STATUS_LABEL[r.status as keyof typeof STATUS_LABEL] ?? r.status)}
-                    {r.error && <div className="small">{r.error}</div>}
+                    {r.error && <div className="small">{oneLineError(r.error)}</div>}
                   </td>
                   <td className="muted small" style={{ overflowWrap: "anywhere" }}>
                     {r.status === "running" ? "" : runSummary(r.counts)}

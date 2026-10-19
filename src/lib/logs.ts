@@ -1,4 +1,5 @@
 import "server-only";
+import { oneLineError } from "@/lib/error-text";
 import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -57,7 +58,7 @@ export async function logEvent(entry: LogEntry): Promise<void> {
   const row = {
     level: entry.level,
     source: entry.source.slice(0, 40),
-    message: entry.message.slice(0, 2000),
+    message: oneLineError(entry.message),
     path: entry.path?.slice(0, 500) ?? null,
     digest: entry.digest?.slice(0, 100) ?? null,
     user_email: entry.userEmail?.toLowerCase() ?? null,

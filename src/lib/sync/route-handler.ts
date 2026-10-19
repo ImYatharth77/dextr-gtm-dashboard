@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { SYNCED } from "@/lib/data/cached";
+import { oneLineError } from "@/lib/error-text";
 import { canViewLogs, describeError, logEvent } from "@/lib/logs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +27,9 @@ function markSynced(source: string) {
 /** Failed and partly finished syncs go to the Logs page; crashes too. */
 async function runAndLog(source: string, run: Runner, opts: { trigger: SyncTrigger; userId?: string | null }): Promise<SyncResult> {
   try {
-    const result = await run(opts);
+    const raw = await run(opts);
+    // A service that's down can answer with a whole HTML page; keep one line of it.
+    const result: SyncResult = "error" in raw && raw.error ? { ...raw, error: oneLineError(raw.error) } : raw;
     if (result.status !== "failed") markSynced(source);
     if (result.status === "failed" || result.status === "partial") {
       await logEvent({
