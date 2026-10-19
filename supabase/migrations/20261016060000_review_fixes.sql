@@ -1,6 +1,8 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Phase 6: fixes from the review of the screens.
 -- Paste this whole file into the Supabase SQL editor and run it once.
--- It is safe to run again.
 
 -- 1. "Marked by" always comes from the person's profile, never from what the
 --    browser sends, so nobody can write someone else's name.

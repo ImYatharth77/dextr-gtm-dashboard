@@ -5,7 +5,9 @@ import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { newPasswordProblem } from "@/lib/password";
-import { parseSettingsForm } from "@/lib/settings-form";
+import { loadSettings } from "@/lib/forecast/load";
+import { loadFunnelBaselines, loadRigorSettings } from "@/lib/settings";
+import { parseSettingsScope, type SettingsScope } from "@/lib/settings-form";
 
 export type InviteState = { error?: string; message?: string };
 export type SaveState = { errors?: string[]; message?: string };
@@ -71,7 +73,9 @@ export async function resetPassword(_prev: InviteState, formData: FormData): Pro
   if (problem) return inviteFailed(`New password: ${problem}`);
 
   const admin = createAdminClient();
-  const { data: existing } = await admin.auth.admin.getUserById(userId);
+  const { data: existing, error: readError } = await admin.auth.admin.getUserById(userId);
+  // Without their current details, the reset would wipe the rest of their profile settings.
+  if (readError || !existing.user) return inviteFailed(`Couldn't find that login: ${readError?.message ?? "not found"}`);
   const { error } = await admin.auth.admin.updateUserById(userId, {
     password,
     user_metadata: { ...(existing.user?.user_metadata ?? {}), must_change_password: true },
@@ -84,29 +88,41 @@ export async function resetPassword(_prev: InviteState, formData: FormData): Pro
   return { message: `Password reset for ${existing.user?.email ?? "them"}. Send it to them privately; they'll choose their own at their next login.` };
 }
 
-// Admin only: saves the Settings form. Writes go through the admin's own
-// login, so the database's admin-only rules apply as well as this check.
+// Admin only: saves one tab of Settings (the team list, or the forecast
+// rules). Writes go through the admin's own login, so the database's
+// admin-only rules apply as well as this check.
 export async function saveSettings(_prev: SaveState, formData: FormData): Promise<SaveState> {
   await requireAdmin();
   const fields: Record<string, string> = {};
   for (const [k, v] of formData.entries()) if (typeof v === "string") fields[k] = v;
+  const scope: SettingsScope = fields.scope === "team" ? "team" : fields.scope === "rules" ? "rules" : "all";
 
   // Every return calls refresh(). Without it, Next.js 16.4 (dev mode) renders
   // the page while still in the action phase and crashes on cookies() with
   // "does not match either `cookies` or `mutableCookies`". Refreshing also
   // keeps what the page shows in step with the database.
-  const parsed = parseSettingsForm(fields);
+  const parsed = parseSettingsScope(fields, scope);
   if (!parsed.ok) return failed(parsed.errors);
-  const { forecast, funnel, rigor, team } = parsed.value;
+  const { team } = parsed.value;
 
-  // One database transaction: everything is saved, or nothing is. Runs as
-  // the admin, so the database's admin-only rules apply as well.
   const db = await createClient();
+  // Saving the team re-sends the rules as they are now, and saving the rules
+  // sends no team changes, so the other tab is left as it was.
+  let { forecast, funnel, rigor } = parsed.value;
+  if (!forecast || !funnel || !rigor) {
+    try {
+      [forecast, funnel, rigor] = await Promise.all([loadSettings(db), loadFunnelBaselines(db), loadRigorSettings(db)]);
+    } catch (e) {
+      return failed([`Couldn't read the current settings: ${e instanceof Error ? e.message : String(e)}. Nothing was changed.`]);
+    }
+  }
+
+  // One database transaction: everything is saved, or nothing is.
   const { error } = await db.rpc("save_settings", {
     p_forecast: forecast,
     p_funnel: funnel,
     p_rigor: rigor,
-    p_team: team.map((t) => ({
+    p_team: (team ?? []).map((t) => ({
       hubspot_owner_id: t.ownerId,
       full_name: t.fullName,
       display_name: t.displayName,
@@ -118,7 +134,7 @@ export async function saveSettings(_prev: SaveState, formData: FormData): Promis
   if (error) return failed([`Couldn't save: ${error.message}. Nothing was changed.`]);
 
   refresh();
-  return { message: "Saved. The forecast and leaderboards use the new settings straight away." };
+  return { message: scope === "team" ? "Team saved. Leaderboards and targets use it straight away." : "Saved. The forecast and warnings use the new rules straight away." };
 }
 
 function failed(errors: string[]): SaveState {

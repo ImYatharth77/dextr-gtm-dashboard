@@ -52,8 +52,21 @@ export type ParsedSettings = {
 
 type Fields = Record<string, string | undefined>;
 
-export function parseSettingsForm(fields: Fields): { ok: true; value: ParsedSettings } | { ok: false; errors: string[] } {
+/** Which tab of Settings is being saved: the team list, the forecast rules, or both. */
+export type SettingsScope = "team" | "rules" | "all";
+
+export type ScopedSettings = { forecast: ForecastSettings | null; funnel: FunnelBaselines | null; rigor: RigorSettings | null; team: TeamChange[] | null };
+
+/** Reads one tab of the form. The other tab's fields aren't looked at, and come back null. */
+export function parseSettingsScope(fields: Fields, scope: SettingsScope): { ok: true; value: ScopedSettings } | { ok: false; errors: string[] } {
   const errors: string[] = [];
+  const rules = scope === "team" ? null : parseRules(fields, errors);
+  const team = scope === "rules" ? null : parseTeam(fields, errors);
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, value: { forecast: rules?.forecast ?? null, funnel: rules?.funnel ?? null, rigor: rules?.rigor ?? null, team } };
+}
+
+function parseRules(fields: Fields, errors: string[]): Omit<ParsedSettings, "team"> {
 
   const percent = (name: string, label: string): number => {
     const raw = (fields[name] ?? "").trim().replace(/%$/, "");
@@ -119,6 +132,10 @@ export function parseSettingsForm(fields: Fields): { ok: true; value: ParsedSett
     pastDueDaysAfterDemoHeld: wholeAtLeast("rigor.pastDueDays", "Days after Demo Held before a deal is past due", 1),
   };
 
+  return { forecast: { stages, timing, rampTargets, missingAmountMonthly }, funnel, rigor };
+}
+
+function parseTeam(fields: Fields, errors: string[]): TeamChange[] {
   const ownerIds = [...new Set(Object.keys(fields).map((k) => /^team\.(\d+)\.role$/.exec(k)?.[1]).filter(Boolean))] as string[];
   const team: TeamChange[] = [];
   for (const id of ownerIds) {
@@ -144,6 +161,5 @@ export function parseSettingsForm(fields: Fields): { ok: true; value: ParsedSett
     team.push({ ownerId: Number(id), fullName, displayName, email, role, rampStartMonth: role === "rep" || role === "enterprise" ? rampStartMonth : null });
   }
 
-  if (errors.length) return { ok: false, errors };
-  return { ok: true, value: { forecast: { stages, timing, rampTargets, missingAmountMonthly }, funnel, rigor, team } };
+  return team;
 }

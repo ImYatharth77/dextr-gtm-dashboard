@@ -14,6 +14,8 @@ export type StageKey =
   | "closed_lost";
 
 export const OPEN_STAGES: StageKey[] = ["qualified_opp", "demo_scheduled", "demo_held", "negotiations", "contract_sent"];
+/** Every stage in pipeline order, for stage pickers and sorting. */
+export const ALL_STAGES: StageKey[] = [...OPEN_STAGES, "closed_won", "closed_lost"];
 export const LATE_STAGES: StageKey[] = ["demo_held", "negotiations", "contract_sent"];
 /**
  * Stages that count in Expected and Ceiling (Yatharth, Oct 16). Qualified Opp

@@ -74,6 +74,17 @@ const zero = (): DealCounts => ({ qualified: 0, demosScheduled: 0, demosHeld: 0,
 // step before it.
 const FUNNEL_STEPS: StageKey[] = ["qualified_opp", "demo_scheduled", "demo_held", "closed_won"];
 
+/** The first time each deal reached each stage, over its whole history. Keyed "dealId:stage". */
+export function firstArrivals(events: StageEvent[]): Map<string, StageEvent> {
+  const first = new Map<string, StageEvent>();
+  for (const e of events) {
+    const key = `${e.dealId}:${e.stage}`;
+    const prev = first.get(key);
+    if (!prev || Date.parse(e.at) < Date.parse(prev.at)) first.set(key, e);
+  }
+  return first;
+}
+
 /**
  * Deals per owner for each funnel step in the range, so the numbers always
  * narrow: Qualified ≥ Demo scheduled ≥ Demo held ≥ Closed (Yatharth, Oct 16).
@@ -85,18 +96,12 @@ const FUNNEL_STEPS: StageKey[] = ["qualified_opp", "demo_scheduled", "demo_held"
  * Sent alone don't count (they're not funnel steps).
  */
 export function countByOwner(
-  events: StageEvent[],
+  events: StageEvent[] | Map<string, StageEvent>, // the events, or firstArrivals() of them when counting several periods
   deals: Map<number, { ownerId: number | null; amountMonthly: number | null }>,
   range: Range,
   missingAmountMonthly: number,
 ): Map<number | null, DealCounts> {
-  // The first time each deal reached each stage, over its whole history.
-  const first = new Map<string, StageEvent>();
-  for (const e of events) {
-    const key = `${e.dealId}:${e.stage}`;
-    const prev = first.get(key);
-    if (!prev || Date.parse(e.at) < Date.parse(prev.at)) first.set(key, e);
-  }
+  const first = events instanceof Map ? events : firstArrivals(events);
   // Each deal's furthest funnel step first reached in the range.
   const start = range.start.getTime();
   const end = range.end.getTime();

@@ -52,13 +52,6 @@ export async function upsert(db: SupabaseClient, table: string, rows: object[], 
   }
 }
 
-export async function deleteIn(db: SupabaseClient, table: string, column: string, values: number[]) {
-  for (const chunk of chunks(values, 500)) {
-    const { error } = await db.from(table).delete().in(column, chunk);
-    if (error) throw new Error(`Couldn't clear ${table}: ${error.message}`);
-  }
-}
-
 /** Starts a sync run, or returns null if one is already running for this source. */
 export async function beginRun(db: SupabaseClient, source: string, trigger: string, userId: string | null) {
   const { data, error } = await db.rpc("begin_sync_run", { p_source: source, p_trigger: trigger, p_user: userId });

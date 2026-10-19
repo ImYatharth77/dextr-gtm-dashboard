@@ -1,7 +1,9 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Home: outbound calls, answered calls and talk time per Aircall user in a
 -- time range, added up in the database so there's no 1,000-row limit.
 -- Paste this whole file into the Supabase SQL editor and run it once.
--- It is safe to run again.
 --
 -- Talk time is from when the call was answered to when it ended, so ringing
 -- isn't counted. Voicemails left count, because Aircall marks them answered.

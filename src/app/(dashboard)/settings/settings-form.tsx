@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState } from "react";
 import type { ForecastSettings, Role } from "@/lib/forecast/engine";
+import { money } from "@/lib/format";
 import { FUNNEL_LABELS, type FunnelBaselines, type RigorSettings } from "@/lib/settings";
 import { ROLES, STAGE_FIELDS, TIMING_FIELDS } from "@/lib/settings-form";
 import { saveSettings, type SaveState } from "./actions";
@@ -42,21 +43,17 @@ function NumberInput(props: { name: string; defaultValue: string | number; label
   );
 }
 
-export function SettingsForm(props: {
-  canEdit: boolean;
-  month: string;
-  team: TeamRow[];
-  forecast: ForecastSettings;
-  funnel: FunnelBaselines;
-  rigor: RigorSettings;
-}) {
-  const { canEdit, forecast, funnel, rigor } = props;
+/**
+ * One tab's form with its own Save: only that tab's fields are sent, so
+ * saving the team never touches the forecast rules and the other way round.
+ */
+function ScopedForm({ scope, canEdit, label, children }: { scope: "team" | "rules"; canEdit: boolean; label: string; children: React.ReactNode }) {
   const [state, action, pending] = useActionState<SaveState, FormData>(saveSettings, {});
-  const disabled = !canEdit;
-  const newPeople = props.team.filter((t) => t.role === null && t.active);
-  const year = (role: "rep" | "enterprise") =>
-    Array.from({ length: 12 }, (_, i) => forecast.rampTargets[role][Math.min(i, 5)]).reduce((a, b) => a + b, 0);
-
+  const save = (
+    <button type="submit" className="btn btn-primary" disabled={pending}>
+      {pending ? "Saving…" : `Save ${label}`}
+    </button>
+  );
   return (
     <form
       // Submitting through onSubmit (not the action prop) stops React from
@@ -67,9 +64,10 @@ export function SettingsForm(props: {
         startTransition(() => action(data));
       }}
       className="section"
-      style={{ gap: 36 }}
+      style={{ gap: 24 }}
       noValidate
     >
+      <input type="hidden" name="scope" value={scope} />
       {canEdit && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "flex-end" }}>
           <div aria-live="polite" style={{ flex: "1 1 300px" }}>
@@ -85,14 +83,22 @@ export function SettingsForm(props: {
               </div>
             )}
           </div>
-          <button type="submit" className="btn btn-primary" disabled={pending}>
-            {pending ? "Saving…" : "Save changes"}
-          </button>
+          {save}
         </div>
       )}
+      {children}
+      {canEdit && <div style={{ display: "flex", justifyContent: "flex-end" }}>{save}</div>}
+    </form>
+  );
+}
 
-      <section className="section">
-        <h2>Team</h2>
+/** Who is on the sales team: role, ramp start and the names the dashboard uses. */
+export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow[] }) {
+  const { canEdit } = props;
+  const newPeople = props.team.filter((t) => t.role === null && t.active);
+  return (
+    <ScopedForm scope="team" canEdit={canEdit} label="team">
+      <section className="section card">
         <p className="muted">
           People are picked up automatically from HubSpot and matched to Aircall by email. Role and ramp start month
           decide their target and which leaderboards they appear on.
@@ -129,7 +135,7 @@ export function SettingsForm(props: {
                         name={`team.${t.ownerId}.fullName`}
                         aria-label={`Full name for ${t.fullName || t.email}`}
                         defaultValue={t.fullName}
-                        disabled={disabled}
+                        disabled={!canEdit}
                         className="input"
                         style={{ minWidth: 150, minHeight: 40 }}
                       />
@@ -139,7 +145,7 @@ export function SettingsForm(props: {
                         name={`team.${t.ownerId}.displayName`}
                         aria-label={`Short name for ${t.fullName}`}
                         defaultValue={t.displayName}
-                        disabled={disabled}
+                        disabled={!canEdit}
                         className="input"
                         style={{ width: 110, minHeight: 40 }}
                       />
@@ -150,7 +156,7 @@ export function SettingsForm(props: {
                         name={`team.${t.ownerId}.role`}
                         aria-label={`Role for ${t.fullName}`}
                         defaultValue={t.role ?? ""}
-                        disabled={disabled}
+                        disabled={!canEdit}
                         className="input"
                         style={{ minHeight: 40, width: 170 }}
                       >
@@ -168,7 +174,7 @@ export function SettingsForm(props: {
                         name={`team.${t.ownerId}.rampStart`}
                         aria-label={`Ramp start month for ${t.fullName}`}
                         defaultValue={t.rampStart}
-                        disabled={disabled}
+                        disabled={!canEdit}
                         className="input"
                         style={{ width: 170, minHeight: 40 }}
                       />
@@ -192,6 +198,17 @@ export function SettingsForm(props: {
         </p>
       </section>
 
+    </ScopedForm>
+  );
+}
+
+/** Stage chances, timing, ramp targets, funnel baselines and the warning rules. */
+export function RulesForm(props: { canEdit: boolean; forecast: ForecastSettings; funnel: FunnelBaselines; rigor: RigorSettings }) {
+  const { canEdit, forecast, funnel, rigor } = props;
+  const year = (role: "rep" | "enterprise") =>
+    Array.from({ length: 12 }, (_, i) => forecast.rampTargets[role][Math.min(i, 5)]).reduce((a, b) => a + b, 0);
+  return (
+    <ScopedForm scope="rules" canEdit={canEdit} label="rules">
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(460px, 100%), 1fr))", gap: 20 }}>
         <div className="section card" style={{ overflowX: "auto" }}>
           <h2>Stages</h2>
@@ -218,7 +235,7 @@ export function SettingsForm(props: {
                         name={`stage.${s.key}.probability`}
                         label={`${s.label} chance of closing, percent`}
                         defaultValue={pct(forecast.stages[s.key].probability)}
-                        disabled={disabled}
+                        disabled={!canEdit}
                         suffix=" %"
                       />
                     ) : (
@@ -234,7 +251,7 @@ export function SettingsForm(props: {
                         name={`stage.${s.key}.typicalDays`}
                         label={`${s.label} typical days to close`}
                         defaultValue={forecast.stages[s.key].typicalDays ?? ""}
-                        disabled={disabled}
+                        disabled={!canEdit}
                         suffix=" days"
                       />
                     ) : (
@@ -272,7 +289,7 @@ export function SettingsForm(props: {
                         name={`timing.${t.key}`}
                         label={`${t.label}, chance it lands this month, percent`}
                         defaultValue={pct(forecast.timing[t.key])}
-                        disabled={disabled}
+                        disabled={!canEdit}
                         suffix=" %"
                       />
                     )}
@@ -304,7 +321,7 @@ export function SettingsForm(props: {
                         name={`ramp.${role}.${m}`}
                         label={`${role === "rep" ? "Sales rep" : "Enterprise"} month ${m} target, dollars`}
                         defaultValue={forecast.rampTargets[role][m - 1]}
-                        disabled={disabled}
+                        disabled={!canEdit}
                         prefix="$"
                         width={110}
                       />
@@ -314,8 +331,8 @@ export function SettingsForm(props: {
               ))}
               <tr className="total-row">
                 <td>First 12 months</td>
-                <td>${year("rep").toLocaleString("en-US")}</td>
-                <td>${year("enterprise").toLocaleString("en-US")}</td>
+                <td>{money(year("rep"))}</td>
+                <td>{money(year("enterprise"))}</td>
               </tr>
             </tbody>
           </table>
@@ -336,7 +353,7 @@ export function SettingsForm(props: {
                 <tr key={k}>
                   <td>{FUNNEL_LABELS[k]}</td>
                   <td>
-                    <NumberInput name={`funnel.${k}`} label={`${FUNNEL_LABELS[k]} baseline, percent`} defaultValue={pct(funnel[k])} disabled={disabled} suffix=" %" />
+                    <NumberInput name={`funnel.${k}`} label={`${FUNNEL_LABELS[k]} baseline, percent`} defaultValue={pct(funnel[k])} disabled={!canEdit} suffix=" %" />
                   </td>
                 </tr>
               ))}
@@ -355,27 +372,27 @@ export function SettingsForm(props: {
               <tr>
                 <td>Deal with no Amount in HubSpot counted at</td>
                 <td>
-                  <NumberInput name="missingAmountMonthly" label="Monthly fee assumed for a deal with no Amount, dollars" defaultValue={forecast.missingAmountMonthly} disabled={disabled} prefix="$" suffix=" a month" width={80} />
+                  <NumberInput name="missingAmountMonthly" label="Monthly fee assumed for a deal with no Amount, dollars" defaultValue={forecast.missingAmountMonthly} disabled={!canEdit} prefix="$" suffix=" a month" width={80} />
                 </td>
               </tr>
               <tr>
                 <td>Last touch warning levels</td>
                 <td>
                   {[1, 2, 3].map((i) => (
-                    <NumberInput key={i} name={`rigor.touch.${i}`} label={`Last touch warning level ${i}, days`} defaultValue={rigor.touchWarningDays[i - 1]} disabled={disabled} width={56} suffix={i < 3 ? ", " : " days"} />
+                    <NumberInput key={i} name={`rigor.touch.${i}`} label={`Last touch warning level ${i}, days`} defaultValue={rigor.touchWarningDays[i - 1]} disabled={!canEdit} width={56} suffix={i < 3 ? ", " : " days"} />
                   ))}
                 </td>
               </tr>
               <tr>
                 <td>Stuck: more than this long in one stage</td>
                 <td>
-                  <NumberInput name="rigor.stuckDays" label="Days in one stage before a deal is stuck" defaultValue={rigor.stuckDays} disabled={disabled} suffix=" days" />
+                  <NumberInput name="rigor.stuckDays" label="Days in one stage before a deal is stuck" defaultValue={rigor.stuckDays} disabled={!canEdit} suffix=" days" />
                 </td>
               </tr>
               <tr>
                 <td>Past due: this long after Demo Held without closing</td>
                 <td>
-                  <NumberInput name="rigor.pastDueDays" label="Days after Demo Held before a deal is past due" defaultValue={rigor.pastDueDaysAfterDemoHeld} disabled={disabled} suffix=" days" />
+                  <NumberInput name="rigor.pastDueDays" label="Days after Demo Held before a deal is past due" defaultValue={rigor.pastDueDaysAfterDemoHeld} disabled={!canEdit} suffix=" days" />
                 </td>
               </tr>
               <tr>
@@ -387,13 +404,6 @@ export function SettingsForm(props: {
         </div>
       </section>
 
-      {canEdit && (
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <button type="submit" className="btn btn-primary" disabled={pending}>
-            {pending ? "Saving…" : "Save changes"}
-          </button>
-        </div>
-      )}
-    </form>
+    </ScopedForm>
   );
 }

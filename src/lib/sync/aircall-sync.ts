@@ -1,14 +1,10 @@
 import "server-only";
 import { AircallClient, mapCall } from "@/lib/aircall/client";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { aircallPageResumeSec, aircallStartSec } from "./cursor";
 import { beginRun, finishRun, readCursor, refreshCallMatches, upsert, writeCursor } from "./db";
 import type { SyncResult, SyncTrigger } from "./hubspot-sync";
 
-// Aircall keeps six months of calls. The first sync starts there.
-const HISTORY_DAYS = 183;
-// Calls change after they start (they end, get tags and comments), so each run
-// re-reads the last day of calls as well as new ones.
-const OVERLAP_SEC = 24 * 60 * 60;
 // Vercel stops a function at 300 seconds; save progress and stop at 240.
 const DEFAULT_BUDGET_MS = 240_000;
 
@@ -46,17 +42,14 @@ export async function runAircallSync(opts: { trigger: SyncTrigger; userId?: stri
     counts.users = users.length;
 
     const cursor = await readCursor(db, "aircall", "call");
-    const sinceSec = cursor ? cursor.getTime() / 1000 : startedAt / 1000 - HISTORY_DAYS * 86400;
+    const sinceSec = aircallStartSec(cursor, startedAt);
     let synced = 0;
     for await (const page of ac.callsSince(sinceSec)) {
       const syncedAt = new Date().toISOString();
       await upsert(db, "aircall_calls", page.map((c) => ({ ...mapCall(c), synced_at: syncedAt })), "id");
       synced += page.length;
-      const lastStarted = Math.max(...page.map((c) => c.started_at ?? 0));
-      // Save progress: start next time from the latest call seen, minus the
-      // overlap once we've caught up to the present.
-      const resumeSec = Math.min(lastStarted, startedAt / 1000 - OVERLAP_SEC);
-      if (resumeSec > sinceSec) await writeCursor(db, "aircall", "call", new Date(resumeSec * 1000));
+      const resumeSec = aircallPageResumeSec(page.map((c) => c.started_at), startedAt, sinceSec);
+      if (resumeSec !== null) await writeCursor(db, "aircall", "call", new Date(resumeSec * 1000));
       if (Date.now() > deadline) {
         status = "partial";
         break;

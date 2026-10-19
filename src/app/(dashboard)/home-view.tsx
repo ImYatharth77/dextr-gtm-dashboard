@@ -3,47 +3,34 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { duration } from "@/lib/format";
-
-export type PeriodKey = "today" | "week" | "month" | "custom";
-
-const MAX_DAYS = 366;
-
-export type RepRow = {
-  ownerId: number;
-  name: string;
-  calls: number | null; // null until Aircall is connected
-  connected: number | null;
-  talk: number | null; // seconds; null until Aircall is connected
-  qualified: number;
-  demosScheduled: number;
-  demosHeld: number;
-  closed: number;
-};
-
-export type PeriodData = {
-  label: string; // "today", "this week", "October to date"
-  totals: { calls: number | null; connected: number | null; talk: number | null; qualified: number; demosScheduled: number; demosHeld: number; closed: number; acvClosed: number };
-  reps: RepRow[];
-  funnel: { step: string; from: number | null; to: number | null; actual: number | null; baseline: number }[];
-};
-
-export type RevenueRow = { name: string; ramp: string; target: number | null; closed: number; expected: number; ceiling: number };
+import { InfoTip } from "@/components/info-tip";
+import { SortHeader, type SortState } from "@/components/sort-header";
+import { duration, money, percentOf as pct, rate as formatRate } from "@/lib/format";
+import type { PeriodKey, RepRow, Totals } from "@/lib/home/build";
+import type { HomeData } from "@/lib/home/load";
+import { MAX_CUSTOM_DAYS as MAX_DAYS } from "@/lib/time/pacific";
 
 const n = (x: number | null) => (x === null ? "–" : x.toLocaleString("en-US"));
-const money = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`;
-const pct = (a: number, b: number | null) => (b ? `${Math.round((a / b) * 100)}%` : "");
-const rate = (r: number | null) => (r === null ? "–" : `${Math.round(r * 1000) / 10}%`);
-
-const SORTS: { key: keyof RepRow; label: string }[] = [
-  { key: "calls", label: "Attempted" },
-  { key: "connected", label: "Connected" },
-  { key: "talk", label: "Talk time" },
-  { key: "qualified", label: "Qualified" },
-  { key: "closed", label: "Closed" },
-];
-
+const rate = (r: number | null) => (r === null ? "–" : formatRate(r));
 const dur = (x: number | null) => (x === null ? "–" : duration(x));
+
+type SortKey = "name" | "calls" | "connected" | "rate" | "talk" | "qualified" | "demosScheduled" | "demosHeld" | "closed";
+const sortValue = (r: RepRow, k: SortKey): number | string | null => (k === "name" ? r.name : k === "rate" ? (r.calls ? (r.connected ?? 0) / r.calls : null) : r[k]);
+
+/** "▲ 12", green when up, red when down; the comparison is named once under the tiles. */
+function Delta({ now, before, format, label }: { now: number | null; before: number | null; format: (x: number) => string; label: string }) {
+  if (now === null || before === null) return null;
+  const diff = now - before;
+  if (diff === 0) return <div className="delta" title={`Same as ${label}`}>No change</div>;
+  return (
+    <div className={diff > 0 ? "delta delta-up" : "delta delta-down"} title={`${format(before)} at ${label}`}>
+      <span aria-hidden="true">{diff > 0 ? "▲" : "▼"} </span>
+      <span className="sr-only">{diff > 0 ? "Up" : "Down"} </span>
+      {format(Math.abs(diff))}
+      <span className="sr-only"> vs {label}</span>
+    </div>
+  );
+}
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10)) - Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10))) / 86_400_000) + 1;
@@ -89,40 +76,43 @@ function CustomRange({ today, initial, onCancel }: { today: string; initial: { f
   );
 }
 
-export function HomeView(props: {
-  today: string;
-  periods: Partial<Record<PeriodKey, PeriodData>>;
-  custom: { from: string; to: string } | null;
-  customInvalid: boolean;
-  monthName: string;
-  aircallConnected: boolean;
-  dataCheck: string[];
-  revenue: RevenueRow[];
-  company: { target: number; closed: number; expected: number };
-}) {
+export function HomeView(props: HomeData) {
   const [period, setPeriod] = useState<PeriodKey>(props.custom ? "custom" : "month");
   const [picking, setPicking] = useState(props.customInvalid);
   const router = useRouter();
   const [clearing, startClearing] = useTransition();
-  const [sort, setSort] = useState<keyof RepRow>(props.aircallConnected ? "calls" : "qualified");
+  const [sort, setSort] = useState<SortState<SortKey>>({ key: props.aircallConnected ? "calls" : "qualified", dir: "desc" });
   const d = props.periods[period] ?? props.periods.month!;
-  const reps = [...d.reps].sort((a, b) => ((b[sort] as number | null) ?? -1) - ((a[sort] as number | null) ?? -1) || a.name.localeCompare(b.name));
+  const reps = [...d.reps].sort((a, b) => {
+    const x = sortValue(a, sort.key);
+    const y = sortValue(b, sort.key);
+    const blank = (x === null ? 1 : 0) - (y === null ? 1 : 0); // blanks last either way
+    if (blank) return blank;
+    const c = typeof x === "string" ? x.localeCompare(y as string) : (x as number) - (y as number);
+    return (sort.dir === "asc" ? c : -c) || a.name.localeCompare(b.name);
+  });
   const t = d.totals;
-  const tiles: [string, string][] = [
-    ["Calls attempted", n(t.calls)],
-    ["Connected", n(t.connected)],
-    ["Talk time", dur(t.talk)],
-    ["Qualified opps", n(t.qualified)],
-    ["Demos scheduled", n(t.demosScheduled)],
-    ["Demos held", n(t.demosHeld)],
-    ["Deals closed", n(t.closed)],
-    ["ACV closed", money(t.acvClosed)],
+  const prev = d.previous;
+  const tiles: { label: string; value: string; key: keyof Totals; format: (x: number) => string }[] = [
+    { label: "Calls attempted", value: n(t.calls), key: "calls", format: (x) => n(x) },
+    { label: "Connected", value: n(t.connected), key: "connected", format: (x) => n(x) },
+    { label: "Talk time", value: dur(t.talk), key: "talk", format: (x) => duration(x) },
+    { label: "Qualified opps", value: n(t.qualified), key: "qualified", format: (x) => n(x) },
+    { label: "Demos scheduled", value: n(t.demosScheduled), key: "demosScheduled", format: (x) => n(x) },
+    { label: "Demos held", value: n(t.demosHeld), key: "demosHeld", format: (x) => n(x) },
+    { label: "Deals closed", value: n(t.closed), key: "closed", format: (x) => n(x) },
+    { label: "ACV closed", value: money(t.acvClosed), key: "acvClosed", format: (x) => money(x) },
   ];
+  const sortHead = (k: SortKey, label: string, numeric = true) => (
+    <SortHeader k={k} sort={sort} onSort={setSort} numeric={numeric}>
+      {label}
+    </SortHeader>
+  );
 
   return (
     <>
       <section className="section" style={{ gap: 16 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+        <div className="card-head">
           <h1>Team activity</h1>
           <div role="group" aria-label="Period" className="chip-row">
             {(
@@ -184,22 +174,26 @@ export function HomeView(props: {
           </p>
         )}
         <div className="stat-row" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))" }}>
-          {tiles.map(([label, value]) => (
-            <div key={label} className="stat">
-              <div className="stat-label">{label}</div>
-              <div className="stat-value" style={{ fontSize: "clamp(20px, 1.9vw, 26px)", whiteSpace: "nowrap" }}>{value}</div>
+          {tiles.map((tile) => (
+            <div key={tile.label} className="stat">
+              <div className="stat-label">{tile.label}</div>
+              <div className="stat-value" style={{ fontSize: "clamp(20px, 1.9vw, 26px)", whiteSpace: "nowrap" }}>{tile.value}</div>
+              {prev && <Delta now={t[tile.key] as number | null} before={prev.totals[tile.key] as number | null} format={tile.format} label={prev.label} />}
             </div>
           ))}
         </div>
-        <p className="muted small">
-          Today, this week (Sunday to Saturday), this month and custom ranges run midnight to midnight Pacific time, whatever time zone the
-          rep works in. Call numbers count reps only{props.aircallConnected ? "" : " and appear once Aircall is connected"}. Deal numbers form a funnel: each deal counts at the
-          furthest stage it reached in the period and at every stage before it, so qualified opps are never fewer than demos
-          scheduled. Moving a deal back and forward again doesn&apos;t count, nor does a stage the deal left within 5 minutes.
-          They include enterprise and leadership-owned deals. Every answered call counts as
-          connected for now, voicemails included. Talk time adds up outbound calls from when they were answered to when they
-          ended, so ringing isn&apos;t counted but voicemails left are.
-        </p>
+        <div className="card-head">
+          <span className="muted small">
+            {props.aircallConnected ? "Calls are reps only; deals count everyone's." : "Call numbers appear once Aircall is connected."}
+            {prev && ` Arrows compare with ${prev.label}.`}
+          </span>
+          <InfoTip>
+            <span>Today, this week (Sunday to Saturday), this month and custom ranges run midnight to midnight Pacific time, whatever time zone the rep works in.</span>
+            <span>Deal numbers form a funnel: each deal counts at the furthest stage it reached in the period and at every stage before it, so qualified opps are never fewer than demos scheduled. Moving a deal back and forward again doesn&apos;t count, nor does a stage the deal left within 5 minutes.</span>
+            <span>Every answered call counts as connected for now, voicemails included. Talk time runs from answer to hang-up on outbound calls, so ringing isn&apos;t counted but voicemails left are.</span>
+            <span>The change under each number compares with the same stretch of the previous period: today with the same weekday last week, this week and month with the same point last week and month.</span>
+          </InfoTip>
+        </div>
       </section>
 
       {props.dataCheck.length > 0 && (
@@ -213,32 +207,25 @@ export function HomeView(props: {
       )}
 
       <section className="section">
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+        <div className="card-head">
           <h2>Calling leaderboard, {d.label}</h2>
-          <div role="group" aria-label="Sort by" className="chip-row" style={{ alignItems: "center" }}>
-            <span className="muted small" style={{ marginRight: 4 }}>
-              Sort by
-            </span>
-            {SORTS.map((s) => (
-              <button key={s.key} type="button" className="chip" aria-pressed={sort === s.key} onClick={() => setSort(s.key)}>
-                {s.label}
-              </button>
-            ))}
-          </div>
+          <InfoTip>
+            <span>Sales reps only{props.offLeaderboard.length ? `; ${props.offLeaderboard.join(", ")} (enterprise) and leadership aren\u2019t ranked` : "; leadership isn\u2019t ranked"}. Click a column to sort by it, and a rep&apos;s name to see their deals.</span>
+          </InfoTip>
         </div>
         <div className="table-scroll">
-          <table className="num-table">
+          <table className="num-table phone-cards sortable-head">
             <thead>
               <tr>
-                <th>Rep</th>
-                <th>Attempted</th>
-                <th>Connected</th>
-                <th>Connect rate</th>
-                <th>Talk time</th>
-                <th>Qualified opps</th>
-                <th>Demos scheduled</th>
-                <th>Demos held</th>
-                <th>Closed</th>
+                {sortHead("name", "Rep", false)}
+                {sortHead("calls", "Attempted")}
+                {sortHead("connected", "Connected")}
+                {sortHead("rate", "Connect rate")}
+                {sortHead("talk", "Talk time")}
+                {sortHead("qualified", "Qualified opps")}
+                {sortHead("demosScheduled", "Demos scheduled")}
+                {sortHead("demosHeld", "Demos held")}
+                {sortHead("closed", "Closed")}
               </tr>
             </thead>
             <tbody>
@@ -248,28 +235,35 @@ export function HomeView(props: {
                     <span className="muted" style={{ display: "inline-block", width: 22 }}>
                       {i + 1}
                     </span>
-                    <span style={{ fontWeight: 500 }}>{r.name}</span>
+                    <Link href={`/accounts?owner=${encodeURIComponent(r.name)}`} className="rep-link" title={`See ${r.name}'s deals`}>
+                      {r.name}
+                    </Link>
                   </td>
-                  <td>{n(r.calls)}</td>
-                  <td>{n(r.connected)}</td>
-                  <td>{r.calls ? rate((r.connected ?? 0) / r.calls) : "–"}</td>
-                  <td>{dur(r.talk)}</td>
-                  <td>{r.qualified}</td>
-                  <td>{r.demosScheduled}</td>
-                  <td>{r.demosHeld}</td>
-                  <td className="strong">{r.closed}</td>
+                  <td data-label="Attempted">{n(r.calls)}</td>
+                  <td data-label="Connected">{n(r.connected)}</td>
+                  <td data-label="Connect rate">{r.calls ? rate((r.connected ?? 0) / r.calls) : "–"}</td>
+                  <td data-label="Talk time">{dur(r.talk)}</td>
+                  <td data-label="Qualified opps">{r.qualified}</td>
+                  <td data-label="Demos scheduled">{r.demosScheduled}</td>
+                  <td data-label="Demos held">{r.demosHeld}</td>
+                  <td data-label="Closed" className="strong">{r.closed}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="muted small">Alex Woolsey and leadership-owned deals are left off this table.</p>
       </section>
 
       <section className="section">
-        <h2>Team funnel vs baseline, {d.label}</h2>
+        <div className="card-head">
+          <h2>Team funnel vs baseline, {d.label}</h2>
+          <InfoTip>
+            <span>Reps only. Each deal counts at the furthest step it reached in the period and at every step before it, so a deal booked for a demo today counts as a qualified opp today too.</span>
+            <span>&ldquo;Didn&apos;t move on&rdquo; is how many reached a step but not the next one in the period. Baselines are set in Settings.</span>
+          </InfoTip>
+        </div>
         <div className="table-scroll">
-          <table className="num-table">
+          <table className="num-table phone-cards">
             <thead>
               <tr>
                 <th>Step</th>
@@ -287,12 +281,12 @@ export function HomeView(props: {
                 return (
                   <tr key={f.step}>
                     <td>{f.step}</td>
-                    <td>{n(f.from)}</td>
-                    <td>{n(f.to)}</td>
-                    <td className={f.from !== null && f.to !== null && f.from - f.to > 0 ? "warn" : undefined}>{f.from === null || f.to === null ? "–" : n(Math.max(0, f.from - f.to))}</td>
-                    <td className="strong">{rate(f.actual)}</td>
-                    <td className="muted">{rate(f.baseline)}</td>
-                    <td className="left" style={below ? { color: "var(--bad)", fontWeight: 600 } : { color: "var(--good)" }}>
+                    <td data-label="Reached step">{n(f.from)}</td>
+                    <td data-label="Went on">{n(f.to)}</td>
+                    <td data-label="Didn't move on" className={f.from !== null && f.to !== null && f.from - f.to > 0 ? "warn" : undefined}>{f.from === null || f.to === null ? "–" : n(Math.max(0, f.from - f.to))}</td>
+                    <td data-label="Actual" className="strong">{rate(f.actual)}</td>
+                    <td data-label="Baseline" className="muted">{rate(f.baseline)}</td>
+                    <td data-label="Status" className="left" style={below ? { color: "var(--bad)", fontWeight: 600 } : { color: "var(--good)" }}>
                       {f.actual === null ? <span className="muted">Not enough data yet</span> : below ? "Below baseline" : "On or above"}
                     </td>
                   </tr>
@@ -301,24 +295,23 @@ export function HomeView(props: {
             </tbody>
           </table>
         </div>
-        <p className="muted small">
-          Reps only. Each deal counts at the furthest step it reached in the period and at every step before it, so a deal
-          booked for a demo today counts as a qualified opp today too. &ldquo;Didn&apos;t move on&rdquo; is how many reached a step
-          but not the next one in the period. Baselines are set in Settings.
-        </p>
       </section>
 
       <section className="section">
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+        <div className="card-head">
           <h2>Revenue vs ramp target, {props.monthName}</h2>
-          <div className="muted">
+          <InfoTip>
+            <span>ACV is Annual Contract Value, the HubSpot Amount (monthly fee) times 12. Expected and Ceiling count deals from Demo Scheduled onwards, following the timing rules set in Settings.</span>
+            <span>Leadership-owned deals count in the company total only.</span>
+          </InfoTip>
+        </div>
+        <div className="muted">
             Company: <strong style={{ color: "var(--ink)" }}>{money(props.company.closed)}</strong> closed,{" "}
             <strong style={{ color: "var(--ink)" }}>{money(props.company.expected)}</strong> expected, of {money(props.company.target)} target.{" "}
-            <Link href="/pipeline">See the forecast</Link>
-          </div>
+            <Link href="/pipeline">See the full forecast</Link>
         </div>
         <div className="table-scroll">
-          <table className="num-table">
+          <table className="num-table phone-cards">
             <thead>
               <tr>
                 <th>Rep</th>
@@ -338,11 +331,15 @@ export function HomeView(props: {
                 const low = v.target ? v.expected / v.target < 0.25 : false;
                 return (
                   <tr key={v.name}>
-                    <td style={{ fontWeight: 500 }}>{v.name}</td>
-                    <td className="left muted">{v.ramp}</td>
-                    <td>{v.target === null ? "" : money(v.target)}</td>
-                    <td className="strong">{money(v.closed)}</td>
-                    <td className="left">
+                    <td>
+                      <Link href={`/accounts?owner=${encodeURIComponent(v.name)}`} className="rep-link">
+                        {v.name}
+                      </Link>
+                    </td>
+                    <td data-label="Ramp month" className="left muted">{v.ramp}</td>
+                    <td data-label={`${props.monthName} target`}>{v.target === null ? "" : money(v.target)}</td>
+                    <td data-label="Closed" className="strong">{money(v.closed)}</td>
+                    <td data-label="Closed vs target" className="left">
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                         <div className="bar" role="img" aria-label={`${pct(v.closed, v.target)} of target closed`}>
                           <span style={{ width: `${Math.round(share * 100)}%` }} />
@@ -350,10 +347,10 @@ export function HomeView(props: {
                         <span style={{ width: 40, textAlign: "right" }}>{pct(v.closed, v.target)}</span>
                       </div>
                     </td>
-                    <td className={low ? "warn" : "strong"}>
+                    <td data-label="Expected" className={low ? "warn" : "strong"}>
                       {money(v.expected)} {v.target ? `(${pct(v.expected, v.target)})` : ""}
                     </td>
-                    <td>
+                    <td data-label="Ceiling">
                       {money(v.ceiling)} {v.target ? `(${pct(v.ceiling, v.target)})` : ""}
                     </td>
                   </tr>
@@ -362,10 +359,6 @@ export function HomeView(props: {
             </tbody>
           </table>
         </div>
-        <p className="muted small">
-          ACV is Annual Contract Value, the HubSpot Amount (monthly fee) times 12. Expected and Ceiling follow the timing
-          rules from your GTM Status sheet. Leadership-owned deals count in the company total only.
-        </p>
       </section>
     </>
   );

@@ -70,6 +70,35 @@ export function periodRange(period: Period, now: Date = new Date()): Range {
   return { start: new Date(start.getTime()), end: new Date(end.getTime()) };
 }
 
+/**
+ * The same stretch one period earlier, for "vs last week" comparisons. Only
+ * the part of the period that has happened is compared: on a Tuesday, this
+ * week so far is set against last Sunday to last Tuesday at the same time.
+ * Today compares with the same weekday last week. A custom range compares
+ * with the same number of days just before it.
+ */
+export function previousRange(period: Period | "custom", range: Range, now: Date = new Date()): Range {
+  const elapsed = Math.max(0, Math.min(now.getTime(), range.end.getTime()) - range.start.getTime());
+  const start = inPacific(range.start);
+  let prevStart: TZDate;
+  switch (period) {
+    case "today":
+    case "week":
+      prevStart = startOfDay(addDays(start, -7));
+      break;
+    case "month":
+      prevStart = startOfMonth(addMonths(start, -1));
+      break;
+    case "custom": {
+      const days = differenceInCalendarDays(inPacific(range.end), start);
+      return { start: new Date(startOfDay(addDays(start, -days)).getTime()), end: range.start };
+    }
+  }
+  // Never past the start of the current period (a 31st has no 31st last month).
+  const end = Math.min(prevStart.getTime() + elapsed, range.start.getTime());
+  return { start: new Date(prevStart.getTime()), end: new Date(end) };
+}
+
 /** The longest custom range Home will add up, in days. */
 export const MAX_CUSTOM_DAYS = 366;
 
@@ -92,11 +121,6 @@ export function customRange(from: string | undefined, to: string | undefined): R
   }
 }
 
-export function isInRange(instant: Date | string | number, range: Range): boolean {
-  const t = (instant instanceof Date ? instant : new Date(instant)).getTime();
-  return t >= range.start.getTime() && t < range.end.getTime();
-}
-
 /**
  * Whole Pacific calendar days from `from` to `to`. Used for days in stage and
  * days since last touch: 11:59 PM to 12:01 AM the next day counts as 1.
@@ -116,16 +140,6 @@ export function formatPacificStamp(instant: Date | string | number): string {
 /** e.g. "Oct 8, 4:12 PM" (Pacific), the format used in timelines. */
 export function formatPacificDateTime(instant: Date | string | number): string {
   return format(inPacific(instant), "MMM d, h:mm a");
-}
-
-/** e.g. "October" */
-export function pacificMonthName(instant: Date | string | number = new Date()): string {
-  return format(inPacific(instant), "MMMM");
-}
-
-/** e.g. "Fri Oct 16" */
-export function formatPacificDay(instant: Date | string | number): string {
-  return format(inPacific(instant), "EEE MMM d");
 }
 
 /**

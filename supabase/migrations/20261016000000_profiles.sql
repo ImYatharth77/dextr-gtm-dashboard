@@ -1,6 +1,8 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Phase 1: one profile per login, with a role.
 -- Paste this whole file into the Supabase SQL editor and run it once.
--- It is safe to run again.
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { requireProfile, type Profile } from "@/lib/auth";
 import { rampMonth, type Role } from "@/lib/forecast/engine";
 import { loadMembers, loadSettings } from "@/lib/forecast/load";
@@ -8,21 +8,28 @@ import { monthName } from "@/lib/format";
 import { lastSettingsChange, loadFunnelBaselines, loadRigorSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "@/lib/time/pacific";
+import { GMAIL_WINDOW_DAYS } from "@/lib/data-checks";
+import { canViewLogs } from "@/lib/logs";
+import { lastSyncedAt } from "@/lib/sync/status";
 import { AddPersonForm, ResetPasswordButton } from "./person-forms";
-import { SettingsForm, type TeamRow } from "./settings-form";
-import { SyncStatus } from "./sync-status";
+import { RulesForm, TeamForm, type TeamRow } from "./settings-form";
 import { Loading } from "@/components/loading";
+import { Tabs } from "@/components/tabs";
 
-const GMAIL_WINDOW_DAYS = 3;
+/** "Yatharth, Angel and Sajid", from whoever has the admin role now. */
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "no one yet";
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
 
-async function DashboardSettings() {
+async function SettingsTabs() {
   const me = await requireProfile();
   const db = await createClient();
   const now = new Date();
   const month = pacificMonthKey(now);
   const since = workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString();
 
-  const [members, forecast, funnel, rigor, owners, emails, changed] = await Promise.all([
+  const [members, forecast, funnel, rigor, owners, emails, changed, people] = await Promise.all([
     loadMembers(db),
     loadSettings(db),
     loadFunnelBaselines(db),
@@ -31,6 +38,7 @@ async function DashboardSettings() {
     // Counted in the database: a plain select would stop at Supabase's 1,000-row limit.
     db.rpc("emails_logged_since", { p_since: since }),
     lastSettingsChange(db),
+    loadPeople(),
   ]);
   if (owners.error) throw new Error(`Couldn't read HubSpot owners: ${owners.error.message}`);
   if (emails.error) throw new Error(`Couldn't count logged emails: ${emails.error.message}`);
@@ -70,50 +78,56 @@ async function DashboardSettings() {
     })
     .sort((a, b) => roleOrder[a.role ?? "new"] - roleOrder[b.role ?? "new"] || a.fullName.localeCompare(b.fullName));
 
+  const canEdit = me.role === "admin";
+  const changedLine = (
+    <p className="muted small">{changed?.by ? `Last changed by ${changed.by}, ${formatPacificDateTime(changed.at)} PT.` : "Showing the starting values from the GTM Status sheet."}</p>
+  );
   return (
-    <>
-      <p className="muted" style={{ marginTop: -14 }}>
-        {changed?.by ? `Last changed by ${changed.by}, ${formatPacificDateTime(changed.at)} PT.` : "Showing the starting values from the GTM Status sheet."}
-      </p>
-      <SettingsForm canEdit={me.role === "admin"} month={monthName(month)} team={team} forecast={forecast} funnel={funnel} rigor={rigor} />
-    </>
+    <Tabs
+      label="Settings"
+      tabs={[
+        { id: "team", label: "Team", content: <TeamForm canEdit={canEdit} month={monthName(month)} team={team} /> },
+        {
+          id: "rules",
+          label: "Forecast rules",
+          content: (
+            <>
+              {changedLine}
+              <RulesForm canEdit={canEdit} forecast={forecast} funnel={funnel} rigor={rigor} />
+            </>
+          ),
+        },
+        { id: "logins", label: "Logins", content: <Logins people={people} /> },
+      ]}
+    />
   );
 }
 
 export const metadata: Metadata = { title: "Settings" };
 
-async function Team() {
+/** Everyone with a dashboard login, read once per request. */
+const loadPeople = cache(async (): Promise<Profile[]> => {
+  const { data, error } = await (await createClient()).from("profiles").select("id, email, full_name, display_name, role").order("role").order("email");
+  if (error) throw new Error(`Couldn't load the logins: ${error.message}`);
+  return (data ?? []) as Profile[];
+});
+
+async function Logins({ people }: { people: Profile[] }) {
   const me = await requireProfile();
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, email, full_name, display_name, role")
-    .order("role")
-    .order("email");
-
-  if (error) {
-    return (
-      <p role="alert" className="error-text">
-        Couldn&apos;t load the team: {error.message}
-      </p>
-    );
-  }
-  const people = (data ?? []) as Profile[];
-
   return (
     <>
       {me.role === "admin" ? (
         <div className="section card" style={{ gap: 8 }}>
           <h2>Add someone</h2>
           <p className="muted">
-            Set a starting password and send it to them privately, for example on Slack. No email is sent. They
-            choose their own password the first time they log in. Yatharth, Angel and Sajid become admins
-            automatically; everyone else joins as a member.
+            Set a starting password and send it to them privately, for example on Slack. No email is sent. They choose
+            their own password the first time they log in. New people join as members, who can see everything but
+            change nothing.
           </p>
           <AddPersonForm />
         </div>
       ) : (
-        <p className="muted">Only admins (Yatharth, Angel and Sajid) can add people or reset passwords.</p>
+        <p className="muted">Only admins can add people or reset passwords.</p>
       )}
 
       <div className="section card">
@@ -143,35 +157,55 @@ async function Team() {
           </table>
         </div>
         <p className="muted small">
-          These are dashboard logins. Roles and targets for the sales team are set in the Team table above.
+          These are dashboard logins. Roles and targets for the sales team are set on the Team tab.
         </p>
       </div>
     </>
   );
 }
 
+/** One line on when data last came in; the full history is on the Logs page. */
+async function SyncLine() {
+  let text: string;
+  try {
+    const [hubspot, aircall] = await Promise.all([lastSyncedAt("hubspot"), lastSyncedAt("aircall")]);
+    const at = (iso: string | null) => (iso ? `${formatPacificDateTime(iso)} PT` : "not yet");
+    text = `HubSpot last synced ${at(hubspot)}; Aircall ${at(aircall)}. Both sync every 15 minutes.`;
+  } catch {
+    text = "Couldn't read when data last synced.";
+  }
+  return (
+    <p className="muted small">
+      {text}{" "}
+      {(await canViewLogs()) && <Link href="/logs#syncs">Sync history</Link>}
+    </p>
+  );
+}
+
+async function Intro() {
+  const admins = (await loadPeople()).filter((p) => p.role === "admin").map((p) => p.display_name || p.full_name || p.email);
+  return (
+    <p className="muted">
+      Everyone can view these. Only admins ({joinNames(admins)}) can change them. <Link href="/change-password">Change your password</Link>
+    </p>
+  );
+}
+
 export default function SettingsPage() {
   return (
-    <>
+    <div className="section" style={{ gap: 16 }}>
       <div>
         <h1>Settings</h1>
-        <p className="muted">
-          Everyone can view these. Only admins (Yatharth, Angel and Sajid) can change them.{" "}
-          <Link href="/change-password">Change your password</Link>
-        </p>
+        <Suspense fallback={<p className="muted">Everyone can view these. Only admins can change them.</p>}>
+          <Intro />
+        </Suspense>
+        <Suspense fallback={null}>
+          <SyncLine />
+        </Suspense>
       </div>
       <Suspense fallback={<Loading label="Loading settings" lines={6} />}>
-        <DashboardSettings />
+        <SettingsTabs />
       </Suspense>
-      <Suspense fallback={<Loading label="Loading logins" />}>
-        <Team />
-      </Suspense>
-      <Suspense fallback={<Loading label="Loading sync history" />}>
-        <SyncStatus source="hubspot" />
-      </Suspense>
-      <Suspense fallback={<Loading label="Loading sync history" />}>
-        <SyncStatus source="aircall" />
-      </Suspense>
-    </>
+    </div>
   );
 }

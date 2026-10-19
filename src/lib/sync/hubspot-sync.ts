@@ -15,7 +15,8 @@ import {
   type SyncedObject,
 } from "@/lib/hubspot/mappers";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { beginRun, chunks, deleteIn, finishRun, readCursor, refreshCallMatches, upsert, writeCursor } from "./db";
+import { hubspotFinishedCursor, hubspotPageCursor } from "./cursor";
+import { beginRun, chunks, finishRun, readCursor, refreshCallMatches, upsert, writeCursor } from "./db";
 
 export type SyncTrigger = "cron" | "manual" | "refresh";
 
@@ -23,9 +24,6 @@ export type SyncResult =
   | { status: "skipped"; reason: string }
   | { status: "success" | "partial" | "failed"; runId: number; counts: Record<string, number>; error?: string };
 
-// Re-read changes from slightly before the last run, because HubSpot's
-// search index can lag behind a record's real modified time.
-const OVERLAP_MS = 10 * 60 * 1000;
 // Vercel stops a function at 300 seconds. Stop starting new work at 240 and
 // save progress; the next run carries on from there.
 const DEFAULT_BUDGET_MS = 240_000;
@@ -91,7 +89,9 @@ export async function runHubSpotSync(opts: {
     }
 
     if (status === "success") {
-      counts.archived = await markArchived(hs, db);
+      const archived = await markArchived(hs, db, deadline);
+      counts.archived = archived.count;
+      if (!archived.finished) status = "partial";
     }
   } catch (err) {
     status = "failed";
@@ -165,13 +165,9 @@ async function syncObject(
     await savePage(hs, db, object, page);
     synced += page.length;
 
-    const lastModified = Math.max(...page.map((r) => Date.parse(r.properties[modified] ?? "")).filter(Number.isFinite));
-    if (Number.isFinite(lastModified)) {
-      // Save progress in case time runs out. Only recent changes need the
-      // overlap; for a backlog the cursor must move forward, or a big import
-      // with near-identical times would be re-read forever.
-      await writeCursor(db, "hubspot", object, new Date(Math.min(lastModified, runStartedAt - OVERLAP_MS)));
-    }
+    // Save progress in case time runs out (see hubspotPageCursor for why it's capped).
+    const cursor = hubspotPageCursor(page.map((r) => r.properties[modified]), runStartedAt);
+    if (cursor) await writeCursor(db, "hubspot", object, cursor);
     if (Date.now() > deadline) {
       counts[object] = synced;
       return false;
@@ -179,7 +175,7 @@ async function syncObject(
   }
 
   // Finished: next time, start a little before this run began.
-  await writeCursor(db, "hubspot", object, new Date(runStartedAt - OVERLAP_MS));
+  await writeCursor(db, "hubspot", object, hubspotFinishedCursor(runStartedAt));
   counts[object] = synced;
   return true;
 }
@@ -197,8 +193,9 @@ async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObj
     // Stage history isn't available from search, so read it separately.
     const withHistory = await hs.batchRead("deals", ids, ["dealstage"], ["dealstage"]);
     const entries = withHistory.flatMap((d) => stageEntries(d.id, d.propertiesWithHistory?.dealstage));
-    await deleteIn(db, "hubspot_deal_stage_history", "deal_id", ids.map(Number));
-    await upsert(db, "hubspot_deal_stage_history", entries, "deal_id,entered_at,stage_id");
+    // Delete and re-insert in one step, so no page ever sees a deal without its history.
+    const { error } = await db.rpc("sync_replace_stage_history", { p_deal_ids: ids.map(Number), p_rows: entries });
+    if (error) throw new Error(`Couldn't save stage history: ${error.message}`);
   } else {
     const type = object as ActivityType;
     await upsert(db, TABLE[type], page.map((r) => ({ ...mapActivity(type, r), synced_at: now })), "type,id");
@@ -216,66 +213,29 @@ async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObj
         toIds.map((toId) => ({ from_type: object, from_id: Number(fromId), to_type: t, to_id: Number(toId) })),
       ),
     );
-    // Replace this page's links so removed links disappear too.
-    for (const idChunk of chunks(ids.map(Number), 500)) {
-      const { error } = await db.from("hubspot_associations").delete().eq("from_type", object).in("from_id", idChunk);
-      if (error) throw new Error(`Couldn't clear old ${object} links: ${error.message}`);
-    }
-    await upsert(db, "hubspot_associations", rows, "from_type,from_id,to_type,to_id");
+    // Replace this page's links in one step, so removed links disappear too.
+    const { error } = await db.rpc("sync_replace_links", { p_from_type: object, p_from_ids: ids.map(Number), p_rows: rows });
+    if (error) throw new Error(`Couldn't save ${object} links: ${error.message}`);
   }
 }
 
 // When HubSpot merges records, the absorbed ones vanish without showing up
-// as deleted, and their links move to the survivor. Do the same in the copy.
+// as deleted, and their links move to the survivor. The database does the
+// same in one step (archive, move links, drop the old ones).
 async function absorbMerged(db: SupabaseClient, object: "company" | "contact" | "deal", page: HubSpotObject[]) {
-  const survivorOf = new Map<number, number>();
-  for (const r of page) for (const gone of mergedIds(r)) survivorOf.set(gone, Number(r.id));
-  if (!survivorOf.size) return;
-  const absorbed = [...survivorOf.keys()];
-
-  for (const idChunk of chunks(absorbed, 500)) {
-    const { error } = await db.from(TABLE[object]).update({ archived: true }).in("id", idChunk);
-    if (error) throw new Error(`Couldn't mark merged ${object} records: ${error.message}`);
-
-    // Links from other records (a call logged on the old contact) move to the survivor.
-    // Read every page: Supabase returns at most 1,000 rows per request, and
-    // links not read here would be deleted below without being moved.
-    const inbound: { from_type: string; from_id: number; to_type: string; to_id: number }[] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data, error: readError } = await db
-        .from("hubspot_associations")
-        .select("from_type, from_id, to_type, to_id")
-        .eq("to_type", object)
-        .in("to_id", idChunk)
-        .order("from_type")
-        .order("from_id")
-        .order("to_id")
-        .range(from, from + 999);
-      if (readError) throw new Error(`Couldn't read links to merged ${object} records: ${readError.message}`);
-      inbound.push(...data);
-      if (data.length < 1000) break;
-    }
-    // Two absorbed records can point to the same survivor, so drop duplicates.
-    const moved = [
-      ...new Map(
-        inbound.map((a) => {
-          const row = { ...a, to_id: survivorOf.get(a.to_id)! };
-          return [`${row.from_type}:${row.from_id}:${row.to_type}:${row.to_id}`, row] as const;
-        }),
-      ).values(),
-    ];
-    await upsert(db, "hubspot_associations", moved, "from_type,from_id,to_type,to_id");
-    const { error: delIn } = await db.from("hubspot_associations").delete().eq("to_type", object).in("to_id", idChunk);
-    // The absorbed record's own links are replaced by the survivor's, which this page re-reads.
-    const { error: delOut } = await db.from("hubspot_associations").delete().eq("from_type", object).in("from_id", idChunk);
-    if (delIn || delOut) throw new Error(`Couldn't clear links of merged ${object} records: ${(delIn ?? delOut)!.message}`);
-  }
+  const survivorOf: Record<string, number> = {};
+  for (const r of page) for (const gone of mergedIds(r)) survivorOf[String(gone)] = Number(r.id);
+  if (!Object.keys(survivorOf).length) return;
+  const { error } = await db.rpc("sync_absorb_merged", { p_object: object, p_survivors: survivorOf });
+  if (error) throw new Error(`Couldn't absorb merged ${object} records: ${error.message}`);
 }
 
 // Search never returns deleted records, so ask for them separately.
-async function markArchived(hs: HubSpotClient, db: SupabaseClient) {
+/** Stops at the deadline (the next run checks again), so a run never overruns. */
+export async function markArchived(hs: HubSpotClient, db: SupabaseClient, deadline: number): Promise<{ count: number; finished: boolean }> {
   let total = 0;
   for (const object of SYNC_ORDER) {
+    if (Date.now() > deadline) return { count: total, finished: false };
     const listed = await hs.listArchivedIds(OBJECTS[object].hubspot);
     // HubSpot can't list deleted meetings, so compare every live ID instead.
     // Deals are always compared too (one request for ~125 deals): a deal
@@ -292,7 +252,7 @@ async function markArchived(hs: HubSpotClient, db: SupabaseClient) {
     }
     total += ids.length;
   }
-  return total;
+  return { count: total, finished: true };
 }
 
 /** IDs in the copy that HubSpot no longer has. */

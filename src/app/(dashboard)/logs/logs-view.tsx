@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
+import { runSummary, runTook, STATUS_LABEL, TRIGGER_LABEL } from "@/lib/sync/run-text";
 import { formatPacificDateTime } from "@/lib/time/pacific";
 import { mb, MIN_SNAPSHOT_DAYS, summarizeUsage, type Usage } from "@/lib/usage";
 import { writeTestEntry } from "./actions";
@@ -14,11 +16,29 @@ export type Scheduler = {
 };
 
 const LEVEL_STYLE: Record<LogRow["level"], { background: string; color: string }> = {
-  error: { background: "#f3e1df", color: "#5a1f14" },
-  warn: { background: "#fbe7c6", color: "#4a2a0e" },
+  error: { background: "var(--bad-bg)", color: "var(--bad-ink)" },
+  warn: { background: "var(--level-1-bg)", color: "var(--level-1-ink)" },
   info: { background: "var(--sky)", color: "#102a4c" },
 };
 const DAY = 86_400_000;
+const WINDOWS = [
+  ["day", "Last 24 hours", DAY],
+  ["week", "Last 7 days", 7 * DAY],
+  ["all", "Last 30 days", Infinity],
+] as const;
+const SOURCE_NAME: Record<string, string> = { hubspot: "HubSpot", aircall: "Aircall" };
+
+/** A page in the dashboard an entry came from, as a link; API routes and other text stay plain. */
+function PageLink({ path }: { path: string | null }) {
+  if (!path) return null;
+  const page = path.split("?")[0];
+  if (!page.startsWith("/") || page.startsWith("/api/") || page.startsWith("//")) return <>{path}</>;
+  return (
+    <Link href={path} onClick={(e) => e.stopPropagation()}>
+      {path}
+    </Link>
+  );
+}
 
 const when = (iso: string) => `${formatPacificDateTime(iso)} PT`;
 const ago = (iso: string, now: string) => {
@@ -57,7 +77,7 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
   );
 }
 
-const BAR = { ok: "var(--teal)", warn: "#d98a1f", alarm: "#b4321c" };
+const BAR = { ok: "var(--teal)", warn: "var(--level-1-edge)", alarm: "var(--level-3-edge)" };
 
 function UsagePanel({ usage }: { usage: Usage | null }) {
   if (!usage) {
@@ -75,7 +95,7 @@ function UsagePanel({ usage }: { usage: Usage | null }) {
     <section className="section" id="usage">
       <h2>Usage</h2>
       {u.warnings.map((w) => (
-        <p key={w} className="notice" style={u.level === "alarm" || u.share >= 1 ? { background: "#f3e1df", borderColor: "#e8c4be", color: "#5a1f14" } : undefined}>
+        <p key={w} className="notice" style={u.level === "alarm" || u.share >= 1 ? { background: "var(--bad-bg)", borderColor: "var(--bad-edge)", color: "var(--bad-ink)" } : undefined}>
           {w}
         </p>
       ))}
@@ -147,11 +167,13 @@ function UsagePanel({ usage }: { usage: Usage | null }) {
 export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs: RunRow[]; scheduler: Scheduler | null; schedulerError: string | null; usage: Usage | null; now: string }) {
   const [level, setLevel] = useState<"all" | LogRow["level"]>("all");
   const [source, setSource] = useState("all");
+  const [windowKey, setWindowKey] = useState<(typeof WINDOWS)[number][0]>("all");
   const [open, setOpen] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const nowMs = Date.parse(props.now);
 
-  const shown = props.logs.filter((l) => (level === "all" || l.level === level) && (source === "all" || l.source === source));
+  const span = WINDOWS.find((w) => w[0] === windowKey)![2];
+  const shown = props.logs.filter((l) => (level === "all" || l.level === level) && (source === "all" || l.source === source) && nowMs - Date.parse(l.at) < span);
   const sources = [...new Set(props.logs.map((l) => l.source))].sort();
   const lastGood = (s: string) => props.runs.find((r) => r.source === s && (r.status === "success" || r.status === "partial"));
   const stuck = props.runs.filter((r) => r.status === "running" && nowMs - Date.parse(r.started_at) > 10 * 60_000);
@@ -159,13 +181,23 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
   const badCalls = (props.scheduler?.calls ?? []).filter((c) => nowMs - Date.parse(c.created) < DAY && (c.timed_out || !c.status_code || c.status_code >= 300));
   const badRuns = (props.scheduler?.runs ?? []).filter((r) => r.status !== "succeeded" && r.status !== "running");
 
-  const health: { label: string; value: string; bad: boolean }[] = [
+  const health: { label: string; value: string; bad: boolean; show?: () => void }[] = [
     ...["hubspot", "aircall"].map((s) => {
       const r = lastGood(s);
       const at = r?.finished_at;
       return { label: `${s === "hubspot" ? "HubSpot" : "Aircall"} last synced`, value: at ? ago(at, props.now) : "Never", bad: !at || nowMs - Date.parse(at) > 45 * 60_000 };
     }),
-    { label: "App errors, last 24 h", value: String(errors24), bad: errors24 > 0 },
+    {
+      label: "App errors, last 24 h",
+      value: String(errors24),
+      bad: errors24 > 0,
+      show: () => {
+        setLevel("error");
+        setWindowKey("day");
+        setSource("all");
+        document.getElementById("errors")?.scrollIntoView();
+      },
+    },
     { label: "Scheduler calls failing, last 24 h", value: props.scheduler ? String(badCalls.length) : "–", bad: badCalls.length > 0 },
     { label: "Syncs stuck running", value: String(stuck.length), bad: stuck.length > 0 },
     ...(props.usage
@@ -182,9 +214,14 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
         </div>
         <div className="stat-row">
           {health.map((h) => (
-            <div key={h.label} className="stat" style={h.bad ? { background: "#fbe7c6" } : undefined}>
+            <div key={h.label} className="stat" style={h.bad ? { background: "var(--level-1-bg)" } : undefined}>
               <div className="stat-label">{h.label}</div>
               <div className={h.bad ? "stat-value warn" : "stat-value"}>{h.value}</div>
+              {h.bad && h.show && (
+                <button type="button" className="btn-link small" style={{ alignSelf: "flex-start", padding: 0 }} onClick={h.show}>
+                  Show them
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -192,7 +229,7 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
 
       <UsagePanel usage={props.usage} />
 
-      <section className="section">
+      <section className="section" id="errors">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <h2>Errors and warnings</h2>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
@@ -203,6 +240,13 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
                 </button>
               ))}
             </div>
+            <select className="input" aria-label="When" style={{ width: "auto", minHeight: 40 }} value={windowKey} onChange={(e) => setWindowKey(e.target.value as typeof windowKey)}>
+              {WINDOWS.map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
             <select className="input" aria-label="Source" style={{ width: "auto", minHeight: 40 }} value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="all">All sources</option>
               {sources.map((s) => (
@@ -220,7 +264,7 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
         {props.logsError ? (
           <p className="notice">{props.logsError}</p>
         ) : shown.length === 0 ? (
-          <p className="muted">Nothing logged{level !== "all" || source !== "all" ? " with these filters" : " yet"}. Errors anywhere in the dashboard show up here.</p>
+          <p className="muted">Nothing logged{level !== "all" || source !== "all" || windowKey !== "all" ? " with these filters" : " yet"}. Errors anywhere in the dashboard show up here.</p>
         ) : (
           <div className="table-scroll">
             <table>
@@ -246,7 +290,7 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
                       <td style={{ whiteSpace: "nowrap" }}>{l.source}</td>
                       <td style={{ overflowWrap: "anywhere", minWidth: 280 }}>{l.message}</td>
                       <td className="muted small" style={{ overflowWrap: "anywhere" }}>
-                        {l.path}
+                        <PageLink path={l.path} />
                         {l.user_email ? ` · ${l.user_email}` : ""}
                       </td>
                     </tr>
@@ -268,8 +312,14 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
         )}
       </section>
 
-      <section className="section">
-        <h2>Sync runs</h2>
+      <section className="section" id="syncs">
+        <div className="card-head">
+          <h2>Sync history</h2>
+          <span className="muted small">The latest {props.runs.length} runs</span>
+        </div>
+        <p className="muted small">
+          HubSpot is copied every 15 minutes and Aircall two minutes after, plus whenever someone presses the sync time at the top. Each HubSpot run picks up what changed since the last one; each Aircall run re-reads the last day of calls so ended calls, tags and notes are picked up.
+        </p>
         <div className="table-scroll">
           <table>
             <thead>
@@ -278,27 +328,24 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
                 <th>Source</th>
                 <th>How</th>
                 <th>Result</th>
-                <th>Took</th>
-                <th>Counts</th>
+                <th>What changed</th>
+                <th style={{ textAlign: "right" }}>Took</th>
               </tr>
             </thead>
             <tbody>
               {props.runs.map((r) => (
                 <tr key={r.id}>
                   <td style={{ whiteSpace: "nowrap" }}>{when(r.started_at)}</td>
-                  <td>{r.source}</td>
-                  <td>{r.trigger}</td>
+                  <td>{SOURCE_NAME[r.source] ?? r.source}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{TRIGGER_LABEL[r.trigger] ?? r.trigger}</td>
                   <td className={r.status === "failed" || stuck.includes(r) ? "warn" : undefined}>
-                    {stuck.includes(r) ? "stuck running" : r.status}
+                    {stuck.includes(r) ? "Stuck running" : (STATUS_LABEL[r.status as keyof typeof STATUS_LABEL] ?? r.status)}
                     {r.error && <div className="small">{r.error}</div>}
                   </td>
-                  <td>{r.finished_at ? `${Math.round((Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000)}s` : ""}</td>
                   <td className="muted small" style={{ overflowWrap: "anywhere" }}>
-                    {Object.entries(r.counts ?? {})
-                      .filter(([, v]) => v)
-                      .map(([k, v]) => `${k} ${v}`)
-                      .join(", ")}
+                    {r.status === "running" ? "" : runSummary(r.counts)}
                   </td>
+                  <td style={{ textAlign: "right" }}>{runTook(r)}</td>
                 </tr>
               ))}
             </tbody>

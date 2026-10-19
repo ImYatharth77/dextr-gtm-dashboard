@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FORECAST_SETTINGS } from "@/lib/forecast/engine";
 import { DEFAULT_FUNNEL, DEFAULT_RIGOR } from "@/lib/settings";
-import { parseSettingsForm, STAGE_FIELDS, TIMING_FIELDS } from "./settings-form";
+import { parseSettingsScope, STAGE_FIELDS, TIMING_FIELDS } from "./settings-form";
+
+const parseAll = (fields: Record<string, string>) => parseSettingsScope(fields, "all");
 
 // A form filled with today's defaults, as the Settings screen renders it.
 function defaultFields(): Record<string, string> {
@@ -31,9 +33,9 @@ function defaultFields(): Record<string, string> {
   return f;
 }
 
-describe("parseSettingsForm", () => {
+describe("parseSettingsScope, whole form", () => {
   it("round-trips today's defaults exactly", () => {
-    const r = parseSettingsForm(defaultFields());
+    const r = parseAll(defaultFields());
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.value.forecast).toEqual(DEFAULT_FORECAST_SETTINGS);
@@ -49,9 +51,9 @@ describe("parseSettingsForm", () => {
     const f = defaultFields();
     f["stage.demo_held.probability"] = "45%";
     f["ramp.rep.1"] = "$36,500";
-    const r = parseSettingsForm(f);
-    expect(r.ok && r.value.forecast.stages.demo_held.probability).toBe(0.45);
-    expect(r.ok && r.value.forecast.rampTargets.rep[0]).toBe(36_500);
+    const r = parseAll(f);
+    expect(r.ok && r.value.forecast!.stages.demo_held.probability).toBe(0.45);
+    expect(r.ok && r.value.forecast!.rampTargets.rep[0]).toBe(36_500);
   });
 
   it("explains every invalid value and saves nothing", () => {
@@ -62,7 +64,7 @@ describe("parseSettingsForm", () => {
     f["ramp.rep.3"] = "1000";
     f["rigor.touch.2"] = "2";
     f["team.167992833.rampStart"] = "October";
-    const r = parseSettingsForm(f);
+    const r = parseAll(f);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.errors).toEqual([
@@ -79,10 +81,10 @@ describe("parseSettingsForm", () => {
   it("rejects an unknown role and clears ramp months for non-sellers", () => {
     const f = defaultFields();
     f["team.166482051.rampStart"] = "2026-10";
-    let r = parseSettingsForm(f);
-    expect(r.ok && r.value.team[1].rampStartMonth).toBeNull();
+    let r = parseAll(f);
+    expect(r.ok && r.value.team![1].rampStartMonth).toBeNull();
     f["team.166482051.role"] = "boss";
-    r = parseSettingsForm(f);
+    r = parseAll(f);
     expect(r.ok).toBe(false);
     expect(!r.ok && r.errors).toContain("Angel Kelchev has an unknown role.");
   });
@@ -90,8 +92,8 @@ describe("parseSettingsForm", () => {
   it("fills a missing display name from the first name", () => {
     const f = defaultFields();
     f["team.167992833.displayName"] = "";
-    const r = parseSettingsForm(f);
-    expect(r.ok && r.value.team[0].displayName).toBe("Raghu");
+    const r = parseAll(f);
+    expect(r.ok && r.value.team![0].displayName).toBe("Raghu");
   });
 });
 
@@ -102,9 +104,9 @@ describe("new people with no role yet", () => {
     f["team.169999999.displayName"] = "";
     f["team.169999999.role"] = "";
     f["team.169999999.rampStart"] = "";
-    const r = parseSettingsForm(f);
+    const r = parseAll(f);
     expect(r.ok).toBe(true);
-    expect(r.ok && r.value.team.map((t) => t.ownerId)).toEqual([167992833, 166482051]);
+    expect(r.ok && r.value.team!.map((t) => t.ownerId)).toEqual([167992833, 166482051]);
   });
 
   it("are validated once a role is picked", () => {
@@ -112,7 +114,33 @@ describe("new people with no role yet", () => {
     f["team.169999999.fullName"] = "";
     f["team.169999999.role"] = "rep";
     f["team.169999999.rampStart"] = "2026-11";
-    const r = parseSettingsForm(f);
+    const r = parseAll(f);
     expect(!r.ok && r.errors).toContain("Someone in the team list has no name.");
+  });
+});
+
+describe("parseSettingsScope (each Settings tab saves on its own)", () => {
+  const only = (prefix: RegExp) => Object.fromEntries(Object.entries(defaultFields()).filter(([k]) => prefix.test(k)));
+
+  it("the Team tab reads only the team; the rules come back null", () => {
+    const r = parseSettingsScope(only(/^team\./), "team");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.team?.map((t) => t.ownerId)).toEqual([167992833, 166482051]);
+    expect(r.value).toMatchObject({ forecast: null, funnel: null, rigor: null });
+  });
+
+  it("the Forecast rules tab reads only the rules; the team comes back null", () => {
+    const r = parseSettingsScope(only(/^(?!team\.)/), "rules");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.forecast).toEqual(DEFAULT_FORECAST_SETTINGS);
+    expect(r.value.team).toBeNull();
+  });
+
+  it("a mistake on one tab doesn't block saving the other", () => {
+    const fields = { ...defaultFields(), "rigor.stuckDays": "soon" };
+    expect(parseSettingsScope(fields, "team").ok).toBe(true);
+    expect(parseSettingsScope(fields, "rules").ok).toBe(false);
   });
 });

@@ -26,8 +26,24 @@
   --sky: #e2eff8;
   --warn-bg: #fdf1e3;
   --warn-ink: #4a2a0e;
+  --warn-edge: #f5dcbf;
   --warn-title: #7a3a06;
   --bad: #9a3d06;
+  /* Three warning levels, used everywhere something is late or missing:
+     amber (worth a look), orange (overdue), red (badly overdue). */
+  --level-1-bg: #fbe7c6;
+  --level-1-ink: #4a2a0e;
+  --level-1-edge: #c98a2e;
+  --level-2-bg: #f8d3b9;
+  --level-2-ink: #4a1e05;
+  --level-2-edge: #b4561c;
+  --level-3-bg: #eab0a8;
+  --level-3-ink: #4a0f0a;
+  --level-3-edge: #8e2a22;
+  /* Errors and failures. */
+  --bad-bg: #f3e1df;
+  --bad-ink: #5a1f14;
+  --bad-edge: #e8c4be;
   --good: #1a6b4a;
   --good-bg: #dcefe4;
   --radius: 10px;
@@ -172,19 +188,8 @@ main > form > section > section.section,
   }
 }
 
-/* Screens fade in rather than snapping. */
-main > * {
-  animation: rise 320ms var(--ease) both;
-}
-main > *:nth-child(2) {
-  animation-delay: 40ms;
-}
-main > *:nth-child(3) {
-  animation-delay: 80ms;
-}
-main > *:nth-child(n + 4) {
-  animation-delay: 120ms;
-}
+/* No page-wide fade: the loading skeleton is the transition, and a second
+   fade made each card its own layer, hiding pop-overs under the next card. */
 @keyframes rise {
   from {
     opacity: 0;
@@ -324,7 +329,7 @@ summary:focus-visible {
   border-radius: 14px;
   background: var(--warn-bg);
   color: var(--warn-ink);
-  border: 1px solid #f5dcbf;
+  border: 1px solid var(--warn-edge);
 }
 .notice-good {
   background: var(--good-bg);
@@ -414,8 +419,8 @@ summary:focus-visible {
 }
 .pill-on_pace { background: var(--good-bg); color: #123d2a; }
 .pill-first_week_next_month { background: var(--sky); color: #102a4c; }
-.pill-past_pace { background: #fbe7c6; color: #4a2a0e; }
-.pill-stalled { background: #f8d3b9; color: #4a1e05; }
+.pill-past_pace { background: var(--level-1-bg); color: var(--level-1-ink); }
+.pill-stalled { background: var(--level-2-bg); color: var(--level-2-ink); }
 .pill-pushed_inactive,
 .pill-later_next_month { background: #eceef1; color: #2e3338; }
 .pill-early_qualified_opp,
@@ -465,10 +470,46 @@ summary:focus-visible {
   font-weight: 500;
   letter-spacing: -0.02em;
 }
-.flag {
-  display: block;
-  color: var(--bad);
+/* Marks an amount that is an estimate because HubSpot has none. */
+.no-amount-mark {
+  margin-right: 4px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* A small rounded count or label at one of the three warning levels. */
+.level {
+  display: inline-block;
+  min-width: 34px;
+  padding: 1px 8px;
+  border-radius: 999px;
   font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted);
+}
+.level-1 { background: var(--level-1-bg); color: var(--level-1-ink); }
+.level-2 { background: var(--level-2-bg); color: var(--level-2-ink); }
+.level-3 { background: var(--level-3-bg); color: var(--level-3-ink); }
+.level-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.level-key.level-1 { border: 1px solid var(--level-1-edge); }
+.level-key.level-2 { border: 1px solid var(--level-2-edge); }
+.level-key.level-3 { border: 1px solid var(--level-3-edge); }
+
+/* One line of text, cut with an ellipsis; the whole text is in the title. */
+.one-line {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 /* Progress bars (revenue against target). */
@@ -703,5 +744,330 @@ main section {
 @media (max-width: 760px) {
   main section {
     scroll-margin-top: 150px;
+  }
+}
+
+/* The top bar's sync button: when data last synced, and click to refresh. */
+.sync-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--input-line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+.sync-button:hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.sync-button:disabled {
+  cursor: progress;
+}
+.sync-button svg {
+  color: var(--teal);
+}
+.sync-stale svg {
+  color: var(--orange);
+}
+.sync-label-short {
+  display: none;
+}
+@media (max-width: 760px) {
+  .sync-button {
+    padding: 0 12px;
+  }
+  .sync-label {
+    display: none;
+  }
+  .sync-label-short {
+    display: inline;
+  }
+}
+
+/* "How it's counted" pop-overs. */
+.info-tip {
+  position: relative;
+  display: inline-flex;
+}
+.info-tip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.info-tip-button:hover,
+.info-tip-button[aria-expanded="true"] {
+  background: var(--surface-tint);
+  color: var(--ink);
+}
+.info-tip-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 25;
+  width: min(420px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: rise 160ms var(--ease) both;
+}
+
+/* Card headings with their controls on the right. */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.card-head-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Sortable table headers. */
+th.sortable {
+  padding: 0;
+}
+th.sortable button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+th.sortable-num button,
+.num-table th.sortable:not(:first-child) button {
+  justify-content: flex-end;
+}
+th.sortable button:hover {
+  color: var(--ink);
+}
+.sort-arrow {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+th.sortable button:hover .sort-arrow {
+  opacity: 0.4;
+}
+.sort-arrow.on {
+  opacity: 1;
+  color: var(--ink);
+}
+
+/* Change vs the previous period under a tile. */
+.delta {
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 2px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.delta-up {
+  color: var(--good);
+}
+.delta-down {
+  color: var(--bad);
+}
+
+/* A person's name that opens their deals. */
+.rep-link {
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+.rep-link:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+/* Phones: the header's tabs row tucks away on scroll; without this the
+   browser re-anchors the page when it does, and the tabs flicker back. */
+@media (max-width: 760px) {
+  html {
+    overflow-anchor: none;
+  }
+}
+
+/* Tabs (components/tabs.tsx): an underlined row of buttons. */
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.tab-list {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease),
+    border-color 150ms var(--ease);
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+  border-radius: 6px 6px 0 0;
+}
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.tab-panel[hidden] {
+  display: none;
+}
+
+/* Phones: a table with .phone-cards shows each row as a card. The first cell
+   is the card's title; every other cell shows its column name from data-label.
+   Sortable headers stay as a scrolling row of sort buttons. */
+@media (max-width: 640px) {
+  table.phone-cards,
+  table.phone-cards tbody,
+  table.phone-cards tr,
+  table.phone-cards td {
+    display: block;
+    width: 100%;
+  }
+  table.phone-cards thead {
+    display: none;
+  }
+  table.phone-cards.sortable-head thead {
+    display: block;
+    margin-bottom: 8px;
+  }
+  table.phone-cards.sortable-head thead tr {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  table.phone-cards.sortable-head thead th {
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+  }
+  table.phone-cards.sortable-head thead th[aria-sort="ascending"],
+  table.phone-cards.sortable-head thead th[aria-sort="descending"] {
+    border-color: var(--ink);
+  }
+  table.phone-cards.sortable-head thead th button {
+    min-height: 36px;
+    padding: 4px 12px;
+  }
+  table.phone-cards tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  table.phone-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 3px 0;
+    border: none;
+    text-align: right;
+    white-space: normal;
+  }
+  table.phone-cards td:first-child {
+    display: block;
+    padding-bottom: 6px;
+    text-align: left;
+    font-size: 16px;
+  }
+  table.phone-cards td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
+  }
+  table.phone-cards td.left:not(:first-child) {
+    text-align: right;
+  }
+  table.phone-cards td:empty,
+  table.phone-cards td.phone-hide {
+    display: none;
+  }
+  /* Number tables pack their values two to a line. */
+  table.phone-cards.num-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 20px;
+  }
+  table.phone-cards.num-table td:first-child {
+    grid-column: 1 / -1;
+  }
+  table.phone-cards.num-table td[data-label]::before {
+    font-size: 12.5px;
+  }
+  .table-scroll:has(> table.phone-cards) {
+    overflow-x: visible;
+  }
+  table.phone-cards td > * {
+    min-width: 0;
   }
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 export type SyncRun = {
@@ -12,23 +13,11 @@ export type SyncRun = {
   error: string | null;
 };
 
-const COLUMNS = "id, source, trigger, status, started_at, finished_at, counts, error";
-
-/** The most recent sync runs for a source, newest first. */
-export async function recentRuns(source: string, limit = 10): Promise<SyncRun[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("sync_runs")
-    .select(COLUMNS)
-    .eq("source", source)
-    .order("started_at", { ascending: false })
-    .limit(limit);
-  if (error) throw new Error(`Couldn't read sync history: ${error.message}`);
-  return (data ?? []) as SyncRun[];
-}
-
-/** When data last came in from a source (a full or partial sync). */
-export async function lastSyncedAt(source: string): Promise<string | null> {
+/**
+ * When data last came in from a source (a full or partial sync). Throws if
+ * it can't be read, so a failure never looks like "not synced yet".
+ */
+export const lastSyncedAt = cache(async (source: string): Promise<string | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sync_runs")
@@ -38,6 +27,6 @@ export async function lastSyncedAt(source: string): Promise<string | null> {
     .order("finished_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) return null;
+  if (error) throw new Error(`Couldn't read sync status: ${error.message}`);
   return data?.finished_at ?? null;
-}
+});

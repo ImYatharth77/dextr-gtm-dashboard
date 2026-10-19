@@ -9,13 +9,14 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* Logo, tabs, then the sync button and account menu on the right. */
 .nav {
   max-width: 1280px;
   margin: 0 auto;
   padding: 10px 24px;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  grid-template-areas: "brand links note right";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "brand links right";
   align-items: center;
   gap: 8px 20px;
 }
@@ -27,6 +28,14 @@
   min-height: 44px;
   text-decoration: none;
   border-radius: 8px;
+  color: var(--ink);
+}
+.brandMark {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-heading);
+  font-weight: 500;
 }
 
 .links {
@@ -66,7 +75,6 @@
   color: var(--ink);
   background: rgba(255, 255, 255, 0.7);
 }
-
 .active,
 .active:hover {
   color: var(--ink);
@@ -77,53 +85,37 @@
 .right {
   grid-area: right;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 14px;
-}
-
-
-.noteSlot {
-  grid-area: note;
-  min-width: 0;
-  justify-self: end;
-  max-width: 100%;
-}
-
-.note {
-  display: flex;
-  min-width: 0;
-  white-space: nowrap;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted-2);
-  font-size: 12.5px;
-}
-
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--teal);
-  box-shadow: 0 0 0 3px rgba(26, 144, 128, 0.18);
-  flex: none;
-}
-.dotOff {
-  background: var(--orange);
-  box-shadow: 0 0 0 3px rgba(244, 122, 56, 0.2);
-}
-
-.user {
-  display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
 }
 
+.placeholder {
+  color: var(--muted-2);
+}
+
+/* Account menu */
+.account {
+  position: relative;
+}
+.avatarButton {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.avatarButton:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
 .avatar {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: inline-grid;
   place-items: center;
@@ -132,16 +124,79 @@
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  flex: none;
+  transition: box-shadow 150ms var(--ease);
 }
-
-.userName {
-  display: inline-flex;
+.avatarButton:hover .avatar,
+.avatarButton[aria-expanded="true"] .avatar {
+  box-shadow: 0 0 0 3px rgba(9, 24, 47, 0.12);
+}
+.badgeDot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--orange);
+  border: 2px solid #f7f7f7;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 250px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  animation: rise 160ms var(--ease) both;
+}
+.menuHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+.menuHead .role {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.menuItem {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  font-weight: 500;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
 }
-
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--surface-hover);
+  color: var(--ink);
+  outline: none;
+}
+.menuWarn {
+  color: var(--bad);
+  font-size: 12px;
+  font-weight: 600;
+}
 .role {
   padding: 1px 8px;
   border-radius: 999px;
@@ -153,52 +208,48 @@
   text-transform: uppercase;
 }
 
-/* Narrower screens: brand and account on top, the tabs on their own row. */
-@media (max-width: 1240px) {
+/* Narrower screens: the tabs get their own row. */
+@media (max-width: 1060px) {
   .nav {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto 1fr auto;
     grid-template-areas:
-      "brand note right"
+      "brand . right"
       "links links links";
   }
-  .noteSlot {
-    justify-self: end;
-  }
 }
+
+/* Phones: one slim row (mark, sync time, avatar), and the tabs row tucks away
+   while scrolling down. */
 @media (max-width: 760px) {
   .nav {
-    padding: 8px 12px;
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      "brand right"
-      "links links"
-      "note note";
-    gap: 6px 10px;
+    padding: 6px 12px;
+    gap: 4px 8px;
   }
-  .noteSlot {
-    justify-self: start;
-  }
-  .right {
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-  .userName {
+  .brandFull {
     display: none;
+  }
+  .brandMark {
+    display: inline-flex;
   }
   .links {
     justify-self: stretch;
     min-width: 0;
-  }
-  .links {
     gap: 0;
+    max-height: 48px;
+    transition:
+      max-height 200ms var(--ease),
+      opacity 200ms var(--ease),
+      padding 200ms var(--ease);
+  }
+  .header[data-tucked="true"] .links {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    pointer-events: none;
   }
   .link {
     padding: 0 9px;
     font-size: 13.5px;
   }
-}
-
-.usageWarn {
-  color: var(--bad);
-  font-weight: 600;
 }

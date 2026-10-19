@@ -28,7 +28,8 @@ export async function setPushed(dealId: number, pushed: boolean): Promise<Overri
     const { data, error } = await db.from("deal_overrides").delete().eq("deal_id", dealId).select("deal_id");
     if (error) return { error: `Couldn't save: ${error.message}` };
     if (!data?.length) {
-      const { data: still } = await db.from("deal_overrides").select("deal_id").eq("deal_id", dealId).maybeSingle();
+      const { data: still, error: checkError } = await db.from("deal_overrides").select("deal_id").eq("deal_id", dealId).maybeSingle();
+      if (checkError) return { error: `Couldn't check the change was saved: ${checkError.message}` };
       if (still) return { error: "Only the deal's owner or an admin can change this." };
     }
   }

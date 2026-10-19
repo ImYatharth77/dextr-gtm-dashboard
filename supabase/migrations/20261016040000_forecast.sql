@@ -1,6 +1,9 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Phase 4: settings, the team roster and deal overrides for the forecast.
 -- Paste this whole file into the Supabase SQL editor and run it once.
--- It is safe to run again: it never overwrites values someone has changed.
+-- It never overwrites values someone has changed.
 
 -- Settings, one JSON document per key. Everyone reads, admins edit.
 create table if not exists public.app_settings (

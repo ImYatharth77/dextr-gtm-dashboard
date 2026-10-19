@@ -12,6 +12,12 @@ export function LoginForm() {
 
   return (
     <form action={action} className={styles.form} noValidate>
+      {params.get("removed") && !error && (
+        <p role="status" className="notice">
+          You&apos;ve been logged out because your login no longer has access. Ask one of the dashboard&apos;s admins if
+          that&apos;s a mistake.
+        </p>
+      )}
       <input type="hidden" name="next" value={params.get("next") ?? "/"} />
       <div className="field">
         <label htmlFor="email">Email</label>
@@ -46,7 +52,7 @@ export function LoginForm() {
       <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? "Logging in…" : "Log in"}
       </button>
-      <p className="muted small">Forgot your password? Ask an admin (Yatharth, Angel or Sajid) to reset it.</p>
+      <p className="muted small">Forgot your password? Ask one of the dashboard&apos;s admins to reset it.</p>
     </form>
   );
 }

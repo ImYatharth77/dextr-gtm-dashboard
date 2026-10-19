@@ -1,7 +1,7 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { describeError, logEvent } from "@/lib/logs";
+import { canViewLogs, describeError, logEvent } from "@/lib/logs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { SyncResult, SyncTrigger } from "./hubspot-sync";
@@ -54,20 +54,24 @@ export function syncRoute(source: string, run: Runner) {
       return NextResponse.json({ error: "Log in first." }, { status: 401 });
     }
 
-    // Pressing Refresh again within a minute of a finished sync does nothing.
-    const { data: recent } = await createAdminClient()
+    // Pressing Refresh again soon after a run started does nothing, so presses
+    // don't stack up long syncs or spend HubSpot's API allowance.
+    const { data: recent, error: recentError } = await createAdminClient()
       .from("sync_runs")
-      .select("finished_at")
+      .select("status")
       .eq("source", source)
-      .in("status", ["success", "partial"])
-      .gte("finished_at", new Date(Date.now() - 60_000).toISOString())
+      .gte("started_at", new Date(Date.now() - 2 * 60_000).toISOString())
+      .neq("status", "failed")
       .limit(1);
+    if (recentError) return NextResponse.json({ status: "failed", error: "Couldn't check recent syncs." }, { status: 502 });
     if (recent?.length) {
-      return NextResponse.json({ status: "skipped", reason: "Synced less than a minute ago." });
+      return NextResponse.json({ status: "skipped", reason: recent[0].status === "running" ? "A sync is already running." : "Synced less than 2 minutes ago." });
     }
 
     const result = await runAndLog(source, run, { trigger: "refresh", userId });
-    return NextResponse.json(result, { status: result.status === "failed" ? 502 : 200 });
+    // The full error is on the Logs page; people only see what to do next.
+    const shown = result.status === "failed" && !(await canViewLogs()) ? { ...result, error: "The sync failed. It's in the logs; try again in a few minutes." } : result;
+    return NextResponse.json(shown, { status: result.status === "failed" ? 502 : 200 });
   };
 }
 

@@ -1,3 +1,6 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Phase 2: run the HubSpot sync every 15 minutes.
 --
 -- Vercel's free plan only allows daily cron jobs, so Supabase's scheduler

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   customRange,
+  previousRange,
   formatPacificDateTime,
-  formatPacificDay,
   formatPacificStamp,
-  isInRange,
   pacificDateKey,
   pacificDaysBetween,
   pacificMidnight,
@@ -105,11 +104,9 @@ describe("periodRange", () => {
     expect(iso(r.end)).toBe("2026-12-01T08:00:00.000Z");
   });
 
-  it("ranges are half-open", () => {
+  it("ranges are half-open: one ends exactly where the next begins", () => {
     const r = periodRange("today", now);
-    expect(isInRange(r.start, r)).toBe(true);
-    expect(isInRange(r.end, r)).toBe(false);
-    expect(isInRange(new Date(r.end.getTime() - 1), r)).toBe(true);
+    expect(periodRange("today", r.end).start.getTime()).toBe(r.end.getTime());
   });
 });
 
@@ -137,7 +134,6 @@ describe("formatting", () => {
   it("formats like the mockups", () => {
     expect(formatPacificStamp("2026-10-16T13:42:00Z")).toBe("6:42 AM PT, Fri Oct 16");
     expect(formatPacificDateTime("2026-10-08T23:12:00Z")).toBe("Oct 8, 4:12 PM");
-    expect(formatPacificDay("2026-11-01T07:30:00Z")).toBe("Sun Nov 1");
   });
 });
 
@@ -176,5 +172,33 @@ describe("customRange", () => {
     expect(customRange("2025-01-01", "2026-10-01")).toBeNull();
     expect(customRange("2025-10-02", "2026-10-02")).not.toBeNull(); // 366 days
     expect(customRange("abc", "2026-10-01")).toBeNull();
+  });
+});
+
+describe("previousRange", () => {
+  const now = new Date("2026-10-20T19:30:00Z"); // Tue Oct 20, 12:30 PM Pacific
+  it("today so far vs the same weekday last week, to the same time", () => {
+    const r = previousRange("today", periodRange("today", now), now);
+    expect(r.start.toISOString()).toBe("2026-10-13T07:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-10-13T19:30:00.000Z");
+  });
+  it("this week so far vs last week to the same point", () => {
+    const r = previousRange("week", periodRange("week", now), now);
+    expect(r.start.toISOString()).toBe("2026-10-11T07:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-10-13T19:30:00.000Z");
+  });
+  it("this month so far vs last month to the same point, never into this month", () => {
+    const r = previousRange("month", periodRange("month", now), now);
+    expect(r.start.toISOString()).toBe("2026-09-01T07:00:00.000Z");
+    expect(r.end.toISOString()).toBe("2026-09-20T19:30:00.000Z");
+    const end31 = new Date("2026-03-31T19:00:00Z");
+    const m = previousRange("month", periodRange("month", end31), end31);
+    expect(m.end.getTime()).toBeLessThanOrEqual(periodRange("month", end31).start.getTime());
+  });
+  it("a custom range vs the same number of days just before it", () => {
+    const c = customRange("2026-10-05", "2026-10-10")!;
+    const r = previousRange("custom", c, now);
+    expect(r.start.toISOString()).toBe("2026-09-29T07:00:00.000Z");
+    expect(r.end.toISOString()).toBe(c.start.toISOString());
   });
 });

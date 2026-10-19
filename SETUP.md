@@ -16,7 +16,7 @@ In the Supabase dashboard, open **Project Settings > API Keys** and copy these t
 
 ## 2. Create the database table
 
-Open **SQL Editor > New query**, paste the whole of `supabase/migrations/20261016000000_profiles.sql`, and click **Run**. It is safe to run again.
+Open **SQL Editor > New query**, paste the whole of `supabase/migrations/20261016000000_profiles.sql`, and click **Run**.
 
 ## 3. Auth settings
 
@@ -123,7 +123,7 @@ The webhook URL is `https://dextr-gtm-dashboard.vercel.app/api/webhooks/aircall`
 
 ## 15. Forecast and activity tables
 
-In the Supabase SQL editor, run these in order (each is safe to run again):
+In the Supabase SQL editor, run these in order:
 
 1. `supabase/migrations/20261016040000_forecast.sql`: settings, the team roster and Pushed / inactive marks
 2. `supabase/migrations/20261016050000_activity.sql`: last touch and timeline lookups for the Activity and Accounts screens
@@ -133,4 +133,13 @@ In the Supabase SQL editor, run these in order (each is safe to run again):
 6. `supabase/migrations/20261016090000_app_logs.sql`: the debug logs behind the Logs page (only yatharth@dextr.ai can see it), a view of the 15-minute scheduler, and a daily clean-up of logs older than 30 days.
 7. `supabase/migrations/20261016100000_usage.sql`: the usage meter on the Logs page (database size against the Free Plan's 500 MB, growth per month) and a daily size snapshot.
 
-The full list, oldest first, is every file in `supabase/migrations`, run in filename order.
+8. `supabase/functions.sql`: the current version of every database function (see below).
+9. `supabase/migrations/20261019000000_review.sql`: reading any table now needs a dashboard login with a profile, not just any signed-in account. Run it after `functions.sql`, which creates the check it uses.
+
+The full list, oldest first, is every file in `supabase/migrations`, run in filename order, with `supabase/functions.sql` run just before `20261019000000_review.sql`.
+
+## Changing a database function
+
+`supabase/functions.sql` holds every function's current definition and is the one place to change them. It is safe to run again at any time: after editing it, paste the whole file into the SQL editor and run it. The migration files are history: they set up a new project once, in order, and are not re-run to change or repair a function.
+
+Run `functions.sql` before deploying code that needs a function it adds or changes. The October 19 review needs it for: atomic sync saves (`sync_replace_stage_history`, `sync_replace_links`, `sync_absorb_merged`), the rate-limited browser error log (`log_browser_error`), the login check (`is_member`) and saving each Settings tab on its own (`save_settings`).

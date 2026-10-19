@@ -1,6 +1,8 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Aircall calls on deals, counted once.
 -- Paste this whole file into the Supabase SQL editor and run it once.
--- It is safe to run again.
 --
 -- Rules (agreed with Yatharth, Oct 16):
 -- 0. HubSpot sometimes holds the same call twice (same rep, same number, same

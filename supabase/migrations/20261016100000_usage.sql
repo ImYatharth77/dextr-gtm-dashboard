@@ -1,7 +1,10 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Usage meter for the Logs page: how full the database is against the Free
 -- Plan's 500 MB limit, and how fast it grows. Only log viewers can read it.
 -- Paste this whole file into the Supabase SQL editor and run it once.
--- It is safe to run again. Needs 20261016090000_app_logs.sql first.
+-- Needs 20261016090000_app_logs.sql first.
 
 -- One row a day with the database's size, so growth is measured, not guessed.
 create table if not exists public.usage_snapshots (

@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
+import { readDeals, readOverrides, readStageHistory, readTeam } from "@/lib/data/base";
 import { pacificDateKey, pacificMonthKey } from "@/lib/time/pacific";
 import {
   DEFAULT_FORECAST_SETTINGS,
@@ -13,37 +15,10 @@ import {
 
 // Reads the synced HubSpot data, the roster, overrides and settings, and
 // runs the forecast. Takes the Supabase client as an argument so pages use
-// the logged-in user's client (row-level security applies) and checks can
-// use the admin client.
+// the logged-in user's client (row-level security applies). The reads are
+// shared per request (lib/data/base.ts), and so are these results.
 
-type DealRow = { id: number; name: string | null; owner_id: number | null; stage_id: string | null; amount: number | null };
-type HistoryRow = { deal_id: number; stage_id: string; entered_at: string };
-
-/**
- * Every row of a table, 1,000 at a time, optionally where `column = value`.
- * `orderBy` must identify rows uniquely, or pages can skip or repeat rows.
- */
-async function all<T>(
-  db: SupabaseClient,
-  table: string,
-  columns: string,
-  orderBy: string[],
-  where?: [column: string, value: unknown],
-): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    let q = db.from(table).select(columns);
-    if (where) q = q.eq(where[0], where[1]);
-    for (const col of orderBy) q = q.order(col);
-    q = q.range(from, from + 999);
-    const { data, error } = await q;
-    if (error) throw new Error(`Couldn't read ${table}: ${error.message}`);
-    out.push(...(data as T[]));
-    if (!data || data.length < 1000) return out;
-  }
-}
-
-export async function loadSettings(db: SupabaseClient): Promise<ForecastSettings> {
+export const loadSettings = cache(async (db: SupabaseClient): Promise<ForecastSettings> => {
   const { data, error } = await db.from("app_settings").select("value").eq("key", "forecast").maybeSingle();
   if (error) throw new Error(`Couldn't read forecast settings: ${error.message}`);
   const saved = (data?.value ?? {}) as Partial<ForecastSettings>;
@@ -53,15 +28,10 @@ export async function loadSettings(db: SupabaseClient): Promise<ForecastSettings
     rampTargets: { ...DEFAULT_FORECAST_SETTINGS.rampTargets, ...saved.rampTargets },
     missingAmountMonthly: saved.missingAmountMonthly ?? DEFAULT_FORECAST_SETTINGS.missingAmountMonthly,
   };
-}
+});
 
-export async function loadMembers(db: SupabaseClient): Promise<(Member & { displayName: string; email: string | null })[]> {
-  const rows = await all<{ hubspot_owner_id: number; full_name: string; display_name: string; email: string | null; role: Role; ramp_start_month: string | null }>(
-    db,
-    "team_members",
-    "hubspot_owner_id, full_name, display_name, email, role, ramp_start_month",
-    ["hubspot_owner_id"],
-  );
+export const loadMembers = cache(async (db: SupabaseClient): Promise<(Member & { displayName: string; email: string | null })[]> => {
+  const rows = await readTeam(db);
   return rows.map((r) => ({
     ownerId: r.hubspot_owner_id,
     name: r.full_name,
@@ -70,15 +40,11 @@ export async function loadMembers(db: SupabaseClient): Promise<(Member & { displ
     role: r.role,
     rampStartMonth: r.ramp_start_month,
   }));
-}
+});
 
 /** Every live deal in the Sales Pipeline, as forecast inputs. */
-export async function loadForecastDeals(db: SupabaseClient): Promise<ForecastDeal[]> {
-  const [deals, history, overrides] = await Promise.all([
-    all<DealRow>(db, "hubspot_deals", "id, name, owner_id, stage_id, amount", ["id"], ["archived", false]),
-    all<HistoryRow>(db, "hubspot_deal_stage_history", "deal_id, stage_id, entered_at", ["deal_id", "entered_at", "stage_id"]),
-    all<{ deal_id: number }>(db, "deal_overrides", "deal_id", ["deal_id"]),
-  ]);
+export const loadForecastDeals = cache(async (db: SupabaseClient): Promise<ForecastDeal[]> => {
+  const [deals, history, overrides] = await Promise.all([readDeals(db), readStageHistory(db), readOverrides(db)]);
   const pushed = new Set(overrides.map((o) => o.deal_id));
 
   // Latest entry into each stage, per deal.
@@ -107,13 +73,7 @@ export async function loadForecastDeals(db: SupabaseClient): Promise<ForecastDea
     });
   }
   return out;
-}
-
-/** The forecast for the current Pacific month, as of today. */
-export async function loadForecast(db: SupabaseClient, now: Date = new Date()): Promise<ForecastSummary> {
-  const [deals, members, settings] = await Promise.all([loadForecastDeals(db), loadMembers(db), loadSettings(db)]);
-  return forecastMonth(deals, members, { asOf: pacificDateKey(now), month: pacificMonthKey(now) }, settings);
-}
+});
 
 export type OverrideInfo = { setByName: string | null; setAt: string };
 
@@ -127,17 +87,12 @@ export type ForecastView = {
 };
 
 /** The forecast plus the names a screen needs to show it. */
-export async function loadForecastView(db: SupabaseClient, now: Date = new Date()): Promise<ForecastView> {
-  const [deals, members, settings, overrideRows] = await Promise.all([
-    loadForecastDeals(db),
-    loadMembers(db),
-    loadSettings(db),
-    all<{ deal_id: number; set_by_name: string | null; set_at: string }>(db, "deal_overrides", "deal_id, set_by_name, set_at", ["deal_id"]),
-  ]);
+export const loadForecastView = cache(async (db: SupabaseClient, now: Date = new Date()): Promise<ForecastView> => {
+  const [deals, members, settings, overrideRows] = await Promise.all([loadForecastDeals(db), loadMembers(db), loadSettings(db), readOverrides(db)]);
   return {
     forecast: forecastMonth(deals, members, { asOf: pacificDateKey(now), month: pacificMonthKey(now) }, settings),
     owners: new Map(members.map((m) => [m.ownerId, { name: m.name, displayName: m.displayName, role: m.role }])),
     overrides: new Map(overrideRows.map((o) => [o.deal_id, { setByName: o.set_by_name, setAt: o.set_at }])),
     settings,
   };
-}
+});

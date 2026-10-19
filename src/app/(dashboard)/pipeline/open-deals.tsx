@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { FilterBar, FilterSelect, MultiPick, type PickOption } from "@/components/filter-bar";
+import { InfoTip } from "@/components/info-tip";
 import { Pagination, usePages } from "@/components/pagination";
 
 export type DealRow = {
@@ -21,8 +23,8 @@ export type DealRow = {
   ceiling: string;
 };
 
-const FILTERS: { key: string; label: string; matches: (timing: string) => boolean }[] = [
-  { key: "all", label: "All", matches: () => true },
+// Timing statuses as the picker shows them; both early stages are one choice.
+const TIMINGS: { key: string; label: string; matches: (timing: string) => boolean }[] = [
   { key: "on_pace", label: "On pace", matches: (t) => t === "on_pace" },
   { key: "first_week_next_month", label: "First week next month", matches: (t) => t === "first_week_next_month" },
   { key: "past_pace", label: "Past pace", matches: (t) => t === "past_pace" },
@@ -32,28 +34,69 @@ const FILTERS: { key: string; label: string; matches: (timing: string) => boolea
   { key: "early", label: "Early stage", matches: (t) => t.startsWith("early_") },
 ];
 
-export function OpenDeals({ rows, missingAmountLabel }: { rows: DealRow[]; missingAmountLabel: string }) {
-  const [filter, setFilter] = useState("all");
-  const shown = useMemo(() => rows.filter((r) => FILTERS.find((f) => f.key === filter)!.matches(r.timing)), [rows, filter]);
-  const paged = usePages(shown, filter);
+type Filters = { q: string; owners: string[]; stages: string[]; timings: string[]; amount: "any" | "set" | "missing" };
+const NONE: Filters = { q: "", owners: [], stages: [], timings: [], amount: "any" };
+
+function matches(r: DealRow, f: Filters, skip?: "owners" | "stages" | "timings"): boolean {
+  const q = f.q.trim().toLowerCase();
+  if (q && !r.name.toLowerCase().includes(q)) return false;
+  if (skip !== "owners" && f.owners.length && !f.owners.includes(r.owner)) return false;
+  if (skip !== "stages" && f.stages.length && !f.stages.includes(r.stage)) return false;
+  if (skip !== "timings" && f.timings.length && !TIMINGS.some((t) => f.timings.includes(t.key) && t.matches(r.timing))) return false;
+  if (f.amount === "set" && r.noAmount) return false;
+  if (f.amount === "missing" && !r.noAmount) return false;
+  return true;
+}
+
+export function OpenDeals({ rows, missingAmount, howCounted }: { rows: DealRow[]; missingAmount: string; howCounted: React.ReactNode }) {
+  const [f, setF] = useState<Filters>(NONE);
+  const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
+  const shown = useMemo(() => rows.filter((r) => matches(r, f)), [rows, f]);
+  const paged = usePages(shown, JSON.stringify(f));
+
+  const options = (skip: "owners" | "stages" | "timings", values: { value: string; label: string; test: (r: DealRow) => boolean }[]): PickOption[] => {
+    const base = rows.filter((r) => matches(r, f, skip));
+    return values.map((v) => ({ value: v.value, label: v.label, count: base.filter(v.test).length }));
+  };
+  const unique = (key: "owner" | "stage") => [...new Set(rows.map((r) => r[key]))];
+  const ownerOptions = options("owners", unique("owner").sort().map((o) => ({ value: o, label: o, test: (r) => r.owner === o })));
+  const stageOptions = options("stages", unique("stage").map((s) => ({ value: s, label: s, test: (r) => r.stage === s })));
+  const timingOptions = options("timings", TIMINGS.filter((t) => rows.some((r) => t.matches(r.timing))).map((t) => ({ value: t.key, label: t.label, test: (r) => t.matches(r.timing) })));
+  const count = (f.owners.length ? 1 : 0) + (f.stages.length ? 1 : 0) + (f.timings.length ? 1 : 0) + (f.amount !== "any" ? 1 : 0);
+  const noAmount = rows.filter((r) => r.noAmount).length;
 
   return (
     <section className="section">
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+      <div className="card-head">
         <h2>Open deals and their timing</h2>
-        <div className="muted" aria-live="polite">
-          {shown.length} of {rows.length} open deals shown
-        </div>
+        <InfoTip>{howCounted}</InfoTip>
       </div>
-      <div role="group" aria-label="Timing status" className="chip-row">
-        {FILTERS.map((f) => (
-          <button key={f.key} type="button" className="chip" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
-            {f.label}
-          </button>
-        ))}
+      <div className="muted" aria-live="polite">
+        {shown.length === rows.length ? `${rows.length} open deals.` : `${shown.length} of ${rows.length} open deals shown.`}
+        {noAmount > 0 && (
+          <>
+            {" "}
+            {noAmount} {noAmount === 1 ? "has" : "have"} no amount in HubSpot and {noAmount === 1 ? "is" : "are"} counted at {missingAmount} (marked{" "}
+            <span className="no-amount-mark" aria-hidden="true">
+              ◦
+            </span>
+            ).{" "}
+            {f.amount !== "missing" && (
+              <button type="button" className="btn-link" onClick={() => set({ amount: "missing" })}>
+                Show them
+              </button>
+            )}
+          </>
+        )}
       </div>
+      <FilterBar search={f.q} onSearch={(q) => set({ q })} searchLabel="Search deals" count={count} onClear={count || f.q ? () => setF(NONE) : null}>
+        <MultiPick label="Owner" options={ownerOptions} chosen={f.owners} onChange={(owners) => set({ owners })} />
+        <MultiPick label="Stage" options={stageOptions} chosen={f.stages} onChange={(stages) => set({ stages })} />
+        <MultiPick label="Timing" options={timingOptions} chosen={f.timings} onChange={(timings) => set({ timings })} />
+        <FilterSelect label="Amount" value={f.amount} onChange={(amount) => set({ amount })} options={[["any", "Any"], ["set", "Has amount"], ["missing", "No amount"]]} />
+      </FilterBar>
       <div className="table-scroll">
-        <table className="num-table">
+        <table className="num-table phone-cards">
           <thead>
             <tr>
               <th>Deal</th>
@@ -75,27 +118,33 @@ export function OpenDeals({ rows, missingAmountLabel }: { rows: DealRow[]; missi
                 <td style={{ whiteSpace: "normal", minWidth: 220 }}>
                   <Link href={`/accounts?deal=${r.id}`}>{r.name}</Link>
                 </td>
-                <td className="left">{r.owner}</td>
-                <td className="left">{r.stage}</td>
-                <td>
-                  {r.acv}
-                  {r.noAmount && <span className="flag">{missingAmountLabel}</span>}
+                <td data-label="Owner" className="left">{r.owner}</td>
+                <td data-label="Stage" className="left">{r.stage}</td>
+                <td data-label="ACV" title={r.noAmount ? `No amount in HubSpot; counted at ${missingAmount}` : undefined}>
+                  <span>
+                    {r.noAmount && (
+                      <span className="no-amount-mark">
+                        ◦<span className="sr-only"> No amount, estimated:</span>
+                      </span>
+                    )}
+                    {r.acv}
+                  </span>
                 </td>
-                <td>{r.entered}</td>
-                <td>{r.days ?? ""}</td>
-                <td className="left">
+                <td data-label="Entered stage">{r.entered}</td>
+                <td data-label="Days in stage">{r.days ?? ""}</td>
+                <td data-label="Timing status" className="left">
                   <span className={`pill pill-${r.timing}`}>{r.timingLabel}</span>
                 </td>
-                <td>{r.chance}</td>
-                <td>{r.probability}</td>
-                <td className="strong">{r.expected}</td>
-                <td>{r.ceiling}</td>
+                <td data-label="Lands this month">{r.chance}</td>
+                <td data-label="Stage probability">{r.probability}</td>
+                <td data-label="Expected" className="strong">{r.expected}</td>
+                <td data-label="Ceiling">{r.ceiling}</td>
               </tr>
             ))}
             {shown.length === 0 && (
               <tr>
                 <td colSpan={11} className="muted" style={{ textAlign: "left" }}>
-                  No open deals with this timing status.
+                  No open deals match these filters.
                 </td>
               </tr>
             )}

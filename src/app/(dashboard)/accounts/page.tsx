@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { loadAccount } from "@/lib/activity/account";
 import { loadActivity } from "@/lib/activity/load";
 import { FLAG_LABELS } from "@/lib/activity/rigor";
+import { activityLine } from "@/lib/activity/text";
+import { money } from "@/lib/format";
 import { CALL_OUTCOMES } from "@/lib/hubspot/dispositions";
 import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
@@ -15,13 +17,6 @@ import { Loading } from "@/components/loading";
 export const metadata: Metadata = { title: "Accounts" };
 
 type Search = Promise<{ deal?: string }>;
-
-const LEVEL_STYLE = [
-  {},
-  { background: "#fbe7c6", color: "#4a2a0e" },
-  { background: "#f6cdb0", color: "#4a1e05" },
-  { background: "#e9a7a0", color: "#4a0f0a" },
-];
 
 // Every deal in a filterable, sortable table (the list view).
 async function AllDeals() {
@@ -52,7 +47,7 @@ async function AllDeals() {
     acv: d.acv,
     createdAt: d.createdAt ? pacificDateKey(d.createdAt) : null,
     lastTouchAt: d.lastTouch ? pacificDateKey(d.lastTouch.at) : null,
-    lastTouchType: d.lastTouch?.type ?? null,
+    lastTouchText: d.lastTouch ? `${activityLine(d.lastTouch)}${d.lastTouch.ownerName ? `, ${d.lastTouch.ownerName}` : ""}` : null,
     daysSinceTouch: d.daysSinceTouch,
     touchLevel: d.touchLevel,
     nextStep: d.nextStepLabel,
@@ -99,7 +94,7 @@ async function AccountView({ dealId }: { dealId: number }) {
           <div className="stat">
             <div className="stat-label">Deal value</div>
             <div className="stat-value">
-              {a.deal.amountMonthly === null ? <span className="warn">No amount set</span> : `$${a.deal.amountMonthly.toLocaleString("en-US")}/mo, $${(a.deal.amountMonthly * 12).toLocaleString("en-US")} ACV`}
+              {a.deal.amountMonthly === null ? <span className="warn">No amount set</span> : `${money(a.deal.amountMonthly)}/mo, ${money(a.deal.amountMonthly * 12)} ACV`}
             </div>
           </div>
           <div className="stat">
@@ -109,7 +104,7 @@ async function AccountView({ dealId }: { dealId: number }) {
           <div className="stat">
             <div className="stat-label">Last touch</div>
             <div className="stat-value">
-              <span style={{ padding: a.deal.open && a.touchLevel ? "2px 10px" : 0, borderRadius: 999, ...(a.deal.open ? LEVEL_STYLE[a.touchLevel] : {}) }}>
+              <span className={a.deal.open && a.touchLevel ? `level level-${a.touchLevel}` : undefined} style={a.deal.open && a.touchLevel ? { fontSize: "inherit", padding: "2px 10px" } : undefined}>
                 {a.daysSinceTouch === null ? "Never" : a.daysSinceTouch === 0 ? "Today" : `${a.daysSinceTouch} day${a.daysSinceTouch === 1 ? "" : "s"} ago`}
               </span>
             </div>
@@ -131,7 +126,7 @@ async function AccountView({ dealId }: { dealId: number }) {
       <Timeline items={a.timeline} />
       {a.timelineCapped && <p className="muted small">Showing the latest 200 activities. The figures at the top cover everything.</p>}
       <p className="muted small">
-        From the dashboard&apos;s copy of HubSpot, refreshed every 15 minutes (press Refresh now for the latest). Includes
+        From the dashboard&apos;s copy of HubSpot, refreshed every 15 minutes (press the sync time at the top for the latest). Includes
         everything logged on this deal, its contacts and its company. All times Pacific.
       </p>
     </>

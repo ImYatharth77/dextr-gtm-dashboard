@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HUBSPOT_STAGE_KEYS, LATE_STAGES, STAGE_LABELS, type StageKey } from "@/lib/forecast/engine";
+import { must } from "@/lib/data/base";
+import { loadOwnerDirectory } from "@/lib/owners";
 import { loadRigorSettings } from "@/lib/settings";
 import { rigorFor, type Flag } from "./rigor";
 
@@ -52,12 +54,11 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
   if (!stage) return null;
 
   const since = new Date(now.getTime() - 30 * DAY_MS).toISOString();
-  const [activities, history, links, members, owners, rigor, summaryRes, countsRes] = await Promise.all([
+  const [activities, historyRes, linksRes, directory, rigor, summaryRes, countsRes] = await Promise.all([
     db.rpc("deal_activities", { p_deal_id: dealId, p_limit: TIMELINE_LIMIT }),
     db.from("hubspot_deal_stage_history").select("stage_id, entered_at, updated_by_user_id").eq("deal_id", dealId).order("entered_at"),
     db.from("hubspot_associations").select("to_type, to_id").eq("from_type", "deal").eq("from_id", dealId),
-    db.from("team_members").select("hubspot_owner_id, display_name"),
-    db.from("hubspot_owners").select("id, user_id, first_name, last_name"),
+    loadOwnerDirectory(db),
     loadRigorSettings(db),
     // Worked out in the database over all of the deal's activity, so these
     // match the Activity screen however long the history is.
@@ -70,20 +71,21 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
   const summary = (summaryRes.data as { last_touch_at: string | null; demo_at: string | null; first_call_or_email_after_demo_at: string | null; next_meeting_at: string | null; next_task_at: string | null }[])[0];
   const counts = countsRes.data as { type: string; disposition: string | null; n: number }[];
 
-  const nameByOwner = new Map<number, string>();
-  for (const o of owners.data ?? []) nameByOwner.set(o.id, [o.first_name, o.last_name].filter(Boolean).join(" "));
-  for (const m of members.data ?? []) nameByOwner.set(m.hubspot_owner_id, m.display_name);
-  const nameByUser = new Map<number, string>();
-  for (const o of owners.data ?? []) if (o.user_id) nameByUser.set(o.user_id, nameByOwner.get(o.id) ?? "");
+  const history = { data: must(historyRes, "stage history") };
+  const links = must(linksRes, "the deal's links");
+  const nameByOwner = new Map([...directory.values()].map((o) => [o.id, o.name]));
+  const nameByUser = new Map([...directory.values()].filter((o) => o.userId).map((o) => [o.userId!, o.name]));
 
-  const contactIds = (links.data ?? []).filter((l) => l.to_type === "contact").map((l) => l.to_id);
-  const companyId = (links.data ?? []).find((l) => l.to_type === "company")?.to_id;
-  const [contacts, company] = await Promise.all([
+  const contactIds = links.filter((l) => l.to_type === "contact").map((l) => l.to_id);
+  const companyId = links.find((l) => l.to_type === "company")?.to_id;
+  const [contactsRes, companyRes] = await Promise.all([
     contactIds.length
       ? db.from("hubspot_contacts").select("id, first_name, last_name, email, job_title, company_name").in("id", contactIds.slice(0, 50)).eq("archived", false)
       : Promise.resolve({ data: [] as { id: number; first_name: string | null; last_name: string | null; email: string | null; job_title: string | null; company_name: string | null }[] }),
-    companyId ? db.from("hubspot_companies").select("name, city, state, domain").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null }),
+    companyId ? db.from("hubspot_companies").select("name, city, state, domain").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
+  const contacts = { data: must(contactsRes as { data: { id: number; first_name: string | null; last_name: string | null; email: string | null; job_title: string | null; company_name: string | null }[] | null; error: { message: string } | null }, "contacts") };
+  const company = { data: must(companyRes as { data: { name: string | null; city: string | null; state: string | null; domain: string | null } | null; error: { message: string } | null }, "the company") };
   const firstContact = (contacts.data ?? [])[0];
 
   type ActRow = { type: TimelineItem["kind"]; id: number; occurred_at: string | null; owner_id: number | null; title: string | null; body: string | null; direction: string | null; status: string | null; duration_ms: number | null; details: Record<string, string | undefined> };

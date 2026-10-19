@@ -1,0 +1,99 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { dataCheckSentences, loadDataChecks } from "@/lib/data-checks";
+import { must, readDeals, readStageHistory } from "@/lib/data/base";
+import { loadForecastView } from "@/lib/forecast/load";
+import { dateSpan, monthName } from "@/lib/format";
+import { countByOwner, firstArrivals, stageEvents, sumCounts } from "@/lib/metrics/stage-entries";
+import { loadOwnerDirectory } from "@/lib/owners";
+import { loadFunnelBaselines } from "@/lib/settings";
+import { customRange, pacificDateKey, periodRange, previousRange, type Range } from "@/lib/time/pacific";
+import { funnelRows, previousLabel, repRows, revenueRows, totals, type CallStats, type PeriodData, type PeriodKey, type RevenueRow } from "./build";
+
+export type HomeData = {
+  today: string;
+  periods: Partial<Record<PeriodKey, PeriodData>>;
+  custom: { from: string; to: string } | null;
+  customInvalid: boolean;
+  monthName: string;
+  aircallConnected: boolean;
+  dataCheck: string[];
+  revenue: RevenueRow[];
+  company: { target: number; closed: number; expected: number };
+  /** The people Home leaves off the leaderboard, for its footnote. */
+  offLeaderboard: string[];
+};
+
+/** Everything Home shows, for the given custom range (if any). */
+export async function loadHome(db: SupabaseClient, now: Date, from?: string, to?: string): Promise<HomeData> {
+  const custom = customRange(from, to);
+  const ranges: Partial<Record<PeriodKey, Range>> = { today: periodRange("today", now), week: periodRange("week", now), month: periodRange("month", now) };
+  if (custom) ranges.custom = custom;
+  const keys = Object.keys(ranges) as PeriodKey[];
+
+  const [view, baselines, history, deals, directory, checks] = await Promise.all([
+    loadForecastView(db, now),
+    loadFunnelBaselines(db),
+    readStageHistory(db),
+    readDeals(db),
+    loadOwnerDirectory(db),
+    loadDataChecks(db, now),
+  ]);
+  const { aircallConnected } = checks;
+  const reps = [...view.owners.entries()]
+    .filter(([, o]) => o.role === "rep")
+    .map(([id]) => ({ ownerId: id, name: directory.get(id)?.name ?? `Owner ${id}`, email: directory.get(id)?.email ?? null }));
+  const dealInfo = new Map(deals.map((d) => [d.id, { ownerId: d.owner_id, amountMonthly: d.amount }]));
+  const first = firstArrivals(stageEvents(history));
+
+  // Outbound calls, answered calls and talk time per Aircall user, added up in the database.
+  async function callStats(range: Range): Promise<Map<string, CallStats> | null> {
+    if (!aircallConnected) return null;
+    const rows = must(
+      (await db.rpc("aircall_call_stats", { p_start: range.start.toISOString(), p_end: range.end.toISOString() })) as {
+        data: { user_email: string; calls: number; connected: number; talk_s: number }[] | null;
+        error: { message: string } | null;
+      },
+      "call counts",
+    );
+    return new Map(rows.map((r) => [r.user_email, { calls: Number(r.calls), connected: Number(r.connected), talk: Number(r.talk_s) }]));
+  }
+
+  const month = view.forecast.month;
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "America/Los_Angeles" }).format(now);
+  const periods: Partial<Record<PeriodKey, PeriodData>> = {};
+  await Promise.all(
+    keys.map(async (key) => {
+      const range = ranges[key]!;
+      const prev = previousRange(key, range, now);
+      const [calls, prevCalls] = await Promise.all([callStats(range), callStats(prev)]);
+      const byOwner = countByOwner(first, dealInfo, range, view.settings.missingAmountMonthly);
+      const prevByOwner = countByOwner(first, dealInfo, prev, view.settings.missingAmountMonthly);
+      const rows = repRows(reps, byOwner, calls);
+      const prevRows = repRows(reps, prevByOwner, prevCalls);
+      const days = Math.round((range.end.getTime() - range.start.getTime()) / 86_400_000);
+      periods[key] = {
+        label: key === "today" ? "today" : key === "week" ? "this week" : key === "month" ? `${monthName(month)} to date` : dateSpan(from!, to!),
+        totals: totals(rows, sumCounts(byOwner.values()), aircallConnected),
+        previous: { label: previousLabel(key, weekday, days), totals: totals(prevRows, sumCounts(prevByOwner.values()), aircallConnected) },
+        reps: rows,
+        funnel: funnelRows(rows, aircallConnected, baselines),
+      };
+    }),
+  );
+
+  const f = view.forecast;
+  const offLeaderboard = [...view.owners.entries()].filter(([, o]) => o.role === "enterprise").map(([id]) => directory.get(id)?.name ?? `Owner ${id}`);
+  return {
+    today: pacificDateKey(now),
+    periods,
+    custom: custom ? { from: from!, to: to! } : null,
+    customInvalid: Boolean(from || to) && !custom,
+    monthName: monthName(month),
+    aircallConnected,
+    dataCheck: dataCheckSentences(checks),
+    revenue: revenueRows(f.members.map((m) => ({ ...m, name: directory.get(m.ownerId)?.name ?? m.name }))),
+    company: { target: f.company.target, closed: f.company.closed, expected: f.company.expected },
+    offLeaderboard,
+  };
+}

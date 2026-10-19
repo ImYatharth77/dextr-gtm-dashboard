@@ -1,15 +1,21 @@
 import "server-only";
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 // Debug logs for the Logs page. Writing a log never throws and never slows a
 // request down much: if the log can't be saved, it goes to the console only.
 
-/** Logins that can open the Logs page. Keep in step with can_view_logs() in the database. */
-export const LOG_VIEWERS = ["yatharth@dextr.ai"];
-
-export function canViewLogs(email: string | null | undefined): boolean {
-  return !!email && LOG_VIEWERS.includes(email.toLowerCase());
-}
+/**
+ * Whether the logged-in person can open the Logs page. The list lives in one
+ * place, the database's can_view_logs(), which also guards the log tables.
+ * Asked once per request.
+ */
+export const canViewLogs = cache(async (): Promise<boolean> => {
+  const db = await createClient();
+  const { data, error } = await db.rpc("can_view_logs");
+  return !error && data === true;
+});
 
 export type LogEntry = {
   level: "error" | "warn" | "info";

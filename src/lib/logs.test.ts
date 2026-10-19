@@ -2,14 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-const { canViewLogs, describeError, scrub } = await import("./logs");
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
+const { describeError, scrub } = await import("./logs");
 
 describe("logs", () => {
-  it("only Yatharth can view logs, whatever the email's case", () => {
-    expect(canViewLogs("Yatharth@Dextr.ai")).toBe(true);
-    expect(canViewLogs("raghu.r@dextr.ai")).toBe(false);
-    expect(canViewLogs(null)).toBe(false);
-  });
+  // Who can view logs is decided by can_view_logs() in the database (tested with the SQL).
 
   it("never stores secrets, at any depth", () => {
     const out = scrub({ headers: { Authorization: "Bearer abc", cookie: "sb=1", accept: "json" }, apiToken: "x", nested: [{ password: "p" }] }) as Record<string, unknown>;

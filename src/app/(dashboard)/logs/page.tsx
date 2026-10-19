@@ -10,10 +10,10 @@ import { LogsView, type LogRow, type RunRow, type Scheduler } from "./logs-view"
 
 export const metadata: Metadata = { title: "Logs" };
 
-// Debugging page, for the people in LOG_VIEWERS only. Everyone else gets a 404.
+// Debugging page, for the people can_view_logs() allows. Everyone else gets a 404.
 async function Logs() {
-  const me = await requireProfile();
-  if (!canViewLogs(me.email)) notFound();
+  await requireProfile();
+  if (!(await canViewLogs())) notFound();
   const db = await createClient();
   const [logs, runs, scheduler, usage] = await Promise.all([
     db.from("app_logs").select("id, at, level, source, message, path, digest, user_email, detail").order("at", { ascending: false }).limit(300),

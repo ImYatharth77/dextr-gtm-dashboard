@@ -9,7 +9,7 @@ export default function LoginPage() {
     <>
       <div>
         <h1>Log in</h1>
-        <p className="muted">Accounts are created by an admin. Ask Yatharth, Angel or Sajid if you need one.</p>
+        <p className="muted">Accounts are created by the dashboard&apos;s admins. Ask one if you need one.</p>
       </div>
       <Suspense>
         <LoginForm />

@@ -1,6 +1,8 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Phase 2: a copy of HubSpot in Supabase, refreshed every 15 minutes.
 -- Paste this whole file into the Supabase SQL editor and run it once.
--- It is safe to run again.
 --
 -- Only the sync (server code with the secret key) writes these tables.
 -- Everyone logged in can read them, because the whole team sees everything.

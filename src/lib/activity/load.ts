@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import { HUBSPOT_STAGE_KEYS, LATE_STAGES, STAGE_LABELS, TIMING_LABELS, type StageKey, type TimingStatus } from "@/lib/forecast/engine";
+import { readDeals, readStageHistory } from "@/lib/data/base";
 import { loadForecastView } from "@/lib/forecast/load";
+import { loadOwnerDirectory, ownerName as nameOf } from "@/lib/owners";
 import { loadRigorSettings, type RigorSettings } from "@/lib/settings";
 import { rigorFor, type Flag } from "./rigor";
 
@@ -54,19 +57,14 @@ async function pages<T>(fetchPage: (from: number, to: number) => PromiseLike<{ d
 }
 
 /** Every live deal with its last touch, next step, timing and flags. */
-export async function loadActivity(db: SupabaseClient, now: Date = new Date()): Promise<{ deals: ActivityDeal[]; rigor: RigorSettings; owners: { id: number; name: string }[] }> {
-  const [deals, history, summary, view, rigor] = await Promise.all([
-    pages<{ id: number; name: string | null; stage_id: string | null; owner_id: number | null; amount: number | null; created_at: string | null; next_step: string | null; next_step_date: string | null; next_activity_at: string | null; next_meeting_at: string | null }>(
-      (a, b) => db.from("hubspot_deals").select("id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at").eq("archived", false).order("id").range(a, b),
-      "deals",
-    ),
-    pages<{ deal_id: number; stage_id: string; entered_at: string }>(
-      (a, b) => db.from("hubspot_deal_stage_history").select("deal_id, stage_id, entered_at").order("deal_id").order("entered_at").order("stage_id").range(a, b),
-      "stage history",
-    ),
+export const loadActivity = cache(async (db: SupabaseClient, now: Date = new Date()): Promise<{ deals: ActivityDeal[]; rigor: RigorSettings }> => {
+  const [deals, history, summary, view, rigor, directory] = await Promise.all([
+    readDeals(db),
+    readStageHistory(db),
     pages<SummaryRow>((a, b) => db.rpc("deal_activity_summary").order("deal_id").range(a, b), "activity summary"),
     loadForecastView(db, now),
     loadRigorSettings(db),
+    loadOwnerDirectory(db),
   ]);
 
   const histByDeal = new Map<number, { stage_id: string; entered_at: string }[]>();
@@ -74,7 +72,7 @@ export async function loadActivity(db: SupabaseClient, now: Date = new Date()): 
   const summaryByDeal = new Map(summary.map((s) => [s.deal_id, s]));
   const forecastById = new Map(view.forecast.deals.map((d) => [d.id, d]));
   const lateIds = new Set(Object.entries(HUBSPOT_STAGE_KEYS).filter(([, k]) => LATE_STAGES.includes(k)).map(([id]) => id));
-  const ownerName = (id: number | null) => (id !== null ? view.owners.get(id)?.name : undefined) ?? null;
+  const ownerName = (id: number | null) => (id !== null ? directory.get(id)?.name : undefined) ?? null;
 
   const out: ActivityDeal[] = [];
   for (const d of deals) {
@@ -113,7 +111,7 @@ export async function loadActivity(db: SupabaseClient, now: Date = new Date()): 
       stageLabel: STAGE_LABELS[stage],
       open: r.open,
       ownerId: d.owner_id,
-      owner: ownerName(d.owner_id) ?? "Unknown owner",
+      owner: nameOf(directory, d.owner_id),
       acv: d.amount === null ? null : d.amount * 12,
       createdAt: d.created_at,
       timing: f?.timing ?? null,
@@ -140,8 +138,5 @@ export async function loadActivity(db: SupabaseClient, now: Date = new Date()): 
     });
   }
 
-  const owners = [...new Map(out.filter((d) => d.ownerId !== null).map((d) => [d.ownerId!, d.owner])).entries()]
-    .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  return { deals: out, rigor, owners };
-}
+  return { deals: out, rigor };
+});

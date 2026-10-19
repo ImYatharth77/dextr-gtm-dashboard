@@ -1,30 +1,37 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { logOut } from "@/app/(auth)/actions";
 import { requireProfile, shortName } from "@/lib/auth";
 import { canViewLogs } from "@/lib/logs";
 import { createClient } from "@/lib/supabase/server";
 import { lastSyncedAt } from "@/lib/sync/status";
 import { formatPacificDateTime, formatPacificStamp, pacificDateKey } from "@/lib/time/pacific";
-import { BrandLockup } from "./logo";
-import { RefreshButton } from "./refresh-button";
+import { AccountMenu } from "./account-menu";
+import { HeaderShell } from "./header-shell";
+import { BrandLockup, DextrMark } from "./logo";
 import { NavLinks } from "./nav-links";
+import { SyncButton } from "./sync-button";
 import styles from "./top-nav.module.css";
 
-async function SyncNote() {
-  // The older of the two sources, so "last synced" never overstates freshness.
-  const times = (await Promise.all([lastSyncedAt("hubspot"), lastSyncedAt("aircall")])).filter((t): t is string => t !== null);
-  const at = times.length ? times.sort()[0] : null;
-  // Short on screen ("Synced 8:30 AM PT"), the full wording on hover.
-  const short = !at ? "Not synced yet" : pacificDateKey(at) === pacificDateKey(new Date()) ? `Synced ${formatPacificStamp(at).split(", ")[0]}` : `Synced ${formatPacificDateTime(at)} PT`;
-  const full = `${at ? `Last synced ${formatPacificStamp(at)}` : "Not synced yet"}. All times Pacific.`;
-  return (
-    <span className={styles.note} title={full}>
-      <span className={at ? styles.dot : `${styles.dot} ${styles.dotOff}`} aria-hidden="true" />
-      <span aria-hidden="true">{short}</span>
-      <span className="sr-only">{full}</span>
-    </span>
-  );
+// The top bar: logo, tabs, one sync button, and your account menu.
+
+async function Sync() {
+  // The older of the two sources, so "synced" never overstates freshness.
+  let at: string | null = null;
+  let failed = false;
+  try {
+    const times = (await Promise.all([lastSyncedAt("hubspot"), lastSyncedAt("aircall")])).filter((t): t is string => t !== null);
+    at = times.length ? times.sort()[0] : null;
+  } catch {
+    failed = true;
+  }
+  const now = new Date();
+  const time = at ? formatPacificStamp(at).split(", ")[0].replace(" PT", "") : null; // "2:00 PM"
+  const sameDay = at ? pacificDateKey(at) === pacificDateKey(now) : false;
+  const label = failed ? "Sync status unavailable" : !at ? "Not synced yet" : sameDay ? `Synced ${time}` : `Synced ${formatPacificDateTime(at)}`;
+  const detail = failed ? "Couldn't read when data last synced." : `${at ? `Last synced ${formatPacificStamp(at)}` : "Not synced yet"}. All times Pacific.`;
+  // Syncs run every 15 minutes; older than 45 minutes means something is wrong.
+  const stale = failed || !at || now.getTime() - Date.parse(at) > 45 * 60_000;
+  return <SyncButton label={label} shortLabel={failed || !at ? "Sync" : sameDay ? time! : "Sync"} detail={detail} stale={stale} />;
 }
 
 function initials(name: string): string {
@@ -32,74 +39,42 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-// The Logs link, with a warning when the database nears the Free Plan's
-// 500 MB limit (70% and up). Only shown to log viewers.
-async function LogsLink() {
-  const db = await createClient();
-  const { data } = await db.rpc("db_usage_share");
-  const share = typeof data === "number" ? data : Number(data ?? 0);
-  if (share >= 0.7) {
-    return (
-      <Link href="/logs#usage" className={`btn-link ${styles.usageWarn}`} title="The database is nearing Supabase's Free Plan limit">
-        Logs · DB {Math.round(share * 100)}% full
-      </Link>
-    );
+async function Account() {
+  const [profile, logs] = await Promise.all([requireProfile(), canViewLogs()]);
+  let dbShare: number | null = null;
+  if (logs) {
+    const { data } = await (await createClient()).rpc("db_usage_share");
+    dbShare = data === null || data === undefined ? null : Number(data);
   }
-  return (
-    <Link href="/logs" className="btn-link">
-      Logs
-    </Link>
-  );
-}
-
-async function UserMenu() {
-  const profile = await requireProfile();
-  const name = shortName(profile);
-  return (
-    <span className={styles.user}>
-      <span className={styles.avatar} aria-hidden="true">
-        {initials(name)}
-      </span>
-      <span className={styles.userName} title={name}>
-        {name.includes("@") ? name.split("@")[0] : name}
-        {profile.role === "admin" && <span className={styles.role}>Admin</span>}
-      </span>
-      {canViewLogs(profile.email) && (
-        <Suspense fallback={<Link href="/logs" className="btn-link">Logs</Link>}>
-          <LogsLink />
-        </Suspense>
-      )}
-      <form action={logOut}>
-        <button type="submit" className="btn-link">
-          Log out
-        </button>
-      </form>
-    </span>
-  );
+  const name = profile.full_name || shortName(profile);
+  return <AccountMenu name={name} email={profile.email} initials={initials(name)} isAdmin={profile.role === "admin"} logs={{ show: logs, dbShare }} />;
 }
 
 export function TopNav() {
   return (
-    <header className={styles.header}>
+    <HeaderShell>
       <nav aria-label="Main" className={styles.nav}>
         <Link href="/" className={styles.brand} aria-label="Dextr GTM home">
-          <BrandLockup height={17} />
+          <span className={styles.brandFull}>
+            <BrandLockup height={17} />
+          </span>
+          <span className={styles.brandMark}>
+            <DextrMark size={20} />
+            <span>GTM</span>
+          </span>
         </Link>
         <div className={styles.links}>
           <NavLinks />
         </div>
-        <div className={styles.noteSlot}>
-          <Suspense fallback={<span className={styles.note}>All times Pacific</span>}>
-            <SyncNote />
-          </Suspense>
-        </div>
         <div className={styles.right}>
-          <RefreshButton />
-          <Suspense fallback={<span className={styles.user} />}>
-            <UserMenu />
+          <Suspense fallback={<span className={`sync-button ${styles.placeholder}`}>Syncing…</span>}>
+            <Sync />
+          </Suspense>
+          <Suspense fallback={<span className={styles.avatar} aria-hidden="true" />}>
+            <Account />
           </Suspense>
         </div>
       </nav>
-    </header>
+    </HeaderShell>
   );
 }

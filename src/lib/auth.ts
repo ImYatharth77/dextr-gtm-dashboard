@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 export type Role = "admin" | "member";
@@ -12,9 +13,9 @@ export type Profile = {
   role: Role;
 };
 
-// The logged-in user's profile. Sends them to /login if there is no valid
-// session. Every Server Action calls this itself rather than trusting the page.
-export async function requireProfile(): Promise<Profile> {
+// The logged-in user's profile, read once per request. Sends them to /login
+// if there is no valid session. Every Server Action calls this itself rather than trusting the page.
+export const requireProfile = cache(async (): Promise<Profile> => {
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub;
@@ -26,16 +27,13 @@ export async function requireProfile(): Promise<Profile> {
     .eq("id", userId)
     .single();
 
-  if (error || !profile) {
-    // Logged in, but no profile row. That means the database setup in
-    // supabase/migrations hasn't been run yet.
-    throw new Error(
-      "Your login worked, but your profile is missing. Run the SQL in supabase/migrations in the Supabase SQL editor, then reload.",
-    );
-  }
+  // No profile row: their login was removed while their session was still
+  // valid. Sign them out rather than show an error page.
+  if (error?.code === "PGRST116" || (!error && !profile)) redirect("/api/auth/no-profile");
+  if (error) throw new Error(`Couldn't read your profile: ${error.message}`);
 
   return profile as Profile;
-}
+});
 
 export async function requireAdmin(): Promise<Profile> {
   const profile = await requireProfile();

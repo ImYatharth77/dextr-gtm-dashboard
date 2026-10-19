@@ -2,75 +2,28 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireProfile } from "@/lib/auth";
 import { loadActivity } from "@/lib/activity/load";
-import { loadMembers } from "@/lib/forecast/load";
-import { readAll } from "@/lib/read-all";
+import { readHubSpotOwners } from "@/lib/data/base";
+import { GMAIL_WINDOW_DAYS, loadDataChecks } from "@/lib/data-checks";
 import { createClient } from "@/lib/supabase/server";
-import { periodRange, workingDaysWindowStart } from "@/lib/time/pacific";
-import { ActivityList } from "./activity-list";
+import { AttentionList } from "./attention-list";
 import { Loading } from "@/components/loading";
 
-export const metadata: Metadata = { title: "Activity" };
-
-const GMAIL_WINDOW_DAYS = 3;
+export const metadata: Metadata = { title: "Needs attention" };
 
 async function Activity() {
   const me = await requireProfile();
   const db = await createClient();
   // Same rule as the database's can_override_deal: you own a deal if your
   // login email is the HubSpot owner's email.
-  const [{ deals, rigor, owners }, hubspotOwners] = await Promise.all([
-    loadActivity(db),
-    readAll<{ id: number; email: string | null }>(db, "hubspot_owners", "id, email", ["id"]),
-  ]);
+  const [{ deals, rigor }, hubspotOwners] = await Promise.all([loadActivity(db), readHubSpotOwners(db)]);
   const mine = hubspotOwners.find((o) => o.email && o.email.toLowerCase() === me.email.toLowerCase());
   return (
-    <ActivityList
-      deals={deals}
-      owners={owners}
-      touchLevels={rigor.touchWarningDays}
-      myOwnerId={mine?.id ?? null}
-      isAdmin={me.role === "admin"}
-    />
+    <AttentionList deals={deals} rigor={rigor} myOwnerId={mine?.id ?? null} isAdmin={me.role === "admin"} />
   );
 }
 
 async function DataChecks() {
-  const db = await createClient();
-  const now = new Date();
-  const today = periodRange("today", now);
-  const since = workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString();
-
-  const [members, emails, openDeals, aircallAny] = await Promise.all([
-    loadMembers(db),
-    db.rpc("emails_logged_since", { p_since: since }),
-    readAll<{ id: number; owner_id: number | null; stage_id: string | null }>(db, "hubspot_deals", "id, owner_id, stage_id", ["id"], [["archived", false]]),
-    db.from("aircall_calls").select("id").limit(1),
-  ]);
-  if (emails.error) throw new Error(`Couldn't count logged emails: ${emails.error.message}`);
-  const emailsBy = new Map(((emails.data ?? []) as { owner_id: number; emails: number }[]).map((e) => [e.owner_id, e.emails]));
-  const openBy = new Map<number, number>();
-  for (const d of openDeals) if (d.owner_id && d.stage_id !== "closedwon" && d.stage_id !== "closedlost") openBy.set(d.owner_id, (openBy.get(d.owner_id) ?? 0) + 1);
-  const sellers = members.filter((m) => m.role === "rep" || m.role === "enterprise" || m.role === "leadership");
-  const callers = members.filter((m) => m.role === "rep");
-  const aircallConnected = !aircallAny.error && (aircallAny.data?.length ?? 0) > 0;
-
-  let callRows: { name: string; aircall: number; hubspot: number }[] = [];
-  if (aircallConnected) {
-    // Exact counts from the database; reading rows would stop at Supabase's 1,000-row limit.
-    const from = today.start.toISOString();
-    const to = today.end.toISOString();
-    callRows = await Promise.all(
-      callers.map(async (m) => {
-        const [ac, hs] = await Promise.all([
-          m.email
-            ? db.from("aircall_calls").select("id", { count: "exact", head: true }).eq("direction", "outbound").eq("user_email", m.email.toLowerCase()).gte("started_at", from).lt("started_at", to)
-            : Promise.resolve({ count: 0 }),
-          db.from("hubspot_activities").select("id", { count: "exact", head: true }).eq("type", "call").eq("direction", "OUTBOUND").eq("archived", false).is("duplicate_of", null).eq("owner_id", m.ownerId).gte("occurred_at", from).lt("occurred_at", to),
-        ]);
-        return { name: m.name, aircall: ac.count ?? 0, hubspot: hs.count ?? 0 };
-      }),
-    );
-  }
+  const { aircallConnected, calls: callRows, emails: sellers } = await loadDataChecks(await createClient());
 
   return (
     <section className="section" style={{ gap: 14 }}>
@@ -90,17 +43,14 @@ async function DataChecks() {
                   </tr>
                 </thead>
                 <tbody>
-                  {callRows.map((r) => {
-                    const missing = Math.max(0, r.aircall - r.hubspot);
-                    return (
-                      <tr key={r.name}>
-                        <td>{r.name}</td>
-                        <td>{r.aircall}</td>
-                        <td>{r.hubspot}</td>
-                        <td className={missing ? "warn" : undefined}>{missing}</td>
-                      </tr>
-                    );
-                  })}
+                  {callRows.map((r) => (
+                    <tr key={r.ownerId}>
+                      <td>{r.name}</td>
+                      <td>{r.aircall}</td>
+                      <td>{r.hubspot}</td>
+                      <td className={r.missing ? "warn" : undefined}>{r.missing}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -124,19 +74,14 @@ async function DataChecks() {
                 </tr>
               </thead>
               <tbody>
-                {sellers.map((m) => {
-                  const n = emailsBy.get(m.ownerId) ?? 0;
-                  const open = openBy.get(m.ownerId) ?? 0;
-                  const bad = open > 0 && n === 0;
-                  return (
-                    <tr key={m.ownerId}>
-                      <td>{m.name}</td>
-                      <td>{n}</td>
-                      <td>{open}</td>
-                      <td className={bad ? "left warn" : "left"}>{bad ? "Check Gmail connection" : open === 0 && n === 0 ? "No open deals" : "Looks fine"}</td>
-                    </tr>
-                  );
-                })}
+                {sellers.map((m) => (
+                  <tr key={m.ownerId}>
+                    <td>{m.name}</td>
+                    <td>{m.emails}</td>
+                    <td>{m.openDeals}</td>
+                    <td className={m.problem ? "left warn" : "left"}>{m.problem ? "Check Gmail connection" : m.openDeals === 0 && m.emails === 0 ? "No open deals" : "Looks fine"}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -149,7 +94,7 @@ async function DataChecks() {
 export default function ActivityPage() {
   return (
     <>
-      <Suspense fallback={<Loading label="Loading deals" lines={6} />}>
+      <Suspense fallback={<Loading label="Loading deals that need attention" lines={6} />}>
         <Activity />
       </Suspense>
       <Suspense fallback={<Loading label="Loading data checks" />}>

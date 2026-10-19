@@ -1,7 +1,9 @@
+-- History: run once, in order, when setting up a new project. Functions defined
+-- here are kept up to date in supabase/functions.sql; don't re-run this file to
+-- change or repair them.
 -- Debug logs: errors and warnings from the app, its syncs and people's
 -- browsers, for the Logs page. Only the people in can_view_logs() can read
 -- them. Paste this whole file into the Supabase SQL editor and run it once.
--- It is safe to run again.
 
 create table if not exists public.app_logs (
   id bigserial primary key,
