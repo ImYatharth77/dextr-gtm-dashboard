@@ -165,7 +165,7 @@ function UsagePanel({ usage }: { usage: Usage | null }) {
   );
 }
 
-export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs: RunRow[]; scheduler: Scheduler | null; schedulerError: string | null; usage: Usage | null; now: string }) {
+export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs: RunRow[]; scheduler: Scheduler | null; schedulerError: string | null; usage: Usage | null; chat: { questions: number; people: number } | null; now: string }) {
   const [level, setLevel] = useState<"all" | LogRow["level"]>("all");
   const [source, setSource] = useState("all");
   const [windowKey, setWindowKey] = useState<(typeof WINDOWS)[number][0]>("all");
@@ -201,6 +201,7 @@ export function LogsView(props: { logs: LogRow[]; logsError: string | null; runs
     },
     { label: "Scheduler calls failing, last 24 h", value: props.scheduler ? String(badCalls.length) : "–", bad: badCalls.length > 0 },
     { label: "Syncs stuck running", value: String(stuck.length), bad: stuck.length > 0 },
+    ...(props.chat ? [{ label: "Assistant questions, last 24 h", value: `${props.chat.questions} from ${props.chat.people} ${props.chat.people === 1 ? "person" : "people"}`, bad: false }] : []),
     ...(props.usage
       ? [{ label: "Database used", value: `${Math.round((props.usage.db_bytes / props.usage.limit_bytes) * 100)}% of 500 MB`, bad: props.usage.db_bytes / props.usage.limit_bytes >= 0.7 }]
       : []),

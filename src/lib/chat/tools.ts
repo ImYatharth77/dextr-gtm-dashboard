@@ -1,0 +1,263 @@
+import "server-only";
+import type Anthropic from "@anthropic-ai/sdk";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadAccount } from "@/lib/activity/account";
+import { attentionQueue } from "@/lib/activity/attention";
+import { loadActivity } from "@/lib/activity/load";
+import { FLAG_LABELS } from "@/lib/activity/rigor";
+import { cachedDealCompanies } from "@/lib/data/cached";
+import { dataCheckSentences, loadDataChecks } from "@/lib/data-checks";
+import { STAGE_LABELS, TIMING_LABELS } from "@/lib/forecast/engine";
+import { loadForecastView } from "@/lib/forecast/load";
+import { monthName } from "@/lib/format";
+import { loadHome } from "@/lib/home/load";
+import { dealSummary, filterDeals, hoursMinutes, matchOwners, nameMatches, pct, timelineDigest, type DealFilters } from "./shape";
+
+// What the chat assistant can look up. Every tool is read-only and reads the
+// same loaders as the screens (through the 15-minute cache, after checking
+// the visitor's login), so its numbers match the dashboard.
+
+export const TOOLS: Anthropic.Tool[] = [
+  {
+    name: "team_numbers",
+    description:
+      "The team's activity for a period, as on Home: totals (calls attempted, connected, talk time, qualified opps, demos scheduled, demos held, deals closed, ACV closed) with the same stretch of the previous period, each rep's leaderboard row (calls, connect rate, talk time and their deal counts), and the team funnel's conversion rates against baselines. Use for 'who is doing best', conversion, calls and activity questions.",
+    input_schema: {
+      type: "object",
+      properties: {
+        period: { type: "string", enum: ["today", "week", "month", "custom"], description: "today, this week (Sunday to Saturday), this month, or a custom range of Pacific dates." },
+        from: { type: "string", description: "Custom range start, YYYY-MM-DD (Pacific)." },
+        to: { type: "string", description: "Custom range end, YYYY-MM-DD (Pacific), inclusive." },
+      },
+      required: ["period"],
+    },
+  },
+  {
+    name: "find_deals",
+    description:
+      "Search and filter deals, as on Accounts. Returns how many match and up to 40 of them with stage, owner, ACV, timing, days in stage, days since last touch, last activity, next step, warnings and a link. Open deals unless status says otherwise.",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Words in the deal or company name." },
+        owner: { type: "string", description: "Owner's name or first name." },
+        stage: { type: "string", enum: Object.values(STAGE_LABELS) },
+        status: { type: "string", enum: ["open", "won", "lost", "all"] },
+        warning: { type: "string", enum: Object.values(FLAG_LABELS) },
+        untouched_over_days: { type: "integer", description: "Only deals with no call, email or meeting for more than this many days (or never)." },
+        amount: { type: "string", enum: ["missing", "set"], description: "missing: deals with no Amount in HubSpot, at any stage. (The 'No amount' warning only covers Demo Held and later.)" },
+        sort: { type: "string", enum: ["acv", "last_touch", "name", "days_in_stage"], description: "acv: biggest first. last_touch: longest untouched first. days_in_stage: longest first." },
+        limit: { type: "integer", description: "How many to return, up to 40. Default 15." },
+      },
+    },
+  },
+  {
+    name: "deal_details",
+    description:
+      "Everything about one deal, as on its account page: stage, value, owner, company and main contact, days in stage and since last touch, next step, warnings, its forecast (timing status, chance of landing this month, expected and ceiling), the last 30 days of activity and its latest history (calls, emails, meetings, notes, stage changes). Give deal_id when known, or the deal's name; several matches come back as a list to choose from.",
+    input_schema: {
+      type: "object",
+      properties: {
+        deal_id: { type: "integer" },
+        name: { type: "string", description: "The deal or company name, or part of it." },
+      },
+    },
+  },
+  {
+    name: "forecast",
+    description:
+      "This month's revenue forecast, as on Pipeline: company closed, expected and ceiling against target, each person against their ramp target, open pipeline by stage and coverage. With rep, also that person's open deals and what each adds to expected and ceiling.",
+    input_schema: {
+      type: "object",
+      properties: { rep: { type: "string", description: "A person's name or first name, to include their deals." } },
+    },
+  },
+  {
+    name: "needs_attention",
+    description: "Open deals with warnings, most urgent first, grouped by owner, each warning with what to do about it, as on the Activity screen.",
+    input_schema: {
+      type: "object",
+      properties: {
+        owner: { type: "string", description: "Only this owner's deals." },
+        limit: { type: "integer", description: "Deals per owner, up to 20. Default 8." },
+      },
+    },
+  },
+  {
+    name: "data_checks",
+    description: "Whether data is reaching HubSpot: calls in Aircall but missing from HubSpot today, and people with open deals but no emails logged in the last 3 working days.",
+    input_schema: { type: "object", properties: {} },
+  },
+];
+
+/** A short phrase shown in the panel while a tool runs. */
+export const TOOL_STATUS: Record<string, string> = {
+  team_numbers: "Checking the team's numbers",
+  find_deals: "Searching deals",
+  deal_details: "Reading the deal's history",
+  forecast: "Checking the forecast",
+  needs_attention: "Checking what needs attention",
+  data_checks: "Checking data quality",
+};
+
+type Input = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : undefined);
+
+/** Runs one tool. Errors come back as { error } for the assistant to explain, not thrown. */
+export async function runTool(name: string, input: Input, ctx: { db: SupabaseClient; now: Date }): Promise<unknown> {
+  try {
+    switch (name) {
+      case "team_numbers":
+        return await teamNumbers(input, ctx.now);
+      case "find_deals":
+        return await findDeals(input, ctx.now);
+      case "deal_details":
+        return await dealDetails(input, ctx);
+      case "forecast":
+        return await forecast(input, ctx.now);
+      case "needs_attention":
+        return await needsAttention(input, ctx.now);
+      case "data_checks": {
+        const c = await loadDataChecks(ctx.now);
+        return { problems: dataCheckSentences(c), aircall_connected: c.aircallConnected, calls_today: c.calls, emails_last_3_working_days: c.emails };
+      }
+      default:
+        return { error: `No tool called ${name}.` };
+    }
+  } catch (err) {
+    return { error: `Couldn't look that up: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+async function teamNumbers(input: Input, now: Date) {
+  const period = (["today", "week", "month", "custom"] as const).find((p) => p === input.period) ?? "month";
+  const from = str(input.from);
+  const to = str(input.to);
+  if (period === "custom" && (!from || !to)) return { error: "A custom period needs both from and to, as YYYY-MM-DD." };
+  const home = await loadHome(now, period === "custom" ? from : undefined, period === "custom" ? to : undefined);
+  if (period === "custom" && home.customInvalid) return { error: "That date range isn't valid. Use YYYY-MM-DD, from on or before to, at most a year." };
+  const d = home.periods[period];
+  if (!d) return { error: "No data for that period." };
+  const totals = (t: typeof d.totals) => ({
+    calls_attempted: t.calls,
+    connected: t.connected,
+    talk_time: hoursMinutes(t.talk),
+    qualified_opps: t.qualified,
+    demos_scheduled: t.demosScheduled,
+    demos_held: t.demosHeld,
+    deals_closed: t.closed,
+    acv_closed: t.acvClosed,
+  });
+  return {
+    period: d.label,
+    aircall_connected: home.aircallConnected,
+    totals: totals(d.totals),
+    previous: d.previous ? { compared_with: d.previous.label, totals: totals(d.previous.totals) } : null,
+    reps: d.reps.map((r) => ({
+      name: r.name,
+      calls_attempted: r.calls,
+      connected: r.connected,
+      connect_rate: r.calls ? pct((r.connected ?? 0) / r.calls) : null,
+      talk_time: hoursMinutes(r.talk),
+      qualified_opps: r.qualified,
+      demos_scheduled: r.demosScheduled,
+      demos_held: r.demosHeld,
+      closed: r.closed,
+      acv_closed: r.acvClosed,
+      link: `/accounts?owner=${encodeURIComponent(r.name)}`,
+    })),
+    not_ranked: home.offLeaderboard,
+    team_funnel: d.funnel.map((f) => ({ step: f.step, reached: f.from, went_on: f.to, rate: pct(f.actual), baseline: pct(f.baseline) })),
+    data_check: home.dataCheck,
+  };
+}
+
+async function findDeals(input: Input, now: Date) {
+  const [{ deals }, companies] = await Promise.all([loadActivity(now), cachedDealCompanies()]);
+  const status = (["open", "won", "lost", "all"] as const).find((s) => s === input.status);
+  const sort = (["acv", "last_touch", "name", "days_in_stage"] as const).find((s) => s === input.sort);
+  const f: DealFilters = { query: str(input.query), owner: str(input.owner), stage: str(input.stage), status, warning: str(input.warning), untouchedOverDays: int(input.untouched_over_days), amount: (["missing", "set"] as const).find((a) => a === input.amount), sort, limit: int(input.limit) };
+  const r = filterDeals(deals, f, new Map(companies));
+  if (f.owner && r.owners_matched?.length === 0) return { error: `No deal owner matches "${f.owner}".`, owners: [...new Set(deals.map((d) => d.owner))].sort() };
+  return { matching: r.total, matching_by_owner: r.by_owner, matching_total_acv: r.total_acv, matching_without_amount: r.without_amount, showing: r.shown.length, owners_matched: r.owners_matched, deals: r.shown };
+}
+
+async function dealDetails(input: Input, ctx: { db: SupabaseClient; now: Date }) {
+  const [{ deals }, companies, view] = await Promise.all([loadActivity(ctx.now), cachedDealCompanies(), loadForecastView(ctx.now)]);
+  const companyOf = new Map(companies);
+  let id = int(input.deal_id);
+  const name = str(input.name);
+  if (!id && name) {
+    const hits = deals.filter((d) => nameMatches(d.name, name) || nameMatches(companyOf.get(d.id), name));
+    if (hits.length === 0) return { error: `No deal matches "${name}".` };
+    if (hits.length > 1) return { several_match: true, deals: hits.slice(0, 10).map((d) => dealSummary(d, companyOf.get(d.id) ?? null)) };
+    id = hits[0].id;
+  }
+  if (!id) return { error: "Give a deal_id or a name." };
+  const [account, summary] = [await loadAccount(ctx.db, id, ctx.now), deals.find((d) => d.id === id)];
+  if (!account) return { error: "That deal isn't in the dashboard. It may have been deleted or merged in HubSpot." };
+  const f = view.forecast.deals.find((d) => d.id === id);
+  return {
+    deal: summary ? dealSummary(summary, companyOf.get(id) ?? null) : { id, name: account.deal.name, link: `/accounts?deal=${id}` },
+    monthly_fee: account.deal.amountMonthly,
+    company: account.company,
+    main_contact: account.mainContact,
+    contacts: account.contactCount,
+    marked_pushed: summary?.pushed ? `by ${summary.pushed.by ?? "someone"}` : false,
+    forecast: f
+      ? { timing: TIMING_LABELS[f.timing], chance_this_month: pct(f.chance), stage_probability: pct(f.probability), expected: Math.round(f.expected), ceiling: Math.round(f.ceiling), counted_at_assumed_amount: f.noAmount }
+      : null,
+    last_30_days: account.last30,
+    history: timelineDigest(account.timeline, 15, ctx.now),
+    more_history_on_page: account.timeline.length > 15,
+  };
+}
+
+async function forecast(input: Input, now: Date) {
+  const view = await loadForecastView(now);
+  const f = view.forecast;
+  const rep = str(input.rep);
+  const out: Record<string, unknown> = {
+    month: monthName(f.month),
+    company: { target: f.company.target, closed: Math.round(f.company.closed), expected: Math.round(f.company.expected), ceiling: Math.round(f.company.ceiling) },
+    people: f.members.map((m) => ({ name: m.name, role: m.role, ramp_month: m.rampMonth, target: m.target, closed: Math.round(m.closed), expected: Math.round(m.expected), ceiling: Math.round(m.ceiling), expected_vs_target: m.target ? pct(m.expected / m.target) : null })),
+    leadership: { closed: Math.round(f.leadership.closed), expected: Math.round(f.leadership.expected), ceiling: Math.round(f.leadership.ceiling) },
+    by_stage: f.byStage.map((s) => ({ stage: STAGE_LABELS[s.stage], deals: s.deals, pipeline_acv: Math.round(s.pipelineAcv), weighted: Math.round(s.weighted), expected: Math.round(s.expected), ceiling: Math.round(s.ceiling) })),
+    coverage: f.coverage === null ? "target already met" : `${f.coverage.toFixed(2)}x`,
+    missing_amount_counted_at_monthly: view.settings.missingAmountMonthly,
+  };
+  if (rep) {
+    const names = [...view.owners.values()].map((o) => o.name);
+    const matched = matchOwners(names, rep);
+    if (!matched.length) return { ...out, rep_error: `No one called "${rep}". People: ${names.join(", ")}.` };
+    const ids = new Set([...view.owners.entries()].filter(([, o]) => matched.includes(o.name)).map(([id]) => id));
+    out.rep_deals = f.deals
+      .filter((d) => d.ownerId !== null && ids.has(d.ownerId) && d.stage !== "closed_won")
+      .sort((a, b) => b.expected - a.expected)
+      .map((d) => ({ id: d.id, name: d.name, stage: STAGE_LABELS[d.stage], acv: d.acv, timing: TIMING_LABELS[d.timing], expected: Math.round(d.expected), ceiling: Math.round(d.ceiling), link: `/accounts?deal=${d.id}` }));
+    out.rep_matched = matched;
+  }
+  return out;
+}
+
+async function needsAttention(input: Input, now: Date) {
+  const { deals, rigor } = await loadActivity(now);
+  const owner = str(input.owner);
+  const limit = Math.max(1, Math.min(20, int(input.limit) ?? 8));
+  let groups = attentionQueue(deals.map((d) => ({ ...d, pushed: d.pushed !== null })), rigor);
+  if (owner) {
+    const matched = matchOwners(groups.map((g) => g.owner), owner);
+    if (!matched.length) return { error: `No one called "${owner}" has deals needing attention.`, owners: groups.map((g) => g.owner) };
+    groups = groups.filter((g) => matched.includes(g.owner));
+  }
+  return {
+    open_deals: deals.filter((d) => d.open).length,
+    needing_attention: groups.reduce((n, g) => n + g.deals.length, 0),
+    by_owner: groups.map((g) => ({
+      owner: g.owner,
+      deals: g.deals.length,
+      most_urgent: g.deals.slice(0, limit).map(({ deal, fixes }) => ({ id: deal.id, name: deal.name, stage: deal.stageLabel, acv: deal.acv, link: `/accounts?deal=${deal.id}`, to_do: fixes.map((x) => `${x.label}: ${x.fix}`) })),
+    })),
+  };
+}

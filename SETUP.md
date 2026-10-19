@@ -135,8 +135,13 @@ In the Supabase SQL editor, run these in order:
 
 8. `supabase/functions.sql`: the current version of every database function (see below).
 9. `supabase/migrations/20261019000000_review.sql`: reading any table now needs a dashboard login with a profile, not just any signed-in account. Run it after `functions.sql`, which creates the check it uses.
+10. `supabase/migrations/20261019020000_chat.sql`: the assistant's chat history. Each person's chats are private to them (admins included), and are deleted 90 days after the last message.
 
 The full list, oldest first, is every file in `supabase/migrations`, run in filename order, with `supabase/functions.sql` run just before `20261019000000_review.sql`.
+
+## The assistant (chat panel)
+
+The chat button in the bottom-right corner answers questions about the dashboard's data using Claude (Sonnet). It needs `ANTHROPIC_API_KEY` in `.env.local` and in Vercel (Production), from the Anthropic console; set a monthly spend limit on the key there. It reads the same data as the screens, can't change anything, and declines questions outside the dashboard's purpose. Each person can ask 30 questions in 10 minutes and 300 a day. The Logs page shows how many questions were asked, never what was asked.
 
 ## Changing a database function
 

@@ -591,7 +591,8 @@ summary:focus-visible {
 .toast-region {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  /* Above the assistant's button in the corner. */
+  bottom: 88px;
   z-index: 50;
   max-width: min(420px, calc(100vw - 32px));
   pointer-events: none;
@@ -643,7 +644,7 @@ summary:focus-visible {
   .toast-region {
     left: 16px;
     right: 16px;
-    bottom: 16px;
+    bottom: 80px;
   }
 }
 

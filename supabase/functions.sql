@@ -937,3 +937,28 @@ end;
 $$;
 revoke all on function public.log_browser_error(text, text, text, jsonb) from public, anon;
 grant execute on function public.log_browser_error(text, text, text, jsonb) to authenticated;
+
+
+-- The chat panel's usage for the Logs page: how many questions and how many
+-- people, never what was asked. Log viewers only.
+create or replace function public.chat_usage(p_since timestamptz)
+returns table (questions bigint, people bigint)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  -- plpgsql, so this file can be run before the chat tables exist.
+  if not public.can_view_logs() then
+    return;
+  end if;
+  return query
+    select count(*), count(distinct c.user_id)
+    from public.chat_messages m
+    join public.chat_conversations c on c.id = m.conversation_id
+    where m.role = 'user' and m.created_at >= p_since;
+end;
+$$;
+revoke all on function public.chat_usage(timestamptz) from public, anon;
+grant execute on function public.chat_usage(timestamptz) to authenticated;
