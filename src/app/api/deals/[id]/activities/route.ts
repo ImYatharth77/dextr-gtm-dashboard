@@ -13,7 +13,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { data: claims } = await db.auth.getClaims();
   if (!claims?.claims?.sub) return NextResponse.json({ error: "Log in first." }, { status: 401 });
 
-  const [activities, directory] = await Promise.all([db.rpc("deal_activities", { p_deal_id: dealId, p_limit: 25 }), loadOwnerDirectory(db)]);
+  const [activities, directory] = await Promise.all([db.rpc("deal_activities", { p_deal_id: dealId, p_limit: 25 }), loadOwnerDirectory()]);
   if (activities.error) return NextResponse.json({ error: activities.error.message }, { status: 500 });
 
   type Row = { type: string; id: number; occurred_at: string | null; owner_id: number | null; title: string | null; body: string | null; direction: string | null; status: string | null; duration_ms: number | null; details: Record<string, unknown> };

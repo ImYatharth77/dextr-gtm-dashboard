@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { LATE_STAGES, OPEN_STAGES, STAGE_LABELS, TIMING_LABELS, type DealForecast } from "@/lib/forecast/engine";
 import { loadForecastView } from "@/lib/forecast/load";
@@ -6,7 +7,6 @@ import { money, monthEndLabel, monthName, percentOf, rate, shortDate } from "@/l
 import { pipelineHealth, SINGLE_PROPERTY_MAX_MONTHLY } from "@/lib/metrics/pipeline-health";
 import { stageEvents } from "@/lib/metrics/stage-entries";
 import { readDeals, readStageHistory } from "@/lib/data/base";
-import { createClient } from "@/lib/supabase/server";
 import { ForecastChart } from "./forecast-chart";
 import { OpenDeals, type DealRow } from "./open-deals";
 import { InfoTip } from "@/components/info-tip";
@@ -27,7 +27,9 @@ function Share({ label, value, target }: { label: string; value: number; target:
 }
 
 async function Forecast() {
-  const { forecast: f, owners, overrides, settings } = await loadForecastView(await createClient());
+  // Per-request data: render at request time, never at build.
+  await connection();
+  const { forecast: f, owners, overrides, settings } = await loadForecastView();
   const month = monthName(f.month);
   const target = f.company.target;
 
@@ -233,8 +235,9 @@ async function Forecast() {
 }
 
 async function Health() {
-  const db = await createClient();
-  const [history, deals] = await Promise.all([readStageHistory(db), readDeals(db)]);
+  // Per-request data: render at request time, never at build.
+  await connection();
+  const [history, deals] = await Promise.all([readStageHistory(), readDeals()]);
   const h = pipelineHealth(stageEvents(history), new Map(deals.map((d) => [d.id, { stage: d.stage_id, amountMonthly: d.amount }])));
   const avg = (x: { count: number; average: number | null }) => (x.average === null ? "No deals yet" : money(x.average));
 

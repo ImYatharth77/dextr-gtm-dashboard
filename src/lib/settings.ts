@@ -1,7 +1,6 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { cache } from "react";
-
-// Settings other than the forecast's (those live in lib/forecast).
+// Settings other than the forecast's (those live in lib/forecast): their
+// shapes, labels and starting values. Plain values, safe in the browser; the
+// server reads them with lib/settings-load.ts.
 
 export type FunnelBaselines = {
   attempted_to_connected: number;
@@ -39,26 +38,3 @@ export type RigorSettings = {
 };
 
 export const DEFAULT_RIGOR: RigorSettings = { touchWarningDays: [3, 7, 10], stuckDays: 7, pastDueDaysAfterDemoHeld: 30 };
-
-async function read<T extends object>(db: SupabaseClient, key: string, fallback: T): Promise<T> {
-  const { data, error } = await db.from("app_settings").select("value").eq("key", key).maybeSingle();
-  if (error) throw new Error(`Couldn't read ${key} settings: ${error.message}`);
-  return { ...fallback, ...((data?.value ?? {}) as Partial<T>) };
-}
-
-export const loadFunnelBaselines = cache((db: SupabaseClient) => read(db, "funnel_baselines", DEFAULT_FUNNEL));
-export const loadRigorSettings = cache((db: SupabaseClient) => read(db, "rigor", DEFAULT_RIGOR));
-
-/** Who last changed any setting, and when. */
-export async function lastSettingsChange(db: SupabaseClient): Promise<{ at: string; by: string | null } | null> {
-  const { data, error } = await db.from("app_settings").select("updated_at, updated_by").order("updated_at", { ascending: false }).limit(1).maybeSingle();
-  if (error) throw new Error(`Couldn't read when settings last changed: ${error.message}`);
-  if (!data) return null;
-  let by: string | null = null;
-  if (data.updated_by) {
-    const { data: p, error: pError } = await db.from("profiles").select("display_name, full_name, email").eq("id", data.updated_by).maybeSingle();
-    if (pError) throw new Error(`Couldn't read who changed settings: ${pError.message}`);
-    by = p ? p.display_name || p.full_name || p.email : null;
-  }
-  return { at: data.updated_at, by };
-}

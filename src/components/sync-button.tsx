@@ -29,7 +29,7 @@ async function syncOne(path: string): Promise<Result> {
 }
 
 /**
- * One button that says when data last synced ("Synced 2:00 PM") and pulls the
+ * One button that says when data last synced ("Synced 2:00 PM PT") and pulls the
  * latest from HubSpot and Aircall when clicked. The result shows as a toast.
  */
 export function SyncButton({ label, shortLabel, detail, stale }: { label: string; shortLabel: string; detail: string; stale: boolean }) {

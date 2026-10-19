@@ -1,7 +1,7 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
-import { must, readDeals, readTeam } from "@/lib/data/base";
+import { readDeals, readTeam, requireMember } from "@/lib/data/base";
+import { cachedAircallConnected, cachedHubSpotCallOwners, cachedRpc, SYNCED } from "@/lib/data/cached";
 import { loadOwnerDirectory } from "@/lib/owners";
 import { periodRange, workingDaysWindowStart } from "@/lib/time/pacific";
 
@@ -18,17 +18,17 @@ export type DataChecks = { aircallConnected: boolean; calls: CallCheck[]; emails
 
 const CLOSED = new Set(["closedwon", "closedlost"]);
 
-export const loadDataChecks = cache(async (db: SupabaseClient, now: Date = new Date()): Promise<DataChecks> => {
+export const loadDataChecks = cache(async (now: Date = new Date()): Promise<DataChecks> => {
+  await requireMember();
   const today = periodRange("today", now);
-  const [team, deals, directory, aircallAny, emailsRes] = await Promise.all([
-    readTeam(db),
-    readDeals(db),
-    loadOwnerDirectory(db),
-    db.from("aircall_calls").select("id").limit(1),
-    db.rpc("emails_logged_since", { p_since: workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString() }),
+  const [team, deals, directory, aircallConnected, emailRows] = await Promise.all([
+    readTeam(),
+    readDeals(),
+    loadOwnerDirectory(),
+    cachedAircallConnected(),
+    cachedRpc<{ owner_id: number; emails: number }>(SYNCED, "emails_logged_since", { p_since: workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString() }),
   ]);
-  const aircallConnected = must(aircallAny, "Aircall calls").length > 0;
-  const emailsBy = new Map(must(emailsRes as { data: { owner_id: number; emails: number }[] | null; error: { message: string } | null }, "logged emails").map((e) => [e.owner_id, e.emails]));
+  const emailsBy = new Map(emailRows.map((e) => [e.owner_id, e.emails]));
   const openBy = new Map<number, number>();
   for (const d of deals) if (d.owner_id !== null && !CLOSED.has(d.stage_id ?? "")) openBy.set(d.owner_id, (openBy.get(d.owner_id) ?? 0) + 1);
   const person = (id: number) => ({ ownerId: id, name: directory.get(id)?.name ?? `Owner ${id}`, shortName: directory.get(id)?.shortName ?? `Owner ${id}` });
@@ -43,23 +43,14 @@ export const loadDataChecks = cache(async (db: SupabaseClient, now: Date = new D
   let calls: CallCheck[] = [];
   if (aircallConnected) {
     const reps = team.filter((t) => t.role === "rep");
-    const [aircallRes, hubspotRes] = await Promise.all([
-      db.rpc("aircall_call_stats", { p_start: today.start.toISOString(), p_end: today.end.toISOString() }),
-      // Today's outbound HubSpot calls (a few hundred at most), counted here in one read.
-      db
-        .from("hubspot_activities")
-        .select("owner_id")
-        .eq("type", "call")
-        .eq("direction", "OUTBOUND")
-        .eq("archived", false)
-        .is("duplicate_of", null)
-        .gte("occurred_at", today.start.toISOString())
-        .lt("occurred_at", today.end.toISOString())
-        .limit(5000),
+    const [aircallRows, hubspotOwners] = await Promise.all([
+      cachedRpc<{ user_email: string; calls: number }>(SYNCED, "aircall_call_stats", { p_start: today.start.toISOString(), p_end: today.end.toISOString() }),
+      // Today's outbound HubSpot calls (a few hundred at most), counted here.
+      cachedHubSpotCallOwners(today.start.toISOString(), today.end.toISOString()),
     ]);
-    const aircallBy = new Map(must(aircallRes as { data: { user_email: string; calls: number }[] | null; error: { message: string } | null }, "Aircall call counts").map((r) => [r.user_email, Number(r.calls)]));
+    const aircallBy = new Map(aircallRows.map((r) => [r.user_email, Number(r.calls)]));
     const hubspotBy = new Map<number, number>();
-    for (const r of must(hubspotRes, "HubSpot calls")) if (r.owner_id !== null) hubspotBy.set(r.owner_id, (hubspotBy.get(r.owner_id) ?? 0) + 1);
+    for (const owner of hubspotOwners) if (owner !== null) hubspotBy.set(owner, (hubspotBy.get(owner) ?? 0) + 1);
     calls = reps.map((t) => {
       const aircall = aircallBy.get(t.email?.toLowerCase() ?? "") ?? 0;
       const hubspot = hubspotBy.get(t.hubspot_owner_id) ?? 0;

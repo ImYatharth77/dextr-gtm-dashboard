@@ -1,10 +1,11 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { HUBSPOT_STAGE_KEYS, LATE_STAGES, STAGE_LABELS, TIMING_LABELS, type StageKey, type TimingStatus } from "@/lib/forecast/engine";
-import { readDeals, readStageHistory } from "@/lib/data/base";
+import { readDeals, readStageHistory, requireMember } from "@/lib/data/base";
+import { cachedRpcAll, SYNCED } from "@/lib/data/cached";
 import { loadForecastView } from "@/lib/forecast/load";
 import { loadOwnerDirectory, ownerName as nameOf } from "@/lib/owners";
-import { loadRigorSettings, type RigorSettings } from "@/lib/settings";
+import type { RigorSettings } from "@/lib/settings";
+import { loadRigorSettings } from "@/lib/settings-load";
 import { rigorFor, type Flag } from "./rigor";
 
 export type ActivityDeal = {
@@ -46,25 +47,16 @@ type SummaryRow = {
   touches_30d: number;
 };
 
-async function pages<T>(fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, what: string) {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await fetchPage(from, from + 999);
-    if (error) throw new Error(`Couldn't read ${what}: ${error.message}`);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) return out;
-  }
-}
-
 /** Every live deal with its last touch, next step, timing and flags. */
-export const loadActivity = cache(async (db: SupabaseClient, now: Date = new Date()): Promise<{ deals: ActivityDeal[]; rigor: RigorSettings }> => {
+export const loadActivity = cache(async (now: Date = new Date()): Promise<{ deals: ActivityDeal[]; rigor: RigorSettings }> => {
+  await requireMember();
   const [deals, history, summary, view, rigor, directory] = await Promise.all([
-    readDeals(db),
-    readStageHistory(db),
-    pages<SummaryRow>((a, b) => db.rpc("deal_activity_summary").order("deal_id").range(a, b), "activity summary"),
-    loadForecastView(db, now),
-    loadRigorSettings(db),
-    loadOwnerDirectory(db),
+    readDeals(),
+    readStageHistory(),
+    cachedRpcAll<SummaryRow>(SYNCED, "deal_activity_summary", "deal_id"),
+    loadForecastView(now),
+    loadRigorSettings(),
+    loadOwnerDirectory(),
   ]);
 
   const histByDeal = new Map<number, { stage_id: string; entered_at: string }[]>();

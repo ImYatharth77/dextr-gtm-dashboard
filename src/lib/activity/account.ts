@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { HUBSPOT_STAGE_KEYS, LATE_STAGES, STAGE_LABELS, type StageKey } from "@/lib/forecast/engine";
 import { must } from "@/lib/data/base";
 import { loadOwnerDirectory } from "@/lib/owners";
-import { loadRigorSettings } from "@/lib/settings";
+import { loadRigorSettings } from "@/lib/settings-load";
 import { rigorFor, type Flag } from "./rigor";
 
 export type TimelineItem = {
@@ -58,8 +58,8 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
     db.rpc("deal_activities", { p_deal_id: dealId, p_limit: TIMELINE_LIMIT }),
     db.from("hubspot_deal_stage_history").select("stage_id, entered_at, updated_by_user_id").eq("deal_id", dealId).order("entered_at"),
     db.from("hubspot_associations").select("to_type, to_id").eq("from_type", "deal").eq("from_id", dealId),
-    loadOwnerDirectory(db),
-    loadRigorSettings(db),
+    loadOwnerDirectory(),
+    loadRigorSettings(),
     // Worked out in the database over all of the deal's activity, so these
     // match the Activity screen however long the history is.
     db.rpc("deal_activity_summary", { p_deal_id: dealId }),

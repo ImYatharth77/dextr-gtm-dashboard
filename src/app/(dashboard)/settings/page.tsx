@@ -5,7 +5,7 @@ import { requireProfile, type Profile } from "@/lib/auth";
 import { rampMonth, type Role } from "@/lib/forecast/engine";
 import { loadMembers, loadSettings } from "@/lib/forecast/load";
 import { monthName } from "@/lib/format";
-import { lastSettingsChange, loadFunnelBaselines, loadRigorSettings } from "@/lib/settings";
+import { lastSettingsChange, loadFunnelBaselines, loadRigorSettings } from "@/lib/settings-load";
 import { createClient } from "@/lib/supabase/server";
 import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "@/lib/time/pacific";
 import { GMAIL_WINDOW_DAYS } from "@/lib/data-checks";
@@ -30,10 +30,10 @@ async function SettingsTabs() {
   const since = workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString();
 
   const [members, forecast, funnel, rigor, owners, emails, changed, people] = await Promise.all([
-    loadMembers(db),
-    loadSettings(db),
-    loadFunnelBaselines(db),
-    loadRigorSettings(db),
+    loadMembers(),
+    loadSettings(),
+    loadFunnelBaselines(),
+    loadRigorSettings(),
     db.from("hubspot_owners").select("id, first_name, last_name, email, active").order("id"),
     // Counted in the database: a plain select would stop at Supabase's 1,000-row limit.
     db.rpc("emails_logged_since", { p_since: since }),

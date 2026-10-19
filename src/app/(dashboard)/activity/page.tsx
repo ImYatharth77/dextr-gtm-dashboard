@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { requireProfile } from "@/lib/auth";
 import { loadActivity } from "@/lib/activity/load";
 import { readHubSpotOwners } from "@/lib/data/base";
 import { GMAIL_WINDOW_DAYS, loadDataChecks } from "@/lib/data-checks";
-import { createClient } from "@/lib/supabase/server";
 import { AttentionList } from "./attention-list";
 import { Loading } from "@/components/loading";
 
@@ -12,10 +12,9 @@ export const metadata: Metadata = { title: "Needs attention" };
 
 async function Activity() {
   const me = await requireProfile();
-  const db = await createClient();
   // Same rule as the database's can_override_deal: you own a deal if your
   // login email is the HubSpot owner's email.
-  const [{ deals, rigor }, hubspotOwners] = await Promise.all([loadActivity(db), readHubSpotOwners(db)]);
+  const [{ deals, rigor }, hubspotOwners] = await Promise.all([loadActivity(), readHubSpotOwners()]);
   const mine = hubspotOwners.find((o) => o.email && o.email.toLowerCase() === me.email.toLowerCase());
   return (
     <AttentionList deals={deals} rigor={rigor} myOwnerId={mine?.id ?? null} isAdmin={me.role === "admin"} />
@@ -23,7 +22,9 @@ async function Activity() {
 }
 
 async function DataChecks() {
-  const { aircallConnected, calls: callRows, emails: sellers } = await loadDataChecks(await createClient());
+  // Per-request data: render at request time, never at build.
+  await connection();
+  const { aircallConnected, calls: callRows, emails: sellers } = await loadDataChecks();
 
   return (
     <section className="section" style={{ gap: 14 }}>

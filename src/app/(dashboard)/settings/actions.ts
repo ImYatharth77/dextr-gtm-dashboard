@@ -1,12 +1,13 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { SETTINGS } from "@/lib/data/cached";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { newPasswordProblem } from "@/lib/password";
-import { loadSettings } from "@/lib/forecast/load";
-import { loadFunnelBaselines, loadRigorSettings } from "@/lib/settings";
+import type { ForecastSettings } from "@/lib/forecast/engine";
+import type { FunnelBaselines, RigorSettings } from "@/lib/settings";
 import { parseSettingsScope, type SettingsScope } from "@/lib/settings-form";
 
 export type InviteState = { error?: string; message?: string };
@@ -108,13 +109,15 @@ export async function saveSettings(_prev: SaveState, formData: FormData): Promis
   const db = await createClient();
   // Saving the team re-sends the rules as they are now, and saving the rules
   // sends no team changes, so the other tab is left as it was.
+  // Read straight from the database, not the cache, so nothing saved a moment ago is overwritten.
   let { forecast, funnel, rigor } = parsed.value;
   if (!forecast || !funnel || !rigor) {
-    try {
-      [forecast, funnel, rigor] = await Promise.all([loadSettings(db), loadFunnelBaselines(db), loadRigorSettings(db)]);
-    } catch (e) {
-      return failed([`Couldn't read the current settings: ${e instanceof Error ? e.message : String(e)}. Nothing was changed.`]);
-    }
+    const { data: rows, error: readError } = await db.from("app_settings").select("key, value").in("key", ["forecast", "funnel_baselines", "rigor"]);
+    const saved = new Map((rows ?? []).map((r) => [r.key as string, r.value]));
+    if (readError || saved.size !== 3) return failed([`Couldn't read the current settings${readError ? `: ${readError.message}` : ""}. Nothing was changed.`]);
+    forecast = saved.get("forecast") as ForecastSettings;
+    funnel = saved.get("funnel_baselines") as FunnelBaselines;
+    rigor = saved.get("rigor") as RigorSettings;
   }
 
   // One database transaction: everything is saved, or nothing is.
@@ -133,6 +136,8 @@ export async function saveSettings(_prev: SaveState, formData: FormData): Promis
   });
   if (error) return failed([`Couldn't save: ${error.message}. Nothing was changed.`]);
 
+  // Every screen reads settings and the team from the cache: clear it so the change shows now.
+  updateTag(SETTINGS);
   refresh();
   return { message: scope === "team" ? "Team saved. Leaderboards and targets use it straight away." : "Saved. The forecast and warnings use the new rules straight away." };
 }

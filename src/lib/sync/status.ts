@@ -1,6 +1,9 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { requireMember } from "@/lib/data/base";
+import { SYNCED } from "@/lib/data/cached";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type SyncRun = {
   id: number;
@@ -13,13 +16,13 @@ export type SyncRun = {
   error: string | null;
 };
 
-/**
- * When data last came in from a source (a full or partial sync). Throws if
- * it can't be read, so a failure never looks like "not synced yet".
- */
-export const lastSyncedAt = cache(async (source: string): Promise<string | null> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase
+// From the shared cache, which each sync refreshes when it finishes, so the
+// time is always the latest one.
+async function cachedLastSynced(source: string): Promise<string | null> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
+  cacheTag(SYNCED);
+  const { data, error } = await createAdminClient()
     .from("sync_runs")
     .select("finished_at")
     .eq("source", source)
@@ -29,4 +32,13 @@ export const lastSyncedAt = cache(async (source: string): Promise<string | null>
     .maybeSingle();
   if (error) throw new Error(`Couldn't read sync status: ${error.message}`);
   return data?.finished_at ?? null;
+}
+
+/**
+ * When data last came in from a source (a full or partial sync). Throws if
+ * it can't be read, so a failure never looks like "not synced yet".
+ */
+export const lastSyncedAt = cache(async (source: string): Promise<string | null> => {
+  await requireMember();
+  return cachedLastSynced(source);
 });

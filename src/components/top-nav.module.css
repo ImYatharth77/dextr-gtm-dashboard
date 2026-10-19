@@ -45,19 +45,21 @@
   padding: 4px;
   border-radius: 999px;
   background: rgba(9, 24, 47, 0.05);
-  justify-self: start;
+  /* The tabs share the whole width between the logo and the right-hand buttons. */
+  justify-self: stretch;
   overflow-x: auto;
   scrollbar-width: none;
-  max-width: 100%;
-  min-width: max-content;
+  min-width: 0;
 }
 .links::-webkit-scrollbar {
   display: none;
 }
 
 .link {
+  flex: 1 1 0;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 36px;
   padding: 0 14px;
   border-radius: 999px;
@@ -87,6 +89,36 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* Settings: a round icon button beside the avatar. */
+.iconLink {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--input-line);
+  background: var(--surface);
+  color: var(--ink-2);
+  transition:
+    color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+.iconLink:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.iconActive,
+.iconActive:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(9, 24, 47, 0.1);
+}
+.iconLink:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 
 .placeholder {
@@ -251,5 +283,8 @@
   .link {
     padding: 0 9px;
     font-size: 13.5px;
+  }
+  .right {
+    gap: 6px;
   }
 }

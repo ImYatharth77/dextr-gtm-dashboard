@@ -1,12 +1,12 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { dataCheckSentences, loadDataChecks } from "@/lib/data-checks";
-import { must, readDeals, readStageHistory } from "@/lib/data/base";
+import { readDeals, readStageHistory, requireMember } from "@/lib/data/base";
+import { cachedRpc, SYNCED } from "@/lib/data/cached";
 import { loadForecastView } from "@/lib/forecast/load";
 import { dateSpan, monthName } from "@/lib/format";
 import { countByOwner, firstArrivals, stageEvents, sumCounts } from "@/lib/metrics/stage-entries";
 import { loadOwnerDirectory } from "@/lib/owners";
-import { loadFunnelBaselines } from "@/lib/settings";
+import { loadFunnelBaselines } from "@/lib/settings-load";
 import { customRange, pacificDateKey, periodRange, previousRange, type Range } from "@/lib/time/pacific";
 import { funnelRows, previousLabel, repRows, revenueRows, totals, type CallStats, type PeriodData, type PeriodKey, type RevenueRow } from "./build";
 
@@ -25,19 +25,20 @@ export type HomeData = {
 };
 
 /** Everything Home shows, for the given custom range (if any). */
-export async function loadHome(db: SupabaseClient, now: Date, from?: string, to?: string): Promise<HomeData> {
+export async function loadHome(now: Date, from?: string, to?: string): Promise<HomeData> {
+  await requireMember();
   const custom = customRange(from, to);
   const ranges: Partial<Record<PeriodKey, Range>> = { today: periodRange("today", now), week: periodRange("week", now), month: periodRange("month", now) };
   if (custom) ranges.custom = custom;
   const keys = Object.keys(ranges) as PeriodKey[];
 
   const [view, baselines, history, deals, directory, checks] = await Promise.all([
-    loadForecastView(db, now),
-    loadFunnelBaselines(db),
-    readStageHistory(db),
-    readDeals(db),
-    loadOwnerDirectory(db),
-    loadDataChecks(db, now),
+    loadForecastView(now),
+    loadFunnelBaselines(),
+    readStageHistory(),
+    readDeals(),
+    loadOwnerDirectory(),
+    loadDataChecks(now),
   ]);
   const { aircallConnected } = checks;
   const reps = [...view.owners.entries()]
@@ -49,13 +50,7 @@ export async function loadHome(db: SupabaseClient, now: Date, from?: string, to?
   // Outbound calls, answered calls and talk time per Aircall user, added up in the database.
   async function callStats(range: Range): Promise<Map<string, CallStats> | null> {
     if (!aircallConnected) return null;
-    const rows = must(
-      (await db.rpc("aircall_call_stats", { p_start: range.start.toISOString(), p_end: range.end.toISOString() })) as {
-        data: { user_email: string; calls: number; connected: number; talk_s: number }[] | null;
-        error: { message: string } | null;
-      },
-      "call counts",
-    );
+    const rows = await cachedRpc<{ user_email: string; calls: number; connected: number; talk_s: number }>(SYNCED, "aircall_call_stats", { p_start: range.start.toISOString(), p_end: range.end.toISOString() });
     return new Map(rows.map((r) => [r.user_email, { calls: Number(r.calls), connected: Number(r.connected), talk: Number(r.talk_s) }]));
   }
 
@@ -65,7 +60,8 @@ export async function loadHome(db: SupabaseClient, now: Date, from?: string, to?
   await Promise.all(
     keys.map(async (key) => {
       const range = ranges[key]!;
-      const prev = previousRange(key, range, now);
+      // Compared to the minute-rounded "now", so the earlier stretch's counts can come from the cache too.
+      const prev = previousRange(key, range, new Date(Math.floor(now.getTime() / 300_000) * 300_000));
       const [calls, prevCalls] = await Promise.all([callStats(range), callStats(prev)]);
       const byOwner = countByOwner(first, dealInfo, range, view.settings.missingAmountMonthly);
       const prevByOwner = countByOwner(first, dealInfo, prev, view.settings.missingAmountMonthly);

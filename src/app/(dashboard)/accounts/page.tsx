@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { loadAccount } from "@/lib/activity/account";
 import { loadActivity } from "@/lib/activity/load";
@@ -7,7 +8,7 @@ import { FLAG_LABELS } from "@/lib/activity/rigor";
 import { activityLine } from "@/lib/activity/text";
 import { money } from "@/lib/format";
 import { CALL_OUTCOMES } from "@/lib/hubspot/dispositions";
-import { readAll } from "@/lib/read-all";
+import { cachedDealCompanies } from "@/lib/data/cached";
 import { createClient } from "@/lib/supabase/server";
 import { pacificDateKey } from "@/lib/time/pacific";
 import { DealTable, type DealRow } from "./deal-table";
@@ -20,20 +21,10 @@ type Search = Promise<{ deal?: string }>;
 
 // Every deal in a filterable, sortable table (the list view).
 async function AllDeals() {
-  const db = await createClient();
-  const [{ deals, rigor }, links] = await Promise.all([
-    loadActivity(db),
-    readAll<{ from_id: number; to_id: number }>(db, "hubspot_associations", "from_id, to_id", ["from_id", "to_id"], [["from_type", "deal"], ["to_type", "company"]]),
-  ]);
-  const companyIds = [...new Set(links.map((l) => l.to_id))];
-  const names = new Map<number, string>();
-  for (let i = 0; i < companyIds.length; i += 200) {
-    const { data, error } = await db.from("hubspot_companies").select("id, name").in("id", companyIds.slice(i, i + 200)).eq("archived", false);
-    if (error) throw new Error(`Couldn't read companies: ${error.message}`);
-    for (const c of data ?? []) if (c.name) names.set(c.id as number, c.name as string);
-  }
-  const companyOf = new Map<number, string>();
-  for (const l of links) if (!companyOf.has(l.from_id) && names.has(l.to_id)) companyOf.set(l.from_id, names.get(l.to_id)!);
+  // Per-request data: render at request time, never at build.
+  await connection();
+  const [{ deals, rigor }, companies] = await Promise.all([loadActivity(), cachedDealCompanies()]);
+  const companyOf = new Map(companies);
 
   const rows: DealRow[] = deals.map((d) => ({
     id: d.id,

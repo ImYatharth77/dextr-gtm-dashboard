@@ -1,6 +1,8 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import { after, NextResponse, type NextRequest } from "next/server";
+import { SYNCED } from "@/lib/data/cached";
 import { canViewLogs, describeError, logEvent } from "@/lib/logs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -8,10 +10,24 @@ import type { SyncResult, SyncTrigger } from "./hubspot-sync";
 
 type Runner = (opts: { trigger: SyncTrigger; userId?: string | null }) => Promise<SyncResult>;
 
+/**
+ * New data is in: the next page view reads it fresh rather than from the
+ * 15-minute cache (lib/data/cached.ts). A partial run still saved some.
+ */
+function markSynced(source: string) {
+  try {
+    revalidateTag(SYNCED, { expire: 0 });
+  } catch (err) {
+    // The cache then refreshes on its own within 15 minutes.
+    console.error(`Couldn't refresh the cache after the ${source} sync:`, err);
+  }
+}
+
 /** Failed and partly finished syncs go to the Logs page; crashes too. */
 async function runAndLog(source: string, run: Runner, opts: { trigger: SyncTrigger; userId?: string | null }): Promise<SyncResult> {
   try {
     const result = await run(opts);
+    if (result.status !== "failed") markSynced(source);
     if (result.status === "failed" || result.status === "partial") {
       await logEvent({
         level: result.status === "failed" ? "error" : "warn",

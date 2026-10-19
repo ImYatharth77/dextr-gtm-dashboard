@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { requireProfile, shortName } from "@/lib/auth";
+import { SETTINGS } from "@/lib/data/cached";
 import { createClient } from "@/lib/supabase/server";
 
 export type OverrideResult = { error?: string; ok?: boolean };
@@ -20,7 +21,7 @@ export async function setPushed(dealId: number, pushed: boolean): Promise<Overri
   if (pushed) {
     const { error } = await db.from("deal_overrides").insert({ deal_id: dealId, set_by: me.id, set_by_name: shortName(me) });
     if (error) {
-      if (error.code === "23505") return { ok: true }; // already marked
+      if (error.code === "23505") return saved(); // already marked
       if (error.code === "42501") return { error: "Only the deal's owner or an admin can mark it Pushed / inactive." };
       return { error: `Couldn't save: ${error.message}` };
     }
@@ -33,5 +34,11 @@ export async function setPushed(dealId: number, pushed: boolean): Promise<Overri
       if (still) return { error: "Only the deal's owner or an admin can change this." };
     }
   }
+  return saved();
+}
+
+/** The forecast and lists read Pushed / inactive marks from the cache: clear it so the change shows now. */
+function saved(): OverrideResult {
+  updateTag(SETTINGS);
   return { ok: true };
 }

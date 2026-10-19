@@ -8,7 +8,7 @@ import { formatPacificDateTime, formatPacificStamp, pacificDateKey } from "@/lib
 import { AccountMenu } from "./account-menu";
 import { HeaderShell } from "./header-shell";
 import { BrandLockup, DextrMark } from "./logo";
-import { NavLinks } from "./nav-links";
+import { NavLinks, SettingsLink } from "./nav-links";
 import { SyncButton } from "./sync-button";
 import styles from "./top-nav.module.css";
 
@@ -27,11 +27,12 @@ async function Sync() {
   const now = new Date();
   const time = at ? formatPacificStamp(at).split(", ")[0].replace(" PT", "") : null; // "2:00 PM"
   const sameDay = at ? pacificDateKey(at) === pacificDateKey(now) : false;
-  const label = failed ? "Sync status unavailable" : !at ? "Not synced yet" : sameDay ? `Synced ${time}` : `Synced ${formatPacificDateTime(at)}`;
+  // Times say PT, so nobody reads them in their own time zone.
+  const label = failed ? "Sync status unavailable" : !at ? "Not synced yet" : sameDay ? `Synced ${time} PT` : `Synced ${formatPacificDateTime(at)} PT`;
   const detail = failed ? "Couldn't read when data last synced." : `${at ? `Last synced ${formatPacificStamp(at)}` : "Not synced yet"}. All times Pacific.`;
   // Syncs run every 15 minutes; older than 45 minutes means something is wrong.
   const stale = failed || !at || now.getTime() - Date.parse(at) > 45 * 60_000;
-  return <SyncButton label={label} shortLabel={failed || !at ? "Sync" : sameDay ? time! : "Sync"} detail={detail} stale={stale} />;
+  return <SyncButton label={label} shortLabel={failed || !at ? "Sync" : sameDay ? `${time} PT` : "Sync"} detail={detail} stale={stale} />;
 }
 
 function initials(name: string): string {
@@ -70,6 +71,7 @@ export function TopNav() {
           <Suspense fallback={<span className={`sync-button ${styles.placeholder}`}>Syncing…</span>}>
             <Sync />
           </Suspense>
+          <SettingsLink />
           <Suspense fallback={<span className={styles.avatar} aria-hidden="true" />}>
             <Account />
           </Suspense>

@@ -1,5 +1,4 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { readHubSpotOwners, readTeam } from "@/lib/data/base";
 import type { Role } from "@/lib/forecast/engine";
@@ -21,8 +20,8 @@ export type Owner = {
  * Every HubSpot owner with one name each, so a person reads the same on every
  * screen. The team table in Settings wins over HubSpot's own name.
  */
-export const loadOwnerDirectory = cache(async (db: SupabaseClient): Promise<Map<number, Owner>> => {
-  const [owners, team] = await Promise.all([readHubSpotOwners(db), readTeam(db)]);
+export const loadOwnerDirectory = cache(async (): Promise<Map<number, Owner>> => {
+  const [owners, team] = await Promise.all([readHubSpotOwners(), readTeam()]);
   const teamById = new Map(team.map((t) => [t.hubspot_owner_id, t]));
   const out = new Map<number, Owner>();
   for (const o of owners) {

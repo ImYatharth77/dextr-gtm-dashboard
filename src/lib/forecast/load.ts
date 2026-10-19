@@ -1,6 +1,6 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
-import { readDeals, readOverrides, readStageHistory, readTeam } from "@/lib/data/base";
+import { readDeals, readOverrides, readStageHistory, readTeam, requireMember } from "@/lib/data/base";
+import { cachedSetting } from "@/lib/data/cached";
 import { pacificDateKey, pacificMonthKey } from "@/lib/time/pacific";
 import {
   DEFAULT_FORECAST_SETTINGS,
@@ -14,14 +14,12 @@ import {
 } from "./engine";
 
 // Reads the synced HubSpot data, the roster, overrides and settings, and
-// runs the forecast. Takes the Supabase client as an argument so pages use
-// the logged-in user's client (row-level security applies). The reads are
-// shared per request (lib/data/base.ts), and so are these results.
+// runs the forecast. The reads come from the shared cache and are checked
+// against the visitor's login (lib/data/base.ts); results are shared per request.
 
-export const loadSettings = cache(async (db: SupabaseClient): Promise<ForecastSettings> => {
-  const { data, error } = await db.from("app_settings").select("value").eq("key", "forecast").maybeSingle();
-  if (error) throw new Error(`Couldn't read forecast settings: ${error.message}`);
-  const saved = (data?.value ?? {}) as Partial<ForecastSettings>;
+export const loadSettings = cache(async (): Promise<ForecastSettings> => {
+  await requireMember();
+  const saved = ((await cachedSetting("forecast")) ?? {}) as Partial<ForecastSettings>;
   return {
     stages: { ...DEFAULT_FORECAST_SETTINGS.stages, ...saved.stages },
     timing: { ...DEFAULT_FORECAST_SETTINGS.timing, ...saved.timing },
@@ -30,8 +28,8 @@ export const loadSettings = cache(async (db: SupabaseClient): Promise<ForecastSe
   };
 });
 
-export const loadMembers = cache(async (db: SupabaseClient): Promise<(Member & { displayName: string; email: string | null })[]> => {
-  const rows = await readTeam(db);
+export const loadMembers = cache(async (): Promise<(Member & { displayName: string; email: string | null })[]> => {
+  const rows = await readTeam();
   return rows.map((r) => ({
     ownerId: r.hubspot_owner_id,
     name: r.full_name,
@@ -43,8 +41,8 @@ export const loadMembers = cache(async (db: SupabaseClient): Promise<(Member & {
 });
 
 /** Every live deal in the Sales Pipeline, as forecast inputs. */
-export const loadForecastDeals = cache(async (db: SupabaseClient): Promise<ForecastDeal[]> => {
-  const [deals, history, overrides] = await Promise.all([readDeals(db), readStageHistory(db), readOverrides(db)]);
+export const loadForecastDeals = cache(async (): Promise<ForecastDeal[]> => {
+  const [deals, history, overrides] = await Promise.all([readDeals(), readStageHistory(), readOverrides()]);
   const pushed = new Set(overrides.map((o) => o.deal_id));
 
   // Latest entry into each stage, per deal.
@@ -87,8 +85,8 @@ export type ForecastView = {
 };
 
 /** The forecast plus the names a screen needs to show it. */
-export const loadForecastView = cache(async (db: SupabaseClient, now: Date = new Date()): Promise<ForecastView> => {
-  const [deals, members, settings, overrideRows] = await Promise.all([loadForecastDeals(db), loadMembers(db), loadSettings(db), readOverrides(db)]);
+export const loadForecastView = cache(async (now: Date = new Date()): Promise<ForecastView> => {
+  const [deals, members, settings, overrideRows] = await Promise.all([loadForecastDeals(), loadMembers(), loadSettings(), readOverrides()]);
   return {
     forecast: forecastMonth(deals, members, { asOf: pacificDateKey(now), month: pacificMonthKey(now) }, settings),
     owners: new Map(members.map((m) => [m.ownerId, { name: m.name, displayName: m.displayName, role: m.role }])),
