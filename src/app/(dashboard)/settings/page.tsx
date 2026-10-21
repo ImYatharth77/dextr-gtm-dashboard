@@ -71,8 +71,8 @@ async function SettingsTabs() {
           role === "excluded"
             ? null
             : n > 0
-              ? { ok: true, text: `Connected (${n} in ${GMAIL_WINDOW_DAYS} working days)` }
-              : { ok: false, text: `No emails in ${GMAIL_WINDOW_DAYS} working days` },
+              ? { ok: true, text: `Connected (${n} sent in ${GMAIL_WINDOW_DAYS} working days)` }
+              : { ok: false, text: `No emails sent in ${GMAIL_WINDOW_DAYS} working days` },
         active: o?.active ?? true,
       };
     })

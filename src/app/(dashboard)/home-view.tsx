@@ -15,6 +15,7 @@ const rate = (r: number | null) => (r === null ? "–" : formatRate(r));
 const dur = (x: number | null) => (x === null ? "–" : duration(x));
 
 type SortKey = "name" | "calls" | "connected" | "rate" | "talk" | "qualified" | "demosScheduled" | "demosHeld" | "closed";
+type EmailSortKey = "name" | "sent" | "people" | "replies";
 const sortValue = (r: RepRow, k: SortKey): number | string | null => (k === "name" ? r.name : k === "rate" ? (r.calls ? (r.connected ?? 0) / r.calls : null) : r[k]);
 
 /** "▲ 12", green when up, red when down; the comparison is named once under the tiles. */
@@ -103,6 +104,16 @@ export function HomeView(props: HomeData) {
     { label: "Deals closed", value: n(t.closed), key: "closed", format: (x) => n(x) },
     { label: "ACV closed", value: money(t.acvClosed), key: "acvClosed", format: (x) => money(x) },
   ];
+  const [emailSort, setEmailSort] = useState<SortState<EmailSortKey>>({ key: "sent", dir: "desc" });
+  const emails = [...d.emails].sort((a, b) => {
+    const c = emailSort.key === "name" ? a.name.localeCompare(b.name) : a[emailSort.key] - b[emailSort.key];
+    return (emailSort.dir === "asc" ? c : -c) || a.name.localeCompare(b.name);
+  });
+  const emailHead = (k: EmailSortKey, label: string, numeric = true) => (
+    <SortHeader k={k} sort={emailSort} onSort={setEmailSort} numeric={numeric}>
+      {label}
+    </SortHeader>
+  );
   const sortHead = (k: SortKey, label: string, numeric = true) => (
     <SortHeader k={k} sort={sort} onSort={setSort} numeric={numeric}>
       {label}
@@ -249,6 +260,50 @@ export function HomeView(props: HomeData) {
                   <td data-label="Closed" className="strong">{r.closed}</td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="card-head">
+          <h2>Email activity, {d.label}</h2>
+          <InfoTip>
+            <span>Emails logged in HubSpot that each person sent to at least one address outside dextr.ai. Emails only to Dextr addresses don&apos;t count, nor do emails received.</span>
+            <span>People emailed counts different outside addresses. Replies are emails received from someone the person emailed in the period or the 30 days before, so notifications, calendar responses and unrelated threads don&apos;t count. Sales reps and enterprise sellers are shown; click a name to see their deals.</span>
+          </InfoTip>
+        </div>
+        <div className="table-scroll">
+          <table className="num-table phone-cards sortable-head">
+            <thead>
+              <tr>
+                {emailHead("name", "Person", false)}
+                {emailHead("sent", "Emails sent")}
+                {emailHead("people", "People emailed")}
+                {emailHead("replies", "Replies received")}
+              </tr>
+            </thead>
+            <tbody>
+              {emails.map((r) => (
+                <tr key={r.ownerId}>
+                  <td>
+                    <Link href={`/accounts?owner=${encodeURIComponent(r.name)}`} className="rep-link" title={`See ${r.name}'s deals`}>
+                      {r.name}
+                    </Link>
+                    {r.role === "enterprise" && <span className="muted small"> (enterprise)</span>}
+                  </td>
+                  <td data-label="Emails sent" className="strong">{n(r.sent)}</td>
+                  <td data-label="People emailed">{n(r.people)}</td>
+                  <td data-label="Replies received">{n(r.replies)}</td>
+                </tr>
+              ))}
+              {emails.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="muted" style={{ textAlign: "left" }}>
+                    No sales reps or enterprise sellers are set up yet (Settings → Team).
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

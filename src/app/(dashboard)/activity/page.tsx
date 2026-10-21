@@ -63,13 +63,14 @@ async function DataChecks() {
           )}
         </div>
         <div className="section" style={{ gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Emails logged in HubSpot, last {GMAIL_WINDOW_DAYS} working days</h3>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Emails sent to prospects, last {GMAIL_WINDOW_DAYS} working days</h3>
+          <p className="muted small" style={{ margin: 0 }}>Emails logged in HubSpot that went to at least one address outside dextr.ai. Emails received and internal emails don&apos;t count.</p>
           <div className="table-scroll">
             <table className="num-table">
               <thead>
                 <tr>
                   <th>Person</th>
-                  <th>Emails logged</th>
+                  <th>Emails sent</th>
                   <th>Open deals</th>
                   <th className="left">Status</th>
                 </tr>
@@ -80,7 +81,7 @@ async function DataChecks() {
                     <td>{m.name}</td>
                     <td>{m.emails}</td>
                     <td>{m.openDeals}</td>
-                    <td className={m.problem ? "left warn" : "left"}>{m.problem ? "Check Gmail connection" : m.openDeals === 0 && m.emails === 0 ? "No open deals" : "Looks fine"}</td>
+                    <td className={m.problem ? "left warn" : "left"}>{m.problem ? "None sent: check Gmail logging" : m.openDeals === 0 && m.emails === 0 ? "No open deals" : "Looks fine"}</td>
                   </tr>
                 ))}
               </tbody>

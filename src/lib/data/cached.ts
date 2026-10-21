@@ -43,6 +43,16 @@ export async function cachedRpc<T>(tag: Tag, fn: string, args: Record<string, st
   return (data ?? []) as T[];
 }
 
+/** A database function that returns one JSON value (not rows). */
+export async function cachedRpcValue<T>(tag: Tag, fn: string, args: Record<string, string | number | boolean | null> = {}): Promise<T> {
+  "use cache: remote";
+  cacheLife(LIFE);
+  cacheTag(tag);
+  const { data, error } = await createAdminClient().rpc(fn, args);
+  if (error) throw new Error(`Couldn't read ${fn}: ${error.message}`);
+  return data as T;
+}
+
 /** Every row a database function returns, page by page, ordered by a unique column. */
 export async function cachedRpcAll<T>(tag: Tag, fn: string, orderBy: string): Promise<T[]> {
   "use cache: remote";

@@ -8,7 +8,7 @@ import { countByOwner, firstArrivals, stageEvents, sumCounts } from "@/lib/metri
 import { loadOwnerDirectory } from "@/lib/owners";
 import { loadFunnelBaselines } from "@/lib/settings-load";
 import { customRange, pacificDateKey, periodRange, previousRange, type Range } from "@/lib/time/pacific";
-import { funnelRows, previousLabel, repRows, revenueRows, totals, type CallStats, type PeriodData, type PeriodKey, type RevenueRow } from "./build";
+import { emailRows, funnelRows, previousLabel, repRows, revenueRows, totals, type CallStats, type PeriodData, type PeriodKey, type RevenueRow } from "./build";
 
 export type HomeData = {
   today: string;
@@ -44,6 +44,10 @@ export async function loadHome(now: Date, from?: string, to?: string): Promise<H
   const reps = [...view.owners.entries()]
     .filter(([, o]) => o.role === "rep")
     .map(([id]) => ({ ownerId: id, name: directory.get(id)?.name ?? `Owner ${id}`, email: directory.get(id)?.email ?? null }));
+  // The email section also includes enterprise sellers, who aren't on the calling leaderboard.
+  const emailPeople = [...view.owners.entries()]
+    .filter(([, o]) => o.role === "rep" || o.role === "enterprise")
+    .map(([id, o]) => ({ ownerId: id, name: directory.get(id)?.name ?? `Owner ${id}`, role: o.role as "rep" | "enterprise" }));
   const dealInfo = new Map(deals.map((d) => [d.id, { ownerId: d.owner_id, amountMonthly: d.amount }]));
   const first = firstArrivals(stageEvents(history));
 
@@ -62,7 +66,11 @@ export async function loadHome(now: Date, from?: string, to?: string): Promise<H
       const range = ranges[key]!;
       // Compared to the minute-rounded "now", so the earlier stretch's counts can come from the cache too.
       const prev = previousRange(key, range, new Date(Math.floor(now.getTime() / 300_000) * 300_000));
-      const [calls, prevCalls] = await Promise.all([callStats(range), callStats(prev)]);
+      const [calls, prevCalls, emailStats] = await Promise.all([
+        callStats(range),
+        callStats(prev),
+        cachedRpc<{ owner_id: number; sent: number; people: number; replies: number }>(SYNCED, "email_stats", { p_start: range.start.toISOString(), p_end: range.end.toISOString() }),
+      ]);
       const byOwner = countByOwner(first, dealInfo, range, view.settings.missingAmountMonthly);
       const prevByOwner = countByOwner(first, dealInfo, prev, view.settings.missingAmountMonthly);
       const rows = repRows(reps, byOwner, calls);
@@ -74,6 +82,7 @@ export async function loadHome(now: Date, from?: string, to?: string): Promise<H
         previous: { label: previousLabel(key, weekday, days), totals: totals(prevRows, sumCounts(prevByOwner.values()), aircallConnected) },
         reps: rows,
         funnel: funnelRows(rows, aircallConnected, baselines),
+        emails: emailRows(emailPeople, new Map(emailStats.map((e) => [Number(e.owner_id), { sent: Number(e.sent), people: Number(e.people), replies: Number(e.replies) }]))),
       };
     }),
   );

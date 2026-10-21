@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityDeal } from "@/lib/activity/load";
 import type { TimelineItem } from "@/lib/activity/account";
-import { filterDeals, hoursMinutes, matchOwners, nameMatches, normalize, pct, timelineDigest } from "./shape";
+import { filterDeals, hoursMinutes, personActivityDigest, matchOwners, nameMatches, normalize, pct, timelineDigest } from "./shape";
 
 const deal = (d: Partial<ActivityDeal>): ActivityDeal => ({
   id: 1,
@@ -120,5 +120,21 @@ describe("formatting", () => {
     expect(hoursMinutes(null)).toBeNull();
     expect(pct(0.6213)).toBe("62.1%");
     expect(pct(null)).toBeNull();
+  });
+});
+
+describe("personActivityDigest", () => {
+  it("Pacific times, talk time as on Home, tidy subjects and deal links", () => {
+    const out = personActivityDigest({
+      totals: { calls: 3, connected: 2, talk_s: 7_019, emails_sent: 1, people_emailed: 1, replies_received: 0, meetings: 0 },
+      by_day: [{ day: "2026-10-20", calls: 3, connected: 2, talk_s: 7_019, emails_sent: 1, replies_received: 0, meetings: 0 }],
+      emails_sent: [{ at: "2026-10-20T16:38:00Z", subject: "Re: Re: Pricing", to: ["jane@inn.com"], deal: { id: 12, name: "Harbor Inn" } }],
+      calls: [{ at: "2026-10-20T17:00:00Z", connected: false, talk_s: 0, deal: null }],
+      meetings: [],
+    });
+    expect(out.totals).toMatchObject({ calls_attempted: 3, talk_time: "1h 56m", emails_sent_outside_dextr: 1 });
+    expect(out.by_day[0].day).toBe("Tue, Oct 20");
+    expect(out.emails_sent[0]).toEqual({ when: "Oct 20, 9:38 AM PT", subject: "Pricing", to: ["jane@inn.com"], deal: { name: "Harbor Inn", link: "/accounts?deal=12" } });
+    expect(out.calls[0]).toMatchObject({ connected: false, talk_time: null, deal: null });
   });
 });

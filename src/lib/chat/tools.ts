@@ -5,13 +5,15 @@ import { loadAccount } from "@/lib/activity/account";
 import { attentionQueue } from "@/lib/activity/attention";
 import { loadActivity } from "@/lib/activity/load";
 import { FLAG_LABELS } from "@/lib/activity/rigor";
-import { cachedDealCompanies } from "@/lib/data/cached";
+import { cachedDealCompanies, cachedRpcValue, SYNCED } from "@/lib/data/cached";
 import { dataCheckSentences, loadDataChecks } from "@/lib/data-checks";
 import { STAGE_LABELS, TIMING_LABELS } from "@/lib/forecast/engine";
 import { loadForecastView } from "@/lib/forecast/load";
-import { monthName } from "@/lib/format";
+import { dateSpan, monthName } from "@/lib/format";
 import { loadHome } from "@/lib/home/load";
-import { dealSummary, filterDeals, hoursMinutes, matchOwners, nameMatches, pct, timelineDigest, type DealFilters } from "./shape";
+import { loadOwnerDirectory } from "@/lib/owners";
+import { customRange, pacificDateKey, periodRange, type Range } from "@/lib/time/pacific";
+import { dealSummary, filterDeals, personActivityDigest, type RawPersonActivity, hoursMinutes, matchOwners, nameMatches, pct, timelineDigest, type DealFilters } from "./shape";
 
 // What the chat assistant can look up. Every tool is read-only and reads the
 // same loaders as the screens (through the 15-minute cache, after checking
@@ -84,8 +86,23 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: "person_activity",
+    description:
+      "One person's activity over a period: calls (from Aircall: attempted, connected, talk time), emails they sent to addresses outside dextr.ai, how many outside people they emailed, replies (emails from people they emailed in the period or the 30 days before), and meetings. Gives totals, a count per Pacific day, and the latest calls, emails and meetings with their deals. Use for 'what did X do', 'did X send emails / make calls', and one person's activity on a day or range.",
+    input_schema: {
+      type: "object",
+      properties: {
+        person: { type: "string", description: "The person's name or first name." },
+        period: { type: "string", enum: ["today", "yesterday", "week", "month", "custom"], description: "today, yesterday, this week (Sunday to Saturday), this month, or a custom range of Pacific dates." },
+        from: { type: "string", description: "Custom range start, YYYY-MM-DD (Pacific)." },
+        to: { type: "string", description: "Custom range end, YYYY-MM-DD (Pacific), inclusive." },
+      },
+      required: ["person", "period"],
+    },
+  },
+  {
     name: "data_checks",
-    description: "Whether data is reaching HubSpot: calls in Aircall but missing from HubSpot today, and people with open deals but no emails logged in the last 3 working days.",
+    description: "Whether data is reaching HubSpot: calls in Aircall but missing from HubSpot today, and people with open deals but no emails sent outside Dextr in the last 3 working days (received and internal emails don't count).",
     input_schema: { type: "object", properties: {} },
   },
 ];
@@ -98,6 +115,7 @@ export const TOOL_STATUS: Record<string, string> = {
   forecast: "Checking the forecast",
   needs_attention: "Checking what needs attention",
   data_checks: "Checking data quality",
+  person_activity: "Looking at their activity",
 };
 
 type Input = Record<string, unknown>;
@@ -118,6 +136,8 @@ export async function runTool(name: string, input: Input, ctx: { db: SupabaseCli
         return await forecast(input, ctx.now);
       case "needs_attention":
         return await needsAttention(input, ctx.now);
+      case "person_activity":
+        return await personActivity(input, ctx.now);
       case "data_checks": {
         const c = await loadDataChecks(ctx.now);
         return { problems: dataCheckSentences(c), aircall_connected: c.aircallConnected, calls_today: c.calls, emails_last_3_working_days: c.emails };
@@ -168,6 +188,7 @@ async function teamNumbers(input: Input, now: Date) {
       link: `/accounts?owner=${encodeURIComponent(r.name)}`,
     })),
     not_ranked: home.offLeaderboard,
+    email_activity: d.emails.map((e) => ({ name: e.name, role: e.role, emails_sent_outside_dextr: e.sent, people_emailed: e.people, replies_received: e.replies })),
     team_funnel: d.funnel.map((f) => ({ step: f.step, total: f.from, moved_to_next_stage: f.to, drop_offs: f.from === null || f.to === null ? null : Math.max(0, f.from - f.to), actual: pct(f.actual), baseline: pct(f.baseline) })),
     data_check: home.dataCheck,
   };
@@ -260,4 +281,36 @@ async function needsAttention(input: Input, now: Date) {
       most_urgent: g.deals.slice(0, limit).map(({ deal, fixes }) => ({ id: deal.id, name: deal.name, stage: deal.stageLabel, acv: deal.acv, link: `/accounts?deal=${deal.id}`, to_do: fixes.map((x) => `${x.label}: ${x.fix}`) })),
     })),
   };
+}
+
+async function personActivity(input: Input, now: Date) {
+  const person = str(input.person);
+  if (!person) return { error: "Say whose activity to look at." };
+  const directory = await loadOwnerDirectory();
+  const people = [...directory.values()];
+  const matched = matchOwners(people.map((p) => p.name), person);
+  if (!matched.length) return { error: `No one called "${person}".`, people: people.filter((p) => p.role).map((p) => p.name).sort() };
+  if (matched.length > 1) return { several_match: true, people: matched };
+  const who = people.find((p) => p.name === matched[0])!;
+
+  const period = (["today", "yesterday", "week", "month", "custom"] as const).find((p) => p === input.period) ?? "today";
+  let range: Range | null;
+  let label: string;
+  if (period === "custom") {
+    const from = str(input.from);
+    const to = str(input.to);
+    range = customRange(from, to);
+    if (!range) return { error: "That date range isn't valid. Use YYYY-MM-DD, from on or before to, at most a year." };
+    label = dateSpan(from!, to!);
+  } else if (period === "yesterday") {
+    const day = pacificDateKey(new Date(periodRange("today", now).start.getTime() - 1));
+    range = customRange(day, day)!;
+    label = `yesterday (${dateSpan(day, day)})`;
+  } else {
+    range = periodRange(period, now);
+    label = period === "today" ? "today" : period === "week" ? "this week" : "this month";
+  }
+
+  const raw = await cachedRpcValue<RawPersonActivity>(SYNCED, "person_activity", { p_owner_id: who.id, p_user_email: who.email, p_start: range.start.toISOString(), p_end: range.end.toISOString() });
+  return { person: who.name, period: label, calls_counted: who.email ? "Aircall calls by this person's email" : "none: no email to match Aircall calls to", ...personActivityDigest(raw) };
 }

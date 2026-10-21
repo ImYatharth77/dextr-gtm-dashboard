@@ -27,7 +27,12 @@ export type PeriodData = {
   previous: { label: string; totals: Totals } | null;
   reps: RepRow[];
   funnel: FunnelRow[];
+  /** Emails sent outside Dextr, per rep and enterprise seller. */
+  emails: EmailRow[];
 };
+
+export type EmailStats = { sent: number; people: number; replies: number };
+export type EmailRow = EmailStats & { ownerId: number; name: string; role: "rep" | "enterprise" };
 
 export type RevenueRow = { name: string; ramp: string; target: number | null; closed: number; expected: number; ceiling: number };
 
@@ -46,6 +51,15 @@ export function repRows(
     const c = calls ? ((r.email && calls.get(r.email.toLowerCase())) || { calls: 0, connected: 0, talk: 0 }) : null;
     return { ownerId: r.ownerId, name: r.name, calls: c?.calls ?? null, connected: c?.connected ?? null, talk: c?.talk ?? null, ...(deals.get(r.ownerId) ?? EMPTY) };
   });
+}
+
+/**
+ * One row per rep and enterprise seller: emails they sent to addresses
+ * outside Dextr, how many different outside people those went to, and
+ * replies received from outside. Someone with no emails gets zeros.
+ */
+export function emailRows(people: { ownerId: number; name: string; role: "rep" | "enterprise" }[], stats: Map<number, EmailStats>): EmailRow[] {
+  return people.map((p) => ({ ...p, ...(stats.get(p.ownerId) ?? { sent: 0, people: 0, replies: 0 }) }));
 }
 
 /** Tiles: calls are reps only; deal numbers count everyone's deals. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { countByOwner, firstArrivals, stageEvents, sumCounts, type DealCounts } from "@/lib/metrics/stage-entries";
 import { DEFAULT_FUNNEL } from "@/lib/settings";
 import { periodRange, previousRange } from "@/lib/time/pacific";
-import { funnelRows, previousLabel, repRows, revenueRows, totals } from "./build";
+import { emailRows, funnelRows, previousLabel, repRows, revenueRows, totals } from "./build";
 
 const counts = (c: Partial<DealCounts>): DealCounts => ({ qualified: 0, demosScheduled: 0, demosHeld: 0, closed: 0, acvClosed: 0, ...c });
 const reps = [
@@ -110,5 +110,21 @@ describe("revenueRows", () => {
     expect(rows.map((r) => r.name)).toEqual(["Big", "Small, more expected", "Small", "New"]);
     expect(rows[0].ramp).toBe("Month 4, enterprise");
     expect(rows[3].ramp).toBe("Not started");
+  });
+});
+
+describe("emailRows", () => {
+  it("one row per rep and enterprise seller, zeros for anyone with no emails", () => {
+    const rows = emailRows(
+      [
+        { ownerId: 1, name: "Rep One", role: "rep" },
+        { ownerId: 9, name: "Big Seller", role: "enterprise" },
+      ],
+      new Map([[1, { sent: 12, people: 9, replies: 3 }]]),
+    );
+    expect(rows).toEqual([
+      { ownerId: 1, name: "Rep One", role: "rep", sent: 12, people: 9, replies: 3 },
+      { ownerId: 9, name: "Big Seller", role: "enterprise", sent: 0, people: 0, replies: 0 },
+    ]);
   });
 });

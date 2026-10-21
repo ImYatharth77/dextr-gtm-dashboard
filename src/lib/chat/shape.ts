@@ -163,6 +163,37 @@ export function timelineDigest(items: TimelineItem[], limit = 15, now: Date = ne
   });
 }
 
+export type RawPersonActivity = {
+  totals: { calls: number; connected: number; talk_s: number; emails_sent: number; people_emailed: number; replies_received: number; meetings: number };
+  by_day: { day: string; calls: number; connected: number; talk_s: number; emails_sent: number; replies_received: number; meetings: number }[];
+  emails_sent: { at: string; subject: string | null; to: string[]; deal: { id: number; name: string } | null }[];
+  calls: { at: string; connected: boolean; talk_s: number; deal: { id: number; name: string } | null }[];
+  meetings: { at: string; title: string | null; outcome: string | null; deal: { id: number; name: string } | null }[];
+};
+
+const dealLink = (d: { id: number; name: string } | null) => (d ? { name: d.name, link: `/accounts?deal=${d.id}` } : null);
+const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+
+/** One person's activity as the assistant reads it: Pacific times, talk time as on Home, deals as links. */
+export function personActivityDigest(raw: RawPersonActivity) {
+  return {
+    totals: {
+      calls_attempted: raw.totals.calls,
+      connected: raw.totals.connected,
+      talk_time: hoursMinutes(raw.totals.talk_s),
+      emails_sent_outside_dextr: raw.totals.emails_sent,
+      people_emailed: raw.totals.people_emailed,
+      replies_received: raw.totals.replies_received,
+      meetings: raw.totals.meetings,
+    },
+    by_day: raw.by_day.map((d) => ({ day: dayLabel(d.day), calls_attempted: d.calls, connected: d.connected, talk_time: hoursMinutes(d.talk_s), emails_sent: d.emails_sent, replies_received: d.replies_received, meetings: d.meetings })),
+    emails_sent: raw.emails_sent.map((e) => ({ when: `${formatPacificDateTime(e.at)} PT`, subject: tidyTitle(e.subject) || null, to: e.to, deal: dealLink(e.deal) })),
+    calls: raw.calls.map((c) => ({ when: `${formatPacificDateTime(c.at)} PT`, connected: c.connected, talk_time: c.connected ? hoursMinutes(c.talk_s) : null, deal: dealLink(c.deal) })),
+    meetings: raw.meetings.map((m) => ({ when: `${formatPacificDateTime(m.at)} PT`, title: tidyTitle(m.title) || null, outcome: m.outcome?.toLowerCase().replace(/_/g, " ") ?? null, deal: dealLink(m.deal) })),
+    lists_capped_at: { emails_sent: 40, calls: 40, meetings: 20 },
+  };
+}
+
 /** Talk time exactly as Home shows it ("7h 20m", "14m 30s"), so the two always agree. */
 export function hoursMinutes(seconds: number | null): string | null {
   return seconds === null ? null : duration(seconds);

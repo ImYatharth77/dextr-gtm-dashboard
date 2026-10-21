@@ -6,7 +6,7 @@ import { loadOwnerDirectory } from "@/lib/owners";
 import { periodRange, workingDaysWindowStart } from "@/lib/time/pacific";
 
 // The checks that data is reaching HubSpot: calls made in Aircall but missing
-// from HubSpot today, and people with open deals but no emails logged. Home
+// from HubSpot today, and people with open deals but no emails sent outside Dextr. Home
 // shows them as a banner, Activity as tables; both read them from here.
 
 /** How far back the Gmail check looks, in working days. */
@@ -70,7 +70,7 @@ export function dataCheckSentences(c: DataChecks): string[] {
   }
   const noEmail = c.emails.filter((r) => r.problem).map((r) => r.shortName);
   if (noEmail.length) {
-    out.push(`${noEmail.join(", ")} ${noEmail.length === 1 ? "has" : "have"} open deals but no emails logged in HubSpot in the last ${GMAIL_WINDOW_DAYS} working days.`);
+    out.push(`${noEmail.join(", ")} ${noEmail.length === 1 ? "has" : "have"} open deals but no emails sent to prospects (logged in HubSpot) in the last ${GMAIL_WINDOW_DAYS} working days.`);
   }
   return out;
 }

@@ -172,6 +172,22 @@ revoke all on function public.can_override_deal(bigint) from public, anon;
 grant execute on function public.can_override_deal(bigint) to authenticated;
 
 -- Emails logged per HubSpot owner since a given time (the Gmail check).
+-- The email addresses in a To or From field that are outside Dextr,
+-- lower-cased. Fields hold one or more addresses, with or without names
+-- ("Jane <jane@inn.com>; ops@inn.com").
+create or replace function public.external_emails(p text)
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(array_agg(distinct m[1]), '{}')
+  from regexp_matches(lower(coalesce(p, '')), '([a-z0-9._%+''-]+@[a-z0-9-]+(\.[a-z0-9-]+)+)', 'g') m
+  where m[1] not like '%@dextr.ai'
+$$;
+
+-- Emails each person sent outside Dextr since a time: emails to Dextr
+-- addresses only, and emails received, don't count. For the Gmail check.
 create or replace function public.emails_logged_since(p_since timestamptz)
 returns table (owner_id bigint, emails int)
 language sql
@@ -181,6 +197,7 @@ as $$
   select owner_id, count(*)::int
   from public.hubspot_activities
   where type = 'email' and not archived and occurred_at >= p_since and owner_id is not null
+    and direction = 'EMAIL' and cardinality(public.external_emails(details ->> 'to')) > 0
   group by owner_id
 $$;
 revoke all on function public.emails_logged_since(timestamptz) from public, anon;
@@ -962,3 +979,127 @@ end;
 $$;
 revoke all on function public.chat_usage(timestamptz) from public, anon;
 grant execute on function public.chat_usage(timestamptz) to authenticated;
+
+
+-- Email activity per person between two times, for Home: emails sent outside
+-- Dextr, how many different outside people they went to, and replies: emails
+-- received from someone the person emailed in the period or the 30 days
+-- before (so notifications, calendar responses and unrelated threads don't
+-- count). Internal emails don't count.
+create or replace function public.email_stats(p_start timestamptz, p_end timestamptz)
+returns table (owner_id bigint, sent int, people int, replies int)
+language sql
+stable
+set search_path = ''
+as $$
+  with e as (
+    select a.owner_id, a.direction, a.occurred_at, public.external_emails(a.details ->> 'to') as ext_to, public.external_emails(a.details ->> 'from') as ext_from
+    from public.hubspot_activities a
+    where a.type = 'email' and not a.archived and a.owner_id is not null
+      and a.occurred_at >= p_start - interval '30 days' and a.occurred_at < p_end
+  ),
+  emailed as (
+    select distinct e.owner_id, x as address from e, unnest(e.ext_to) x where e.direction = 'EMAIL'
+  ),
+  cur as (select * from e where e.occurred_at >= p_start)
+  select
+    o.owner_id,
+    (select count(*) from cur where cur.owner_id = o.owner_id and cur.direction = 'EMAIL' and cardinality(cur.ext_to) > 0)::int,
+    (select count(distinct x) from cur, unnest(cur.ext_to) x where cur.owner_id = o.owner_id and cur.direction = 'EMAIL')::int,
+    (select count(*) from cur where cur.owner_id = o.owner_id and cur.direction = 'INCOMING_EMAIL'
+       and exists (select 1 from emailed m where m.owner_id = o.owner_id and m.address = any (cur.ext_from)))::int
+  from (select distinct owner_id from cur) o
+$$;
+revoke all on function public.email_stats(timestamptz, timestamptz) from public, anon;
+grant execute on function public.email_stats(timestamptz, timestamptz) to authenticated;
+
+-- The deal an activity belongs to: one it's logged on directly, else a deal
+-- of the contact or company it's logged on (open deals first, newest first).
+create or replace function public.activity_deal(p_type text, p_id bigint)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object('id', d.id, 'name', d.name)
+  from public.hubspot_deals d
+  where not d.archived and d.id in (
+    select a.to_id from public.hubspot_associations a where a.from_type = p_type and a.from_id = p_id and a.to_type = 'deal'
+    union
+    select l.from_id
+    from public.hubspot_associations a
+    join public.hubspot_associations l on l.from_type = 'deal' and l.to_type = a.to_type and l.to_id = a.to_id
+    where a.from_type = p_type and a.from_id = p_id and a.to_type in ('contact', 'company')
+  )
+  order by d.stage_id in ('closedwon', 'closedlost'), d.created_at desc
+  limit 1
+$$;
+revoke all on function public.activity_deal(text, bigint) from public, anon;
+grant execute on function public.activity_deal(text, bigint) to authenticated;
+
+-- One person's activity between two times, for the assistant: totals, a
+-- count per Pacific day, and the latest calls (Aircall), emails sent outside
+-- Dextr and meetings, each with its deal. Internal emails don't count, and
+-- replies are only from people this person emailed (as in email_stats).
+create or replace function public.person_activity(p_owner_id bigint, p_user_email text, p_start timestamptz, p_end timestamptz)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  with acts as (
+    select a.type, a.id, a.occurred_at, a.title, a.direction, a.status,
+           public.external_emails(a.details ->> 'to') as ext_to, public.external_emails(a.details ->> 'from') as ext_from
+    from public.hubspot_activities a
+    where a.owner_id = p_owner_id and not a.archived and a.type in ('email', 'meeting')
+      and a.occurred_at >= p_start and a.occurred_at < p_end
+  ),
+  sent as (select * from acts where type = 'email' and direction = 'EMAIL' and cardinality(ext_to) > 0),
+  -- Replies: emails from someone this person emailed in the period or the 30 days before.
+  emailed as (
+    select distinct x as address
+    from public.hubspot_activities a, unnest(public.external_emails(a.details ->> 'to')) x
+    where a.owner_id = p_owner_id and not a.archived and a.type = 'email' and a.direction = 'EMAIL'
+      and a.occurred_at >= p_start - interval '30 days' and a.occurred_at < p_end
+  ),
+  received as (select * from acts where type = 'email' and direction = 'INCOMING_EMAIL' and exists (select 1 from emailed m where m.address = any (acts.ext_from))),
+  meetings as (select * from acts where type = 'meeting'),
+  calls as (
+    select c.id, c.started_at, c.answered_at, greatest(coalesce(c.talk_s, 0), 0) as talk_s, m.deal_id, m.hubspot_call_id
+    from public.aircall_calls c
+    left join public.aircall_call_matches m on m.call_id = c.id
+    where p_user_email is not null and lower(c.user_email) = lower(p_user_email) and c.direction = 'outbound'
+      and c.started_at >= p_start and c.started_at < p_end
+  ),
+  days as (
+    select day,
+           sum(calls)::int as calls, sum(connected)::int as connected, sum(talk_s)::int as talk_s,
+           sum(sent)::int as emails_sent, sum(received)::int as replies_received, sum(meetings)::int as meetings
+    from (
+      select (started_at at time zone 'America/Los_Angeles')::date as day, 1 as calls, (answered_at is not null)::int as connected, case when answered_at is not null then talk_s else 0 end as talk_s, 0 as sent, 0 as received, 0 as meetings from calls
+      union all select (occurred_at at time zone 'America/Los_Angeles')::date, 0, 0, 0, 1, 0, 0 from sent
+      union all select (occurred_at at time zone 'America/Los_Angeles')::date, 0, 0, 0, 0, 1, 0 from received
+      union all select (occurred_at at time zone 'America/Los_Angeles')::date, 0, 0, 0, 0, 0, 1 from meetings
+    ) x
+    group by day
+  )
+  select jsonb_build_object(
+    'totals', jsonb_build_object(
+      'calls', (select count(*) from calls),
+      'connected', (select count(*) from calls where answered_at is not null),
+      'talk_s', (select coalesce(sum(talk_s) filter (where answered_at is not null), 0) from calls),
+      'emails_sent', (select count(*) from sent),
+      'people_emailed', (select count(distinct x) from sent, unnest(sent.ext_to) x),
+      'replies_received', (select count(*) from received),
+      'meetings', (select count(*) from meetings)
+    ),
+    'by_day', coalesce((select jsonb_agg(to_jsonb(days) order by day) from days), '[]'),
+    'emails_sent', coalesce((select jsonb_agg(jsonb_build_object('at', occurred_at, 'subject', title, 'to', ext_to, 'deal', public.activity_deal('email', id)) order by occurred_at desc) from (select * from sent order by occurred_at desc limit 40) s), '[]'),
+    'calls', coalesce((select jsonb_agg(jsonb_build_object('at', started_at, 'connected', answered_at is not null, 'talk_s', talk_s,
+                         'deal', coalesce((select jsonb_build_object('id', d.id, 'name', d.name) from public.hubspot_deals d where d.id = c.deal_id), case when c.hubspot_call_id is not null then public.activity_deal('call', c.hubspot_call_id) end)) order by started_at desc)
+                       from (select * from calls order by started_at desc limit 40) c), '[]'),
+    'meetings', coalesce((select jsonb_agg(jsonb_build_object('at', occurred_at, 'title', title, 'outcome', status, 'deal', public.activity_deal('meeting', id)) order by occurred_at desc) from (select * from meetings order by occurred_at desc limit 20) m), '[]')
+  )
+$$;
+revoke all on function public.person_activity(bigint, text, timestamptz, timestamptz) from public, anon;
+grant execute on function public.person_activity(bigint, text, timestamptz, timestamptz) to authenticated;
