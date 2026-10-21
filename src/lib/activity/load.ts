@@ -1,11 +1,12 @@
 import { cache } from "react";
 import { HUBSPOT_STAGE_KEYS, LATE_STAGES, STAGE_LABELS, TIMING_LABELS, type StageKey, type TimingStatus } from "@/lib/forecast/engine";
-import { readDeals, readStageHistory, requireMember } from "@/lib/data/base";
+import { readDeals, readReconnects, readStageHistory, requireMember } from "@/lib/data/base";
 import { cachedRpcAll, SYNCED } from "@/lib/data/cached";
 import { loadForecastView } from "@/lib/forecast/load";
 import { loadOwnerDirectory, ownerName as nameOf } from "@/lib/owners";
 import type { RigorSettings } from "@/lib/settings";
 import { loadRigorSettings } from "@/lib/settings-load";
+import { reconnectFor, type Reconnect } from "./reconnect";
 import { rigorFor, type Flag } from "./rigor";
 
 export type ActivityDeal = {
@@ -28,6 +29,9 @@ export type ActivityDeal = {
   nextStepLabel: string | null;
   flags: Flag[];
   touches30d: number;
+  /** Closed Lost deals: why, and when to reconnect (null when no "Resurface after" is set). */
+  lostReason: string | null;
+  reconnect: Reconnect | null;
 };
 
 type SummaryRow = {
@@ -50,14 +54,17 @@ type SummaryRow = {
 /** Every live deal with its last touch, next step, timing and flags. */
 export const loadActivity = cache(async (now: Date = new Date()): Promise<{ deals: ActivityDeal[]; rigor: RigorSettings }> => {
   await requireMember();
-  const [deals, history, summary, view, rigor, directory] = await Promise.all([
+  const [deals, history, summary, view, rigor, directory, reconnects] = await Promise.all([
     readDeals(),
     readStageHistory(),
     cachedRpcAll<SummaryRow>(SYNCED, "deal_activity_summary", "deal_id"),
     loadForecastView(now),
     loadRigorSettings(),
     loadOwnerDirectory(),
+    readReconnects(),
   ]);
+  // Marks for the loss in question only: a deal lost again later can resurface again.
+  const marks = new Map(reconnects.map((m) => [`${m.deal_id}:${Date.parse(m.lost_at)}`, { by: m.reconnected_by_name, at: m.reconnected_at }]));
 
   const histByDeal = new Map<number, { stage_id: string; entered_at: string }[]>();
   for (const h of history) (histByDeal.get(h.deal_id) ?? histByDeal.set(h.deal_id, []).get(h.deal_id)!).push(h);
@@ -65,6 +72,9 @@ export const loadActivity = cache(async (now: Date = new Date()): Promise<{ deal
   const forecastById = new Map(view.forecast.deals.map((d) => [d.id, d]));
   const lateIds = new Set(Object.entries(HUBSPOT_STAGE_KEYS).filter(([, k]) => LATE_STAGES.includes(k)).map(([id]) => id));
   const ownerName = (id: number | null) => (id !== null ? directory.get(id)?.name : undefined) ?? null;
+
+  const reconnectAt = (id: number, lostAt: string | null, days: number | null) =>
+    reconnectFor({ lostAt, resurfaceAfterDays: days, mark: lostAt ? (marks.get(`${id}:${Date.parse(lostAt)}`) ?? null) : null, now });
 
   const out: ActivityDeal[] = [];
   for (const d of deals) {
@@ -127,6 +137,8 @@ export const loadActivity = cache(async (now: Date = new Date()): Promise<{ deal
       nextStepLabel: r.nextStepLabel,
       flags: r.flags,
       touches30d: s?.touches_30d ?? 0,
+      lostReason: stage === "closed_lost" ? d.closed_lost_reason : null,
+      reconnect: stage === "closed_lost" ? reconnectAt(d.id, lastEntry("closedlost"), d.resurface_after_days) : null,
     });
   }
 

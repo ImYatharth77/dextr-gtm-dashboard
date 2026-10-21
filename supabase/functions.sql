@@ -171,7 +171,6 @@ $$;
 revoke all on function public.can_override_deal(bigint) from public, anon;
 grant execute on function public.can_override_deal(bigint) to authenticated;
 
--- Emails logged per HubSpot owner since a given time (the Gmail check).
 -- The email addresses in a To or From field that are outside Dextr,
 -- lower-cased. Fields hold one or more addresses, with or without names
 -- ("Jane <jane@inn.com>; ops@inn.com").
@@ -246,6 +245,25 @@ begin
     from public.profiles p where p.id = new.set_by
   );
   new.set_at := now();
+  return new;
+end;
+$$;
+
+
+-- Reconnecting with a lost deal: "reconnected by" comes from the person's
+-- profile and the time is now, whatever the browser sends.
+create or replace function public.set_reconnect_name()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.reconnected_by := (select auth.uid());
+  new.reconnected_by_name := (
+    select coalesce(nullif(p.display_name, ''), nullif(p.full_name, ''), p.email)
+    from public.profiles p where p.id = new.reconnected_by
+  );
+  new.reconnected_at := now();
   return new;
 end;
 $$;

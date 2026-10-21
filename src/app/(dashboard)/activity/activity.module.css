@@ -59,21 +59,23 @@
   font-weight: 600;
 }
 
+/* One grid for all of a deal's warnings: badges in a fixed-width first
+   column (fits the longest, "No follow-up after demo"), what to do in the
+   second, so every sentence on the page starts at the same place. */
 .fixes {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: baseline;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .fixes li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
-  align-items: baseline;
+  display: contents;
 }
 .fixes :global(.level) {
+  justify-self: start;
   min-width: 0;
   white-space: nowrap;
 }
@@ -98,5 +100,29 @@
   }
   .expanded {
     padding: 12px 8px 16px;
+  }
+  /* Narrow screens: each badge sits above its sentence. */
+  .fixes {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+  .fixes li:not(:first-child) :global(.level) {
+    margin-top: 6px;
+  }
+}
+
+/* A lost deal due to reconnect: the deal, when it was lost and how long is left, and the button. */
+.reconnectRow {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.3fr) minmax(240px, 2fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+@media (max-width: 760px) {
+  .reconnectRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 }

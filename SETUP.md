@@ -136,6 +136,7 @@ In the Supabase SQL editor, run these in order:
 8. `supabase/functions.sql`: the current version of every database function (see below).
 9. `supabase/migrations/20261019000000_review.sql`: reading any table now needs a dashboard login with a profile, not just any signed-in account. Run it after `functions.sql`, which creates the check it uses.
 10. `supabase/migrations/20261019020000_chat.sql`: the assistant's chat history. Each person's chats are private to them (admins included), and are deleted 90 days after the last message.
+11. `supabase/migrations/20261021000000_reconnect.sql`: reconnecting with lost deals (the "Resurface after (days)" column and who marked a deal reconnected). Run it after `functions.sql`, and before deploying the code that uses it.
 
 The full list, oldest first, is every file in `supabase/migrations`, run in filename order, with `supabase/functions.sql` run just before `20261019000000_review.sql`.
 
@@ -148,3 +149,7 @@ The chat button in the bottom-right corner answers questions about the dashboard
 `supabase/functions.sql` holds every function's current definition and is the one place to change them. It is safe to run again at any time: after editing it, paste the whole file into the SQL editor and run it. The migration files are history: they set up a new project once, in order, and are not re-run to change or repair a function.
 
 Run `functions.sql` before deploying code that needs a function it adds or changes. The October 19 review needs it for: atomic sync saves (`sync_replace_stage_history`, `sync_replace_links`, `sync_absorb_merged`), the rate-limited browser error log (`log_browser_error`), the login check (`is_member`) and saving each Settings tab on its own (`save_settings`).
+
+## Reconnecting with lost deals
+
+In HubSpot, the deal property **Resurface after (days)** (internal name `resurface_after_days`, a number, in Deal information) is filled in when a deal is marked Closed Lost. That many days after the loss (Pacific days), the deal shows at the top of Activity → Needs attention for 7 days, until its owner or an admin clicks Reconnect; if nobody does, it drops off. Activity → Reconnect lists every lost deal with a resurface date and where it is. Making the property required on the Closed Lost stage (HubSpot pipeline settings) stops it being skipped.

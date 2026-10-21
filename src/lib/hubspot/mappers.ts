@@ -42,6 +42,8 @@ export const PROPERTIES: Record<SyncedObject, string[]> = {
     "hs_next_meeting_start_time",
     "notes_last_contacted",
     "closed_lost_reason",
+    // Ours (created in HubSpot for the dashboard): days after a loss to reconnect.
+    "resurface_after_days",
   ],
   call: [
     "hs_timestamp",
@@ -115,6 +117,18 @@ export function num(value: string | null | undefined): number | null {
   if (t === null) return null;
   const n = Number(t.replace(/,/g, ""));
   return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * "Resurface after (days)": a whole number of days from 1 to 10 years, or
+ * null. The HubSpot field may be text, so "30", "30 days" or "30d" all read
+ * as 30; anything without a number is ignored.
+ */
+export function resurfaceDays(value: string | null | undefined): number | null {
+  const m = /\d+(\.\d+)?/.exec(text(value) ?? "");
+  if (!m) return null;
+  const days = Math.round(Number(m[0]));
+  return days >= 1 && days <= 3650 ? days : null;
 }
 
 /** An ISO timestamp, or null. HubSpot sends ISO strings or epoch milliseconds. */
@@ -215,6 +229,7 @@ export function mapDeal(o: HubSpotObject) {
     next_meeting_at: timestamp(p.hs_next_meeting_start_time),
     last_contacted_at: timestamp(p.notes_last_contacted),
     closed_lost_reason: text(p.closed_lost_reason),
+    resurface_after_days: resurfaceDays(p.resurface_after_days),
     hs_modified_at: timestamp(p.hs_lastmodifieddate),
     archived: false,
   };

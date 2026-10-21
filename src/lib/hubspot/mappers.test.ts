@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateOnly, int, mapActivity, mapContact, mapDeal, mergedIds, num, stageEntries, stripHtml, text, timestamp } from "./mappers";
+import { dateOnly, int, mapActivity, mapContact, mapDeal, mergedIds, num, resurfaceDays, stageEntries, stripHtml, text, timestamp } from "./mappers";
 
 describe("value parsing", () => {
   it("treats HubSpot's blanks as empty", () => {
@@ -152,5 +152,21 @@ describe("mapContact", () => {
   it("keeps the phone and mobile numbers used to match Aircall calls", () => {
     const c = mapContact({ id: "11", properties: { firstname: "Asa", email: "ASA@Lodge.com", phone: "+1 480-423-5700", mobilephone: " 650.219.0299 " } } as never);
     expect(c).toMatchObject({ id: 11, email: "asa@lodge.com", phone: "+1 480-423-5700", mobile_phone: "650.219.0299" });
+  });
+});
+
+describe("resurfaceDays", () => {
+  it("reads a number of days, whether the HubSpot field is a number or text", () => {
+    expect(resurfaceDays("30")).toBe(30);
+    expect(resurfaceDays("30 days")).toBe(30);
+    expect(resurfaceDays("45d")).toBe(45);
+    expect(resurfaceDays(" 7.6 ")).toBe(8);
+  });
+  it("ignores blanks, words and numbers out of range", () => {
+    expect(resurfaceDays(null)).toBeNull();
+    expect(resurfaceDays("")).toBeNull();
+    expect(resurfaceDays("next month")).toBeNull();
+    expect(resurfaceDays("0")).toBeNull();
+    expect(resurfaceDays("99999")).toBeNull();
   });
 });

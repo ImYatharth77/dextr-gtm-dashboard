@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FilterBar, MultiPick } from "@/components/filter-bar";
 import { InfoTip } from "@/components/info-tip";
@@ -14,6 +15,7 @@ import type { RigorSettings } from "@/lib/settings";
 import { formatPacificDateTime } from "@/lib/time/pacific";
 import styles from "./activity.module.css";
 import { Expanded } from "./deal-activity";
+import { DueReconnects, lostDeals, ReconnectList } from "./reconnect-list";
 
 /**
  * Activity: only the open deals that need something done, grouped by owner,
@@ -26,6 +28,18 @@ export function AttentionList({ deals, rigor, myOwnerId, isAdmin }: { deals: Act
   const [flags, setFlags] = useState<string[]>([]);
   const [stages, setStages] = useState<string[]>([]);
   const [open, setOpen] = useState<number | null>(null);
+  // Needs attention, or the Reconnect list of lost deals. Kept in the address (?view=reconnect) so it can be linked to.
+  const params = useSearchParams();
+  const [view, setView] = useState<"attention" | "reconnect">(params.get("view") === "reconnect" ? "reconnect" : "attention");
+  const lost = useMemo(() => lostDeals(deals), [deals]);
+  const dueCount = lost.filter((d) => d.reconnect.state === "due").length;
+  const choose = (v: "attention" | "reconnect") => {
+    setView(v);
+    const url = new URL(window.location.href);
+    if (v === "reconnect") url.searchParams.set("view", "reconnect");
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  };
 
   const all = useMemo(() => attentionQueue(deals.map((d) => ({ ...d, pushed: d.pushed !== null })), rigor), [deals, rigor]);
   const byId = useMemo(() => new Map(deals.map((d) => [d.id, d])), [deals]);
@@ -60,10 +74,34 @@ export function AttentionList({ deals, rigor, myOwnerId, isAdmin }: { deals: Act
   const openDeals = deals.filter((d) => d.open).length;
   const [w, x, y] = rigor.touchWarningDays;
 
+  const switcher = (
+    <div role="tablist" aria-label="Activity" className="chip-row">
+      <button type="button" role="tab" className="chip" aria-selected={view === "attention"} aria-pressed={view === "attention"} onClick={() => choose("attention")}>
+        Needs attention
+      </button>
+      <button type="button" role="tab" className="chip" aria-selected={view === "reconnect"} aria-pressed={view === "reconnect"} onClick={() => choose("reconnect")}>
+        Reconnect{dueCount ? ` (${dueCount} due)` : ""}
+      </button>
+    </div>
+  );
+
+  if (view === "reconnect") {
+    return (
+      <section className="section" style={{ gap: 16 }}>
+        <div className="card-head">
+          <h1>Reconnect</h1>
+          {switcher}
+        </div>
+        <ReconnectList deals={lost} myOwnerId={myOwnerId} isAdmin={isAdmin} />
+      </section>
+    );
+  }
+
   return (
     <section className="section" style={{ gap: 16 }}>
       <div className="card-head">
         <h1>Needs attention</h1>
+        {switcher}
         <InfoTip>
           <span>Every open deal with a warning, grouped by owner. The most urgent deal comes first: a missed demo follow-up, then past due, then the longest without a touch.</span>
           <span>
@@ -100,6 +138,8 @@ export function AttentionList({ deals, rigor, myOwnerId, isAdmin }: { deals: Act
         <MultiPick label="Warning" options={flagOptions} chosen={flags} onChange={setFlags} />
         <MultiPick label="Stage" options={stageOptions} chosen={stages} onChange={setStages} />
       </FilterBar>
+
+      <DueReconnects deals={lost} myOwnerId={myOwnerId} isAdmin={isAdmin} />
 
       {groups.map((g) => (
         <div key={g.owner} className={styles.group}>

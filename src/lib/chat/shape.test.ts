@@ -23,6 +23,8 @@ const deal = (d: Partial<ActivityDeal>): ActivityDeal => ({
   nextStepLabel: null,
   flags: [],
   touches30d: 0,
+  lostReason: null,
+  reconnect: null,
   ...d,
 });
 

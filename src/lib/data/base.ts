@@ -31,8 +31,12 @@ export type DealRow = {
   next_step_date: string | null;
   next_activity_at: string | null;
   next_meeting_at: string | null;
+  closed_lost_reason: string | null;
+  /** HubSpot "Resurface after (days)", for Closed Lost deals. */
+  resurface_after_days: number | null;
 };
 export type HistoryRow = { deal_id: number; stage_id: string; entered_at: string };
+export type ReconnectRow = { deal_id: number; lost_at: string; reconnected_by_name: string | null; reconnected_at: string };
 export type OverrideRow = { deal_id: number; set_by_name: string | null; set_at: string };
 export type TeamRow = { hubspot_owner_id: number; full_name: string; display_name: string; email: string | null; role: Role; ramp_start_month: string | null };
 export type HubSpotOwnerRow = { id: number; email: string | null; first_name: string | null; last_name: string | null; user_id: number | null };
@@ -40,7 +44,7 @@ export type HubSpotOwnerRow = { id: number; email: string | null; first_name: st
 /** Every live (not deleted) deal. */
 export const readDeals = cache(async () => {
   await requireMember();
-  return cachedRows<DealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at", ["id"], [["archived", false]]);
+  return cachedRows<DealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at, closed_lost_reason, resurface_after_days", ["id"], [["archived", false]]);
 });
 
 /** Every stage change, oldest first within each deal. */
@@ -53,6 +57,12 @@ export const readStageHistory = cache(async () => {
 export const readOverrides = cache(async () => {
   await requireMember();
   return cachedRows<OverrideRow>(SETTINGS, "deal_overrides", "deal_id, set_by_name, set_at", ["deal_id"]);
+});
+
+/** Lost deals someone marked reconnected (one mark per loss). */
+export const readReconnects = cache(async () => {
+  await requireMember();
+  return cachedRows<ReconnectRow>(SETTINGS, "deal_reconnects", "deal_id, lost_at, reconnected_by_name, reconnected_at", ["deal_id", "lost_at"]);
 });
 
 /** The team roster from Settings. */
