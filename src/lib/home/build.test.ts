@@ -120,11 +120,11 @@ describe("emailRows", () => {
         { ownerId: 1, name: "Rep One", role: "rep" },
         { ownerId: 9, name: "Big Seller", role: "enterprise" },
       ],
-      new Map([[1, { sent: 12, people: 9, replies: 3 }]]),
+      new Map([[1, { sent: 12, people: 9, replied: 3, accepted: 1 }]]),
     );
     expect(rows).toEqual([
-      { ownerId: 1, name: "Rep One", role: "rep", sent: 12, people: 9, replies: 3 },
-      { ownerId: 9, name: "Big Seller", role: "enterprise", sent: 0, people: 0, replies: 0 },
+      { ownerId: 1, name: "Rep One", role: "rep", sent: 12, people: 9, replied: 3, accepted: 1 },
+      { ownerId: 9, name: "Big Seller", role: "enterprise", sent: 0, people: 0, replied: 0, accepted: 0 },
     ]);
   });
 });

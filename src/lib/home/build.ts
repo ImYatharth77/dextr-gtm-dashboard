@@ -31,7 +31,8 @@ export type PeriodData = {
   emails: EmailRow[];
 };
 
-export type EmailStats = { sent: number; people: number; replies: number };
+/** Emails sent outside Dextr, the outside people they went to, how many of those wrote back, and meeting invitations accepted. */
+export type EmailStats = { sent: number; people: number; replied: number; accepted: number };
 export type EmailRow = EmailStats & { ownerId: number; name: string; role: "rep" | "enterprise" };
 
 export type RevenueRow = { name: string; ramp: string; target: number | null; closed: number; expected: number; ceiling: number };
@@ -55,11 +56,12 @@ export function repRows(
 
 /**
  * One row per rep and enterprise seller: emails they sent to addresses
- * outside Dextr, how many different outside people those went to, and
- * replies received from outside. Someone with no emails gets zeros.
+ * outside Dextr, how many different outside people those went to, how many
+ * of them wrote back, and meeting invitations accepted. Someone with no
+ * emails gets zeros.
  */
 export function emailRows(people: { ownerId: number; name: string; role: "rep" | "enterprise" }[], stats: Map<number, EmailStats>): EmailRow[] {
-  return people.map((p) => ({ ...p, ...(stats.get(p.ownerId) ?? { sent: 0, people: 0, replies: 0 }) }));
+  return people.map((p) => ({ ...p, ...(stats.get(p.ownerId) ?? { sent: 0, people: 0, replied: 0, accepted: 0 }) }));
 }
 
 /** Tiles: calls are reps only; deal numbers count everyone's deals. */

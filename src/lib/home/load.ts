@@ -69,7 +69,7 @@ export async function loadHome(now: Date, from?: string, to?: string): Promise<H
       const [calls, prevCalls, emailStats] = await Promise.all([
         callStats(range),
         callStats(prev),
-        cachedRpc<{ owner_id: number; sent: number; people: number; replies: number }>(SYNCED, "email_stats", { p_start: range.start.toISOString(), p_end: range.end.toISOString() }),
+        cachedRpc<{ owner_id: number; sent: number; people: number; replied: number; accepted: number }>(SYNCED, "email_stats", { p_start: range.start.toISOString(), p_end: range.end.toISOString() }),
       ]);
       const byOwner = countByOwner(first, dealInfo, range, view.settings.missingAmountMonthly);
       const prevByOwner = countByOwner(first, dealInfo, prev, view.settings.missingAmountMonthly);
@@ -82,7 +82,7 @@ export async function loadHome(now: Date, from?: string, to?: string): Promise<H
         previous: { label: previousLabel(key, weekday, days), totals: totals(prevRows, sumCounts(prevByOwner.values()), aircallConnected) },
         reps: rows,
         funnel: funnelRows(rows, aircallConnected, baselines),
-        emails: emailRows(emailPeople, new Map(emailStats.map((e) => [Number(e.owner_id), { sent: Number(e.sent), people: Number(e.people), replies: Number(e.replies) }]))),
+        emails: emailRows(emailPeople, new Map(emailStats.map((e) => [Number(e.owner_id), { sent: Number(e.sent), people: Number(e.people), replied: Number(e.replied), accepted: Number(e.accepted) }]))),
       };
     }),
   );

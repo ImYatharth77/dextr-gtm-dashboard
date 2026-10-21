@@ -15,7 +15,7 @@ const rate = (r: number | null) => (r === null ? "–" : formatRate(r));
 const dur = (x: number | null) => (x === null ? "–" : duration(x));
 
 type SortKey = "name" | "calls" | "connected" | "rate" | "talk" | "qualified" | "demosScheduled" | "demosHeld" | "closed";
-type EmailSortKey = "name" | "sent" | "people" | "replies";
+type EmailSortKey = "name" | "sent" | "people" | "replied" | "accepted";
 const sortValue = (r: RepRow, k: SortKey): number | string | null => (k === "name" ? r.name : k === "rate" ? (r.calls ? (r.connected ?? 0) / r.calls : null) : r[k]);
 
 /** "▲ 12", green when up, red when down; the comparison is named once under the tiles. */
@@ -270,7 +270,8 @@ export function HomeView(props: HomeData) {
           <h2>Email activity, {d.label}</h2>
           <InfoTip>
             <span>Emails logged in HubSpot that each person sent to at least one address outside dextr.ai. Emails only to Dextr addresses don&apos;t count, nor do emails received.</span>
-            <span>People emailed counts different outside addresses. Replies are emails received from someone the person emailed in the period or the 30 days before, so notifications, calendar responses and unrelated threads don&apos;t count. Sales reps and enterprise sellers are shown; click a name to see their deals.</span>
+            <span>People emailed counts different outside addresses. People who replied counts how many of the people they emailed (in the period or the 30 days before) wrote back; out-of-office and other automatic answers, and calendar responses, don&apos;t count.</span>
+            <span>Meetings accepted counts meeting invitations accepted by people outside Dextr. Sales reps and enterprise sellers are shown; click a name to see their deals.</span>
           </InfoTip>
         </div>
         <div className="table-scroll">
@@ -280,7 +281,8 @@ export function HomeView(props: HomeData) {
                 {emailHead("name", "Person", false)}
                 {emailHead("sent", "Emails sent")}
                 {emailHead("people", "People emailed")}
-                {emailHead("replies", "Replies received")}
+                {emailHead("replied", "People who replied")}
+                {emailHead("accepted", "Meetings accepted")}
               </tr>
             </thead>
             <tbody>
@@ -294,12 +296,13 @@ export function HomeView(props: HomeData) {
                   </td>
                   <td data-label="Emails sent" className="strong">{n(r.sent)}</td>
                   <td data-label="People emailed">{n(r.people)}</td>
-                  <td data-label="Replies received">{n(r.replies)}</td>
+                  <td data-label="People who replied">{n(r.replied)}</td>
+                  <td data-label="Meetings accepted">{n(r.accepted)}</td>
                 </tr>
               ))}
               {emails.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="muted" style={{ textAlign: "left" }}>
+                  <td colSpan={5} className="muted" style={{ textAlign: "left" }}>
                     No sales reps or enterprise sellers are set up yet (Settings → Team).
                   </td>
                 </tr>

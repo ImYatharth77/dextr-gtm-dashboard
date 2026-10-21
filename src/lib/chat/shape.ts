@@ -164,8 +164,9 @@ export function timelineDigest(items: TimelineItem[], limit = 15, now: Date = ne
 }
 
 export type RawPersonActivity = {
-  totals: { calls: number; connected: number; talk_s: number; emails_sent: number; people_emailed: number; replies_received: number; meetings: number };
-  by_day: { day: string; calls: number; connected: number; talk_s: number; emails_sent: number; replies_received: number; meetings: number }[];
+  totals: { calls: number; connected: number; talk_s: number; emails_sent: number; people_emailed: number; replies_received: number; people_replied: number; meetings_accepted: number; meetings: number };
+  by_day: { day: string; calls: number; connected: number; talk_s: number; emails_sent: number; replies_received: number; meetings_accepted: number; meetings: number }[];
+  replies: { at: string; subject: string | null; from: string[]; deal: { id: number; name: string } | null }[];
   emails_sent: { at: string; subject: string | null; to: string[]; deal: { id: number; name: string } | null }[];
   calls: { at: string; connected: boolean; talk_s: number; deal: { id: number; name: string } | null }[];
   meetings: { at: string; title: string | null; outcome: string | null; deal: { id: number; name: string } | null }[];
@@ -183,14 +184,17 @@ export function personActivityDigest(raw: RawPersonActivity) {
       talk_time: hoursMinutes(raw.totals.talk_s),
       emails_sent_outside_dextr: raw.totals.emails_sent,
       people_emailed: raw.totals.people_emailed,
-      replies_received: raw.totals.replies_received,
+      people_who_replied: raw.totals.people_replied,
+      reply_emails: raw.totals.replies_received,
+      meetings_accepted: raw.totals.meetings_accepted,
       meetings: raw.totals.meetings,
     },
-    by_day: raw.by_day.map((d) => ({ day: dayLabel(d.day), calls_attempted: d.calls, connected: d.connected, talk_time: hoursMinutes(d.talk_s), emails_sent: d.emails_sent, replies_received: d.replies_received, meetings: d.meetings })),
+    by_day: raw.by_day.map((d) => ({ day: dayLabel(d.day), calls_attempted: d.calls, connected: d.connected, talk_time: hoursMinutes(d.talk_s), emails_sent: d.emails_sent, reply_emails: d.replies_received, meetings_accepted: d.meetings_accepted, meetings: d.meetings })),
     emails_sent: raw.emails_sent.map((e) => ({ when: `${formatPacificDateTime(e.at)} PT`, subject: tidyTitle(e.subject) || null, to: e.to, deal: dealLink(e.deal) })),
+    replies: (raw.replies ?? []).map((r) => ({ when: `${formatPacificDateTime(r.at)} PT`, from: r.from, subject: tidyTitle(r.subject) || null, deal: dealLink(r.deal) })),
     calls: raw.calls.map((c) => ({ when: `${formatPacificDateTime(c.at)} PT`, connected: c.connected, talk_time: c.connected ? hoursMinutes(c.talk_s) : null, deal: dealLink(c.deal) })),
     meetings: raw.meetings.map((m) => ({ when: `${formatPacificDateTime(m.at)} PT`, title: tidyTitle(m.title) || null, outcome: m.outcome?.toLowerCase().replace(/_/g, " ") ?? null, deal: dealLink(m.deal) })),
-    lists_capped_at: { emails_sent: 40, calls: 40, meetings: 20 },
+    lists_capped_at: { emails_sent: 40, replies: 30, calls: 40, meetings: 20 },
   };
 }
 

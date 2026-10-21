@@ -126,13 +126,15 @@ describe("formatting", () => {
 describe("personActivityDigest", () => {
   it("Pacific times, talk time as on Home, tidy subjects and deal links", () => {
     const out = personActivityDigest({
-      totals: { calls: 3, connected: 2, talk_s: 7_019, emails_sent: 1, people_emailed: 1, replies_received: 0, meetings: 0 },
-      by_day: [{ day: "2026-10-20", calls: 3, connected: 2, talk_s: 7_019, emails_sent: 1, replies_received: 0, meetings: 0 }],
+      totals: { calls: 3, connected: 2, talk_s: 7_019, emails_sent: 1, people_emailed: 1, replies_received: 2, people_replied: 1, meetings_accepted: 1, meetings: 0 },
+      by_day: [{ day: "2026-10-20", calls: 3, connected: 2, talk_s: 7_019, emails_sent: 1, replies_received: 2, meetings_accepted: 1, meetings: 0 }],
+      replies: [{ at: "2026-10-20T18:00:00Z", subject: "RE: Pricing", from: ["jane@inn.com"], deal: null }],
       emails_sent: [{ at: "2026-10-20T16:38:00Z", subject: "Re: Re: Pricing", to: ["jane@inn.com"], deal: { id: 12, name: "Harbor Inn" } }],
       calls: [{ at: "2026-10-20T17:00:00Z", connected: false, talk_s: 0, deal: null }],
       meetings: [],
     });
-    expect(out.totals).toMatchObject({ calls_attempted: 3, talk_time: "1h 56m", emails_sent_outside_dextr: 1 });
+    expect(out.totals).toMatchObject({ calls_attempted: 3, talk_time: "1h 56m", emails_sent_outside_dextr: 1, people_who_replied: 1, reply_emails: 2, meetings_accepted: 1 });
+    expect(out.replies[0]).toMatchObject({ from: ["jane@inn.com"], subject: "Pricing" });
     expect(out.by_day[0].day).toBe("Tue, Oct 20");
     expect(out.emails_sent[0]).toEqual({ when: "Oct 20, 9:38 AM PT", subject: "Pricing", to: ["jane@inn.com"], deal: { name: "Harbor Inn", link: "/accounts?deal=12" } });
     expect(out.calls[0]).toMatchObject({ connected: false, talk_time: null, deal: null });

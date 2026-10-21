@@ -88,7 +88,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "person_activity",
     description:
-      "One person's activity over a period: calls (from Aircall: attempted, connected, talk time), emails they sent to addresses outside dextr.ai, how many outside people they emailed, replies (emails from people they emailed in the period or the 30 days before), and meetings. Gives totals, a count per Pacific day, and the latest calls, emails and meetings with their deals. Use for 'what did X do', 'did X send emails / make calls', and one person's activity on a day or range.",
+      "One person's activity over a period: calls (from Aircall: attempted, connected, talk time), emails they sent to addresses outside dextr.ai, how many outside people they emailed, how many of those wrote back (people who replied; automatic answers and calendar responses don't count), meeting invitations accepted, and meetings. Gives totals, a count per Pacific day, and the latest calls, emails and meetings with their deals. Use for 'what did X do', 'did X send emails / make calls', and one person's activity on a day or range.",
     input_schema: {
       type: "object",
       properties: {
@@ -188,7 +188,7 @@ async function teamNumbers(input: Input, now: Date) {
       link: `/accounts?owner=${encodeURIComponent(r.name)}`,
     })),
     not_ranked: home.offLeaderboard,
-    email_activity: d.emails.map((e) => ({ name: e.name, role: e.role, emails_sent_outside_dextr: e.sent, people_emailed: e.people, replies_received: e.replies })),
+    email_activity: d.emails.map((e) => ({ name: e.name, role: e.role, emails_sent_outside_dextr: e.sent, people_emailed: e.people, people_who_replied: e.replied, meetings_accepted: e.accepted })),
     team_funnel: d.funnel.map((f) => ({ step: f.step, total: f.from, moved_to_next_stage: f.to, drop_offs: f.from === null || f.to === null ? null : Math.max(0, f.from - f.to), actual: pct(f.actual), baseline: pct(f.baseline) })),
     data_check: home.dataCheck,
   };
