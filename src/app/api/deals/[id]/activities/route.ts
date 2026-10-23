@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { loadOwnerDirectory } from "@/lib/owners";
 import { createClient } from "@/lib/supabase/server";
 
-// A deal's recent activity, for the expandable rows on the Activity screen.
+// A deal's recent activity, for the expandable rows in Deals → Needs attention.
 // Runs as the logged-in user, so row-level security applies.
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

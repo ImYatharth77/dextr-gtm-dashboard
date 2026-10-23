@@ -61,7 +61,7 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
     loadOwnerDirectory(),
     loadRigorSettings(),
     // Worked out in the database over all of the deal's activity, so these
-    // match the Activity screen however long the history is.
+    // match the deal list however long the history is.
     db.rpc("deal_activity_summary", { p_deal_id: dealId }),
     db.rpc("deal_activity_counts", { p_deal_id: dealId, p_since: since }),
   ]);
@@ -120,7 +120,7 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
   }));
   const timeline = [...actItems, ...stageItems].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
 
-  // Same rules and the same database summary as the Activity screen.
+  // Same rules and the same database summary as the deal list.
   const lateIds = new Set(Object.entries(HUBSPOT_STAGE_KEYS).filter(([, k]) => LATE_STAGES.includes(k)).map(([id]) => id));
   const lastEntry = (sid: string) => [...hist].reverse().find((h) => h.stage_id === sid)?.entered_at ?? null;
   const r = rigorFor(

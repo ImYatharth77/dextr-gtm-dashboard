@@ -98,8 +98,8 @@ describe("prompt", () => {
     expect(RULES).toContain(OFF_TOPIC_REPLY);
   });
   it("context names the page and the deal on screen", () => {
-    const c = contextBlock({ userName: "Divya", now: "Oct 19, 9:00 AM", lastSync: "Oct 19, 8:45 AM PT", page: { path: "/accounts?deal=12", dealId: 12, dealName: "Harbor Inn" } });
-    expect(c).toContain("Accounts (the list of all deals)");
+    const c = contextBlock({ userName: "Divya", now: "Oct 19, 9:00 AM", lastSync: "Oct 19, 8:45 AM PT", page: { path: "/deals?deal=12", dealId: 12, dealName: "Harbor Inn" } });
+    expect(c).toContain("Deals (the Needs attention, All deals and Reconnect views");
     expect(c).toContain("Harbor Inn (deal_id 12)");
     expect(contextBlock({ userName: "D", now: "n", lastSync: null, page: { path: "/somewhere" } })).toContain("They are on: /somewhere.");
   });

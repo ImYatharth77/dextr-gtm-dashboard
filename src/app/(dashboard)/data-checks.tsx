@@ -1,33 +1,16 @@
-import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Suspense } from "react";
-import { requireProfile } from "@/lib/auth";
-import { loadActivity } from "@/lib/activity/load";
-import { readHubSpotOwners } from "@/lib/data/base";
 import { GMAIL_WINDOW_DAYS, loadDataChecks } from "@/lib/data-checks";
-import { AttentionList } from "./attention-list";
-import { Loading } from "@/components/loading";
 
-export const metadata: Metadata = { title: "Needs attention" };
-
-async function Activity() {
-  const me = await requireProfile();
-  // Same rule as the database's can_override_deal: you own a deal if your
-  // login email is the HubSpot owner's email.
-  const [{ deals, rigor }, hubspotOwners] = await Promise.all([loadActivity(), readHubSpotOwners()]);
-  const mine = hubspotOwners.find((o) => o.email && o.email.toLowerCase() === me.email.toLowerCase());
-  return (
-    <AttentionList deals={deals} rigor={rigor} myOwnerId={mine?.id ?? null} isAdmin={me.role === "admin"} />
-  );
-}
-
-async function DataChecks() {
+// Data checks on Home: whether each rep's calls reach HubSpot, and whether
+// their emails to prospects are being logged. Home's "Data check" banner
+// links here.
+export async function DataChecks() {
   // Per-request data: render at request time, never at build.
   await connection();
   const { aircallConnected, calls: callRows, emails: sellers } = await loadDataChecks();
 
   return (
-    <section className="section" style={{ gap: 14 }}>
+    <section className="section" id="data-checks" style={{ gap: 14 }}>
       <h2>Data checks</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(380px, 100%), 1fr))", gap: 32 }}>
         <div className="section" style={{ gap: 8 }}>
@@ -90,18 +73,5 @@ async function DataChecks() {
         </div>
       </div>
     </section>
-  );
-}
-
-export default function ActivityPage() {
-  return (
-    <>
-      <Suspense fallback={<Loading label="Loading deals that need attention" lines={6} />}>
-        <Activity />
-      </Suspense>
-      <Suspense fallback={<Loading label="Loading data checks" />}>
-        <DataChecks />
-      </Suspense>
-    </>
   );
 }

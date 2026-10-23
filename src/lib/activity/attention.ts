@@ -1,4 +1,4 @@
-// The Activity screen's "Needs attention" queue: open deals with warnings,
+// Deals → Needs attention: the queue of open deals with warnings,
 // worst first, grouped by owner, each warning with what to do about it.
 // Pure, so the ranking is unit-tested (attention.test.ts).
 

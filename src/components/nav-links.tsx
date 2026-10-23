@@ -7,9 +7,8 @@ import styles from "./top-nav.module.css";
 // The main tabs. Settings is a gear next to the account menu (SettingsLink).
 const LINKS = [
   { href: "/", label: "Home" },
-  { href: "/activity", label: "Activity" },
+  { href: "/deals", label: "Deals" },
   { href: "/pipeline", label: "Pipeline" },
-  { href: "/accounts", label: "Accounts" },
 ] as const;
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));

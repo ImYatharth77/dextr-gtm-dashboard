@@ -12,7 +12,7 @@ One dashboard for the sales team, covering everything from first call to closed 
 2. HubSpot sync every 15 minutes, plus Refresh now (done)
 3. Aircall sync (built; switched off until the Aircall API key is added)
 4. Forecast engine, tested against the GTM Status sheet (done)
-5. Screens: Home, Activity, Pipeline, Accounts, Settings (done)
+5. Screens: Home, Deals, Pipeline, Settings (done)
 6. Finishing: error pages, pipeline health metrics (done); email setup and production URLs in Supabase (to do, see SETUP.md step 3)
 
 ## Where things are

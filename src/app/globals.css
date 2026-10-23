@@ -1072,3 +1072,8 @@ th.sortable button:hover .sort-arrow {
     min-width: 0;
   }
 }
+
+/* A link to a section (#data-checks, #zones) lands below the sticky top bar. */
+main section[id] {
+  scroll-margin-top: 120px;
+}

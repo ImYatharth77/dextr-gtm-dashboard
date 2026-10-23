@@ -43,7 +43,7 @@ function saved(): OverrideResult {
   return { ok: true };
 }
 
-// Marks a lost deal reconnected, so it leaves the Activity screen. The loss
+// Marks a lost deal reconnected, so it leaves Needs attention. The loss
 // it's for is read from the deal's stage history here, not taken from the
 // browser. The database allows only the deal's owner or an admin, and fills
 // in who and when itself.

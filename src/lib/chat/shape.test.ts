@@ -86,7 +86,7 @@ describe("filterDeals", () => {
   });
   it("each row links to the deal's page and names its warnings", () => {
     const [row] = filterDeals(deals, { query: "harbor" }, companies).shown;
-    expect(row).toMatchObject({ link: "/accounts?deal=1", warnings: ["Stuck"], company: null });
+    expect(row).toMatchObject({ link: "/deals?deal=1", warnings: ["Stuck"], company: null });
   });
 });
 
@@ -138,7 +138,7 @@ describe("personActivityDigest", () => {
     expect(out.totals).toMatchObject({ calls_attempted: 3, talk_time: "1h 56m", emails_sent_outside_dextr: 1, people_who_replied: 1, reply_emails: 2, meetings_accepted: 1 });
     expect(out.replies[0]).toMatchObject({ from: ["jane@inn.com"], subject: "Pricing" });
     expect(out.by_day[0].day).toBe("Tue, Oct 20");
-    expect(out.emails_sent[0]).toEqual({ when: "Oct 20, 9:38 AM PT", subject: "Pricing", to: ["jane@inn.com"], deal: { name: "Harbor Inn", link: "/accounts?deal=12" } });
+    expect(out.emails_sent[0]).toEqual({ when: "Oct 20, 9:38 AM PT", subject: "Pricing", to: ["jane@inn.com"], deal: { name: "Harbor Inn", link: "/deals?deal=12" } });
     expect(out.calls[0]).toMatchObject({ connected: false, talk_time: null, deal: null });
   });
 });

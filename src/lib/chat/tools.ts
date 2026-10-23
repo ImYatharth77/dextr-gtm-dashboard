@@ -37,7 +37,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "find_deals",
     description:
-      "Search and filter deals, as on Accounts. Returns how many match and up to 40 of them with stage, owner, ACV, timing, days in stage, days since last touch, last activity, next step, warnings and a link. Open deals unless status says otherwise.",
+      "Search and filter deals, as on the Deals screen's All deals view. Returns how many match and up to 40 of them with stage, owner, ACV, timing, days in stage, days since last touch, last activity, next step, warnings and a link. Open deals unless status says otherwise.",
     input_schema: {
       type: "object",
       properties: {
@@ -76,7 +76,7 @@ export const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "needs_attention",
-    description: "Open deals with warnings, most urgent first, grouped by owner, each warning with what to do about it, as on the Activity screen.",
+    description: "Open deals with warnings, most urgent first, grouped by owner, each warning with what to do about it, as in the Deals screen's Needs attention view.",
     input_schema: {
       type: "object",
       properties: {
@@ -185,7 +185,7 @@ async function teamNumbers(input: Input, now: Date) {
       demos_held: r.demosHeld,
       closed: r.closed,
       acv_closed: r.acvClosed,
-      link: `/accounts?owner=${encodeURIComponent(r.name)}`,
+      link: `/deals?view=all&owner=${encodeURIComponent(r.name)}`,
     })),
     not_ranked: home.offLeaderboard,
     email_activity: d.emails.map((e) => ({ name: e.name, role: e.role, emails_sent_outside_dextr: e.sent, people_emailed: e.people, people_who_replied: e.replied, meetings_accepted: e.accepted })),
@@ -220,7 +220,7 @@ async function dealDetails(input: Input, ctx: { db: SupabaseClient; now: Date })
   if (!account) return { error: "That deal isn't in the dashboard. It may have been deleted or merged in HubSpot." };
   const f = view.forecast.deals.find((d) => d.id === id);
   return {
-    deal: summary ? dealSummary(summary, companyOf.get(id) ?? null) : { id, name: account.deal.name, link: `/accounts?deal=${id}` },
+    deal: summary ? dealSummary(summary, companyOf.get(id) ?? null) : { id, name: account.deal.name, link: `/deals?deal=${id}` },
     monthly_fee: account.deal.amountMonthly,
     company: account.company,
     main_contact: account.mainContact,
@@ -256,7 +256,7 @@ async function forecast(input: Input, now: Date) {
     out.rep_deals = f.deals
       .filter((d) => d.ownerId !== null && ids.has(d.ownerId) && d.stage !== "closed_won")
       .sort((a, b) => b.expected - a.expected)
-      .map((d) => ({ id: d.id, name: d.name, stage: STAGE_LABELS[d.stage], acv: d.acv, timing: TIMING_LABELS[d.timing], expected: Math.round(d.expected), ceiling: Math.round(d.ceiling), link: `/accounts?deal=${d.id}` }));
+      .map((d) => ({ id: d.id, name: d.name, stage: STAGE_LABELS[d.stage], acv: d.acv, timing: TIMING_LABELS[d.timing], expected: Math.round(d.expected), ceiling: Math.round(d.ceiling), link: `/deals?deal=${d.id}` }));
     out.rep_matched = matched;
   }
   return out;
@@ -278,7 +278,7 @@ async function needsAttention(input: Input, now: Date) {
     by_owner: groups.map((g) => ({
       owner: g.owner,
       deals: g.deals.length,
-      most_urgent: g.deals.slice(0, limit).map(({ deal, fixes }) => ({ id: deal.id, name: deal.name, stage: deal.stageLabel, acv: deal.acv, link: `/accounts?deal=${deal.id}`, to_do: fixes.map((x) => `${x.label}: ${x.fix}`) })),
+      most_urgent: g.deals.slice(0, limit).map(({ deal, fixes }) => ({ id: deal.id, name: deal.name, stage: deal.stageLabel, acv: deal.acv, link: `/deals?deal=${deal.id}`, to_do: fixes.map((x) => `${x.label}: ${x.fix}`) })),
     })),
   };
 }

@@ -7,6 +7,14 @@ const nextConfig: NextConfig = {
   // A stray lockfile higher up the disk otherwise makes Turbopack guess the
   // wrong project root.
   turbopack: { root: __dirname },
+  // Activity and Accounts became one Deals screen. Old links keep working;
+  // their query (a deal, an owner, saved filters, view=reconnect) passes through.
+  async redirects() {
+    return [
+      { source: "/accounts", destination: "/deals?view=all", permanent: false },
+      { source: "/activity", destination: "/deals", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

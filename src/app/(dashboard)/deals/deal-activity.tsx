@@ -1,7 +1,7 @@
 "use client";
 
 // A deal's recent activity and its forecast override, opened from a row in
-// the Needs attention list.
+// the Needs attention view.
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -10,7 +10,7 @@ import type { ActivityDeal } from "@/lib/activity/load";
 import { activityLine, tidyTitle, TYPE_LABEL } from "@/lib/activity/text";
 import { CALL_OUTCOMES, callLength } from "@/lib/hubspot/dispositions";
 import { formatPacificDateTime } from "@/lib/time/pacific";
-import styles from "./activity.module.css";
+import styles from "./deals.module.css";
 import { setPushed } from "./actions";
 
 type Activity = {
@@ -161,8 +161,8 @@ export function Expanded({ deal, canEdit }: { deal: ActivityDeal; canEdit: boole
             </span>
           </button>
         ))}
-        <Link href={`/accounts?deal=${deal.id}`} style={{ marginTop: 6, padding: "10px 0" }}>
-          Open full account page
+        <Link href={`/deals?deal=${deal.id}`} style={{ marginTop: 6, padding: "10px 0" }}>
+          Open the deal&apos;s full history
         </Link>
       </div>
       {activities && activities[selected] && <Detail a={activities[selected]} />}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./filter-bar.module.css";
 
-// One filter bar for every deal list (Accounts, Activity, Pipeline): a search
+// One filter bar for every deal list (Deals, Pipeline): a search
 // box, pill pickers and selects in a wrapping row. On phones the pickers fold
 // away behind a Filters button.
 
@@ -104,6 +104,16 @@ export function FilterDates({ label, from, to, onChange }: { label: string; from
       <input type="date" aria-label={`${label} on or after`} value={from} max={to || undefined} onChange={(e) => onChange(e.target.value, to)} />
       <span className="muted">–</span>
       <input type="date" aria-label={`${label} on or before`} value={to} min={from || undefined} onChange={(e) => onChange(from, e.target.value)} />
+    </label>
+  );
+}
+
+/** A pill with a checkbox, for an on/off choice such as grouping. */
+export function FilterToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className={checked ? `${styles.select} ${styles.pickActive}` : styles.select}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}</span>
     </label>
   );
 }

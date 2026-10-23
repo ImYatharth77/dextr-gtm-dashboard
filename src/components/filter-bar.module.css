@@ -185,3 +185,10 @@
     min-width: 0;
   }
 }
+
+.select input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  accent-color: var(--ink);
+}

@@ -2,50 +2,35 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { Loading } from "@/components/loading";
 import { loadAccount } from "@/lib/activity/account";
 import { loadActivity } from "@/lib/activity/load";
 import { FLAG_LABELS } from "@/lib/activity/rigor";
-import { activityLine } from "@/lib/activity/text";
+import { requireProfile } from "@/lib/auth";
+import { cachedDealCompanies } from "@/lib/data/cached";
+import { readHubSpotOwners } from "@/lib/data/base";
 import { money } from "@/lib/format";
 import { CALL_OUTCOMES } from "@/lib/hubspot/dispositions";
-import { cachedDealCompanies } from "@/lib/data/cached";
 import { createClient } from "@/lib/supabase/server";
-import { pacificDateKey } from "@/lib/time/pacific";
-import { DealTable, type DealRow } from "./deal-table";
+import { BackLink } from "./back-link";
+import { DealsScreen } from "./deals-screen";
 import { Timeline } from "./timeline";
-import { Loading } from "@/components/loading";
 
-export const metadata: Metadata = { title: "Accounts" };
+export const metadata: Metadata = { title: "Deals" };
 
 type Search = Promise<{ deal?: string }>;
 
-// Every deal in a filterable, sortable table (the list view).
+// Deals: Needs attention, All deals and Reconnect in one screen, or one
+// deal's full history (?deal=ID).
 async function AllDeals() {
   // Per-request data: render at request time, never at build.
   await connection();
-  const [{ deals, rigor }, companies] = await Promise.all([loadActivity(), cachedDealCompanies()]);
-  const companyOf = new Map(companies);
-
-  const rows: DealRow[] = deals.map((d) => ({
-    id: d.id,
-    name: d.name,
-    company: companyOf.get(d.id) ?? null,
-    stage: d.stage,
-    stageLabel: d.stageLabel,
-    open: d.open,
-    ownerId: d.ownerId,
-    owner: d.owner,
-    acv: d.acv,
-    createdAt: d.createdAt ? pacificDateKey(d.createdAt) : null,
-    lastTouchAt: d.lastTouch ? pacificDateKey(d.lastTouch.at) : null,
-    lastTouchText: d.lastTouch ? `${activityLine(d.lastTouch)}${d.lastTouch.ownerName ? `, ${d.lastTouch.ownerName}` : ""}` : null,
-    daysSinceTouch: d.daysSinceTouch,
-    touchLevel: d.touchLevel,
-    nextStep: d.nextStepLabel,
-    flags: d.flags.map((f) => FLAG_LABELS[f]),
-    timingLabel: d.timingLabel,
-  }));
-  return <DealTable deals={rows} touchLevels={rigor.touchWarningDays} />;
+  const me = await requireProfile();
+  const [{ deals, rigor }, companies, hubspotOwners] = await Promise.all([loadActivity(), cachedDealCompanies(), readHubSpotOwners()]);
+  // Same rule as the database's can_override_deal: you own a deal if your
+  // login email is the HubSpot owner's email.
+  const mine = hubspotOwners.find((o) => o.email && o.email.toLowerCase() === me.email.toLowerCase());
+  return <DealsScreen deals={deals} companies={companies} rigor={rigor} myOwnerId={mine?.id ?? null} isAdmin={me.role === "admin"} />;
 }
 
 async function AccountView({ dealId }: { dealId: number }) {
@@ -53,7 +38,7 @@ async function AccountView({ dealId }: { dealId: number }) {
   if (!a) {
     return (
       <p className="notice">
-        That deal isn&apos;t in the dashboard. It may have been deleted or merged in HubSpot. <Link href="/accounts">See all deals</Link>
+        That deal isn&apos;t in the dashboard. It may have been deleted or merged in HubSpot. <Link href="/deals?view=all">See all deals</Link>
       </p>
     );
   }
@@ -130,10 +115,8 @@ async function Content({ searchParams }: { searchParams: Search }) {
   if (deal && Number.isSafeInteger(dealId)) {
     return (
       <>
-        <Link href="/accounts" className="back-link">
-          ← All deals
-        </Link>
-        <Suspense key={deal} fallback={<Loading label="Loading the account" lines={6} />}>
+        <BackLink />
+        <Suspense key={deal} fallback={<Loading label="Loading the deal" lines={6} />}>
           <AccountView dealId={dealId} />
         </Suspense>
       </>
@@ -146,9 +129,9 @@ async function Content({ searchParams }: { searchParams: Search }) {
   );
 }
 
-export default function AccountsPage({ searchParams }: { searchParams: Search }) {
+export default function DealsPage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<Loading label="Loading accounts" lines={6} />}>
+    <Suspense fallback={<Loading label="Loading deals" lines={6} />}>
       <Content searchParams={searchParams} />
     </Suspense>
   );

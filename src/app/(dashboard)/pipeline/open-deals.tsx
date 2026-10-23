@@ -116,7 +116,7 @@ export function OpenDeals({ rows, missingAmount, howCounted }: { rows: DealRow[]
             {paged.rows.map((r) => (
               <tr key={r.id}>
                 <td style={{ whiteSpace: "normal", minWidth: 220 }}>
-                  <Link href={`/accounts?deal=${r.id}`}>{r.name}</Link>
+                  <Link href={`/deals?deal=${r.id}`}>{r.name}</Link>
                 </td>
                 <td data-label="Owner" className="left">{r.owner}</td>
                 <td data-label="Stage" className="left">{r.stage}</td>

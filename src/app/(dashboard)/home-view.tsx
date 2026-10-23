@@ -77,7 +77,7 @@ function CustomRange({ today, initial, onCancel }: { today: string; initial: { f
   );
 }
 
-export function HomeView(props: HomeData) {
+export function HomeView({ dataChecks, ...props }: HomeData & { dataChecks?: React.ReactNode }) {
   const [period, setPeriod] = useState<PeriodKey>(props.custom ? "custom" : "month");
   const [picking, setPicking] = useState(props.customInvalid);
   const router = useRouter();
@@ -211,9 +211,9 @@ export function HomeView(props: HomeData) {
         <section className="notice" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px" }}>
           <div style={{ fontWeight: 600, color: "var(--warn-title)" }}>Data check</div>
           <div>{props.dataCheck.join(" ")}</div>
-          <Link href="/activity" style={{ marginLeft: "auto", fontWeight: 500 }}>
+          <a href="#data-checks" style={{ marginLeft: "auto", fontWeight: 500 }}>
             See details
-          </Link>
+          </a>
         </section>
       )}
 
@@ -246,7 +246,7 @@ export function HomeView(props: HomeData) {
                     <span className="muted" style={{ display: "inline-block", width: 22 }}>
                       {i + 1}
                     </span>
-                    <Link href={`/accounts?owner=${encodeURIComponent(r.name)}`} className="rep-link" title={`See ${r.name}'s deals`}>
+                    <Link href={`/deals?view=all&owner=${encodeURIComponent(r.name)}`} className="rep-link" title={`See ${r.name}'s deals`}>
                       {r.name}
                     </Link>
                   </td>
@@ -289,7 +289,7 @@ export function HomeView(props: HomeData) {
               {emails.map((r) => (
                 <tr key={r.ownerId}>
                   <td>
-                    <Link href={`/accounts?owner=${encodeURIComponent(r.name)}`} className="rep-link" title={`See ${r.name}'s deals`}>
+                    <Link href={`/deals?view=all&owner=${encodeURIComponent(r.name)}`} className="rep-link" title={`See ${r.name}'s deals`}>
                       {r.name}
                     </Link>
                     {r.role === "enterprise" && <span className="muted small"> (enterprise)</span>}
@@ -311,6 +311,8 @@ export function HomeView(props: HomeData) {
           </table>
         </div>
       </section>
+
+      {dataChecks}
 
       <section className="section">
         <div className="card-head">
@@ -390,7 +392,7 @@ export function HomeView(props: HomeData) {
                 return (
                   <tr key={v.name}>
                     <td>
-                      <Link href={`/accounts?owner=${encodeURIComponent(v.name)}`} className="rep-link">
+                      <Link href={`/deals?view=all&owner=${encodeURIComponent(v.name)}`} className="rep-link">
                         {v.name}
                       </Link>
                     </td>

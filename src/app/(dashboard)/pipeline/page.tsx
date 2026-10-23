@@ -174,7 +174,7 @@ async function Forecast() {
         howCounted={
           <>
             <span>On pace: entered stage plus typical days lands by month end. Past pace: longer than typical in stage. Stalled: more than double typical.</span>
-            <span>Pushed / inactive: marked by hand by the deal owner or an admin, from the deal on the Activity screen.</span>
+            <span>Pushed / inactive: marked by hand by the deal owner or an admin, from the deal in Deals → Needs attention.</span>
             <span>
               Typical days ({LATE_STAGES.map((s) => `${STAGE_LABELS[s]} ${settings.stages[s as "demo_held"].typicalDays}`).join(", ")}) and the percentages are set in Settings.
             </span>

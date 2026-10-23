@@ -19,7 +19,7 @@ const DEAL_STARTERS = ["What's going on with this deal?", "What should happen ne
 export function ChatWidget() {
   const pathname = usePathname();
   const params = useSearchParams();
-  const dealId = pathname === "/accounts" && /^\d+$/.test(params.get("deal") ?? "") ? Number(params.get("deal")) : null;
+  const dealId = pathname === "/deals" && /^\d+$/.test(params.get("deal") ?? "") ? Number(params.get("deal")) : null;
 
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"chat" | "history">("chat");

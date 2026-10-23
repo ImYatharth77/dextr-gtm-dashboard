@@ -136,7 +136,7 @@ export function dealSummary(d: ActivityDeal, company: string | null): DealSummar
     last_activity: last ? `${activityLine(last)}${last.ownerName ? `, ${last.ownerName}` : ""}, ${formatPacificDateTime(last.at)} PT` : null,
     next_step: d.nextStepLabel,
     warnings: d.flags.map((f) => FLAG_LABELS[f]),
-    link: `/accounts?deal=${d.id}`,
+    link: `/deals?deal=${d.id}`,
   };
 }
 
@@ -172,7 +172,7 @@ export type RawPersonActivity = {
   meetings: { at: string; title: string | null; outcome: string | null; deal: { id: number; name: string } | null }[];
 };
 
-const dealLink = (d: { id: number; name: string } | null) => (d ? { name: d.name, link: `/accounts?deal=${d.id}` } : null);
+const dealLink = (d: { id: number; name: string } | null) => (d ? { name: d.name, link: `/deals?deal=${d.id}` } : null);
 const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
 
 /** One person's activity as the assistant reads it: Pacific times, talk time as on Home, deals as links. */

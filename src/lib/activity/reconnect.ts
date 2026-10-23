@@ -1,13 +1,13 @@
 // When a lost deal comes back to reconnect. A Closed Lost deal with
 // "Resurface after (days)" set in HubSpot resurfaces that many Pacific
-// calendar days after it was lost, stays on the Activity screen for
+// calendar days after it was lost, stays in Deals → Needs attention for
 // RECONNECT_WINDOW_DAYS, and is gone for good after that unless someone
 // marked it reconnected. Pure, so the dates are unit-tested.
 
 import { daysBetween } from "@/lib/forecast/engine";
 import { pacificDateKey } from "@/lib/time/pacific";
 
-/** How long a resurfaced deal waits on the Activity screen for someone to reconnect. */
+/** How long a resurfaced deal waits in Needs attention for someone to reconnect. */
 export const RECONNECT_WINDOW_DAYS = 7;
 
 export type ReconnectState = "upcoming" | "due" | "expired" | "reconnected";

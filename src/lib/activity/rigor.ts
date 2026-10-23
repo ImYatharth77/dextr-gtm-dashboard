@@ -1,4 +1,4 @@
-// The Activity screen's "nothing slips" flags, as a pure function.
+// The deal list's "nothing slips" flags, as a pure function.
 // Times are ISO instants; dates are Pacific "YYYY-MM-DD".
 
 import { LATE_STAGES, daysBetween, type StageKey } from "@/lib/forecast/engine";
