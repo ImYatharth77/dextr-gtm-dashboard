@@ -79,11 +79,14 @@
   cursor: pointer;
   padding: 6px 0;
 }
+/* The whole pill shows focus, like the search box, not a box inside it. */
+.select:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(26, 144, 128, 0.25);
+}
 .select select:focus-visible,
 .select input:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-  border-radius: 4px;
+  outline: none;
 }
 
 .pickLabel {

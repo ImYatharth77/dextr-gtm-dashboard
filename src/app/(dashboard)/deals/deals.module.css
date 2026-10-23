@@ -332,3 +332,41 @@ th[style*="right"] .sort {
 .lostCell > span:first-child {
   white-space: nowrap;
 }
+
+/* Needs attention's column titles, lined up with its rows; each one sorts. */
+.attentionHead {
+  display: grid;
+  grid-template-columns: 20px minmax(200px, 1.3fr) minmax(280px, 2.2fr) minmax(180px, 1.3fr);
+  gap: 16px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.headCell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 2px;
+  margin-left: -6px;
+}
+.headCell .sort {
+  width: auto;
+  padding: 8px 6px;
+}
+.sort[aria-pressed="true"] {
+  color: var(--ink);
+}
+/* Phones: the rows stack, so the titles become a row of sort buttons. */
+@media (max-width: 760px) {
+  .attentionHead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    padding: 0;
+  }
+  .attentionHead > span:first-child {
+    display: none;
+  }
+  .headCell {
+    margin-left: 0;
+  }
+}

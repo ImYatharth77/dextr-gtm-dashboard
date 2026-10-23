@@ -43,14 +43,6 @@ import { DueReconnects, plural, ReconnectButton, timing } from "./reconnect";
 
 const VIEW_LABEL: Record<View, string> = { attention: "Needs attention", all: "All deals", reconnect: "Reconnect" };
 
-const ATTENTION_SORTS: [string, string][] = [
-  ["urgency:desc", "Most urgent"],
-  ["untouched:desc", "Longest untouched"],
-  ["acv:desc", "Biggest ACV"],
-  ["daysInStage:desc", "Longest in stage"],
-  ["name:asc", "Name, A to Z"],
-];
-
 type Props = {
   deals: ActivityDeal[];
   companies: [number, string][];
@@ -136,6 +128,17 @@ export function DealsScreen({ deals, companies, rigor, myOwnerId, isAdmin }: Pro
         </span>
       </button>
     </th>
+  );
+
+  // Needs attention's column titles: the same sort buttons, outside a table.
+  const sortButton = (k: SortKey, label: string) => (
+    <button type="button" className={styles.sort} aria-pressed={f.sort === k} onClick={() => set(nextSort(f, k))} title={k === "untouched" ? "Longest without a touch first" : undefined}>
+      {label}
+      <span aria-hidden="true" className={f.sort === k ? styles.arrowOn : styles.arrow}>
+        {f.sort === k && f.dir === "desc" ? "↓" : "↑"}
+      </span>
+      {f.sort === k && <span className="sr-only">{f.dir === "desc" ? ", sorted high to low" : ", sorted low to high"}</span>}
+    </button>
   );
 
   const lastTouchBadge = (d: DealRow) => (
@@ -246,26 +249,25 @@ export function DealsScreen({ deals, companies, rigor, myOwnerId, isAdmin }: Pro
           )}
           {has("amount") && <FilterSelect label="Amount" value={f.amount} onChange={(amount) => set({ amount })} options={[["any", "Any"], ["set", "Has amount"], ["missing", "No amount"]]} />}
           {has("from") && <FilterDates label="Created" from={f.from} to={f.to} onChange={(from, to) => set({ from, to })} />}
-          {f.view === "attention" && (
-            <>
-              <FilterSelect
-                label="Sort"
-                value={ATTENTION_SORTS.some(([v]) => v === `${f.sort}:${f.dir}`) ? `${f.sort}:${f.dir}` : "urgency:desc"}
-                onChange={(v) => {
-                  const [sort, dir] = v.split(":") as [SortKey, "asc" | "desc"];
-                  set({ sort, dir });
-                }}
-                options={ATTENTION_SORTS}
-              />
-              <FilterToggle label="Group by owner" checked={!f.flat} onChange={(on) => set({ flat: !on })} />
-            </>
-          )}
+          {f.view === "attention" && <FilterToggle label="Group by owner" checked={!f.flat} onChange={(on) => set({ flat: !on })} />}
         </FilterBar>
       )}
 
       {f.view === "attention" && (
         <>
           <DueReconnects deals={rows.filter((d) => (!f.owners.length || f.owners.includes(d.owner)) && (!f.q.trim() || `${d.name} ${d.company ?? ""}`.toLowerCase().includes(f.q.trim().toLowerCase())))} canEdit={canEdit} />
+          {shown.length > 0 && (
+            <div className={styles.attentionHead} role="group" aria-label="Sort deals">
+              <span aria-hidden="true" />
+              <span className={styles.headCell}>
+                {sortButton("name", "Deal")}
+                {sortButton("acv", "ACV")}
+                {sortButton("daysInStage", "Days in stage")}
+              </span>
+              <span className={styles.headCell}>{sortButton("urgency", "What needs doing")}</span>
+              <span className={styles.headCell}>{sortButton("untouched", "Last activity")}</span>
+            </div>
+          )}
           <AttentionList rows={paged.rows} ownerTotal={groups ? new Map(groups.map((g) => [g.owner, g.deals.length])) : null} byId={byId} open={open} setOpen={setOpen} canEdit={canEdit} />
         </>
       )}
@@ -456,6 +458,7 @@ function AttentionList({
                     <span className={styles.dealName}>{d.name}</span>
                     <span className="muted small">
                       {d.stageLabel}
+                      {d.daysInStage !== null ? ` for ${plural(d.daysInStage, "day")}` : ""}
                       {d.acv !== null ? `, ${money(d.acv)} ACV` : ""}
                       {flat ? `, ${d.owner}` : ""}
                     </span>
