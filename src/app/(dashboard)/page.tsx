@@ -3,8 +3,9 @@ import { Suspense } from "react";
 import { Loading } from "@/components/loading";
 import { loadHome } from "@/lib/home/load";
 import { HomeView } from "./home-view";
+import { ZonesSection, type ZoneSearch } from "./zones-section";
 
-type Search = Promise<{ from?: string; to?: string }>;
+type Search = Promise<ZoneSearch>;
 
 async function Home({ searchParams }: { searchParams: Search }) {
   const { from, to } = await searchParams;
@@ -13,10 +14,21 @@ async function Home({ searchParams }: { searchParams: Search }) {
   return <HomeView key={data.custom ? `${from}|${to}` : "presets"} {...data} />;
 }
 
+async function Zones({ searchParams }: { searchParams: Search }) {
+  const search = await searchParams;
+  await connection();
+  return <ZonesSection search={search} />;
+}
+
 export default function HomePage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<Loading label="Loading the team's numbers" lines={6} />}>
-      <Home searchParams={searchParams} />
-    </Suspense>
+    <>
+      <Suspense fallback={<Loading label="Loading the team's numbers" lines={6} />}>
+        <Home searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <Zones searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }

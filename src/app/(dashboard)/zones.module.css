@@ -1,0 +1,175 @@
+/* Zones read as calm progress steps: shades of one blue, never red or green.
+   A cell's shade is its zone; the legend names the zones once. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-tint);
+}
+.toggle a {
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.toggle a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(9, 24, 47, 0.12);
+}
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.period {
+  min-width: 72px;
+  text-align: center;
+  font-weight: 500;
+}
+.arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--input-line);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  text-decoration: none;
+}
+.arrow:hover:not([data-off]) {
+  background: var(--surface-hover);
+}
+.arrow[data-off] {
+  opacity: 0.35;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid #c9d4e3;
+}
+
+.swatch[data-zone="1"],
+.cell[data-zone="1"] { background: #f2f6fb; }
+.swatch[data-zone="2"],
+.cell[data-zone="2"] { background: #dde7f3; }
+.swatch[data-zone="3"],
+.cell[data-zone="3"] { background: #bfd0e7; }
+.swatch[data-zone="4"],
+.cell[data-zone="4"] { background: #2f4a73; color: #ffffff; }
+.cell[data-zone="4"] .sub { color: #d9e3f1; }
+
+.grid {
+  border-collapse: separate;
+  border-spacing: 4px;
+  min-width: 100%;
+}
+.grid th,
+.grid td {
+  padding: 10px 12px;
+  border: none;
+  white-space: nowrap;
+  text-align: left;
+}
+.grid thead th {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  padding-bottom: 2px;
+}
+.grid tbody tr:hover {
+  background: none;
+}
+.headLink {
+  color: var(--ink);
+  font-size: 14px;
+}
+.now {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* The rep column stays put while the cells scroll sideways. */
+.grid .repCol {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  font-weight: 500;
+  color: var(--ink);
+  min-width: 140px;
+  vertical-align: middle;
+}
+
+.cell {
+  min-width: 112px;
+  border-radius: 10px;
+  vertical-align: middle;
+}
+.pct {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.amount {
+  display: block;
+  font-weight: 500;
+}
+.sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.grid .total {
+  box-shadow: inset 1px 0 0 var(--line);
+  border-radius: 0;
+}
+
+@media (max-width: 640px) {
+  .grid .repCol { min-width: 112px; white-space: normal; }
+  .cell { min-width: 96px; }
+}
