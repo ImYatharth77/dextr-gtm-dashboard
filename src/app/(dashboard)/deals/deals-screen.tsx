@@ -41,6 +41,16 @@ import { DueReconnects, plural, ReconnectButton, timing } from "./reconnect";
 // set to resurface. One filter bar serves all three and lives in the
 // address bar, so any view can be bookmarked or shared.
 
+// Needs attention's sorts. Deal, What needs doing and Last activity are also its
+// column titles; ACV and days in stage aren't columns, so they're only here.
+const ATTENTION_SORTS: [string, string][] = [
+  ["urgency:desc", "Most urgent"],
+  ["untouched:desc", "Longest untouched"],
+  ["acv:desc", "Biggest ACV"],
+  ["daysInStage:desc", "Longest in stage"],
+  ["name:asc", "Deal name"],
+];
+
 const VIEW_LABEL: Record<View, string> = { attention: "Needs attention", all: "All deals", reconnect: "Reconnect" };
 
 type Props = {
@@ -249,7 +259,20 @@ export function DealsScreen({ deals, companies, rigor, myOwnerId, isAdmin }: Pro
           )}
           {has("amount") && <FilterSelect label="Amount" value={f.amount} onChange={(amount) => set({ amount })} options={[["any", "Any"], ["set", "Has amount"], ["missing", "No amount"]]} />}
           {has("from") && <FilterDates label="Created" from={f.from} to={f.to} onChange={(from, to) => set({ from, to })} />}
-          {f.view === "attention" && <FilterToggle label="Group by owner" checked={!f.flat} onChange={(on) => set({ flat: !on })} />}
+          {f.view === "attention" && (
+            <>
+              <FilterSelect
+                label="Sort by"
+                value={ATTENTION_SORTS.find(([v]) => v.startsWith(`${f.sort}:`))?.[0] ?? "urgency:desc"}
+                onChange={(v) => {
+                  const [sort, dir] = v.split(":") as [SortKey, "asc" | "desc"];
+                  set({ sort, dir });
+                }}
+                options={ATTENTION_SORTS}
+              />
+              <FilterToggle label="Group by owner" checked={!f.flat} onChange={(on) => set({ flat: !on })} />
+            </>
+          )}
         </FilterBar>
       )}
 
@@ -261,8 +284,6 @@ export function DealsScreen({ deals, companies, rigor, myOwnerId, isAdmin }: Pro
               <span aria-hidden="true" />
               <span className={styles.headCell}>
                 {sortButton("name", "Deal")}
-                {sortButton("acv", "ACV")}
-                {sortButton("daysInStage", "Days in stage")}
               </span>
               <span className={styles.headCell}>{sortButton("urgency", "What needs doing")}</span>
               <span className={styles.headCell}>{sortButton("untouched", "Last activity")}</span>
