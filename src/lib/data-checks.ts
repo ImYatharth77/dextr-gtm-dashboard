@@ -33,7 +33,8 @@ export const loadDataChecks = cache(async (now: Date = new Date()): Promise<Data
   for (const d of deals) if (d.owner_id !== null && !CLOSED.has(d.stage_id ?? "")) openBy.set(d.owner_id, (openBy.get(d.owner_id) ?? 0) + 1);
   const person = (id: number) => ({ ownerId: id, name: directory.get(id)?.name ?? `Owner ${id}`, shortName: directory.get(id)?.shortName ?? `Owner ${id}` });
 
-  const sellers = team.filter((t) => t.role === "rep" || t.role === "enterprise" || t.role === "leadership");
+  // Everyone who sells, unless Settings → Team says their email isn't logged in HubSpot.
+  const sellers = team.filter((t) => (t.role === "rep" || t.role === "enterprise" || t.role === "leadership") && t.email_check !== false);
   const emails: EmailCheck[] = sellers.map((t) => {
     const n = emailsBy.get(t.hubspot_owner_id) ?? 0;
     const open = openBy.get(t.hubspot_owner_id) ?? 0;

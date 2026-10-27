@@ -137,6 +137,7 @@ In the Supabase SQL editor, run these in order:
 9. `supabase/migrations/20261019000000_review.sql`: reading any table now needs a dashboard login with a profile, not just any signed-in account. Run it after `functions.sql`, which creates the check it uses.
 10. `supabase/migrations/20261019020000_chat.sql`: the assistant's chat history. Each person's chats are private to them (admins included), and are deleted 90 days after the last message.
 11. `supabase/migrations/20261021000000_reconnect.sql`: reconnecting with lost deals (the "Resurface after (days)" column and who marked a deal reconnected). Run it after `functions.sql`, and before deploying the code that uses it.
+12. `supabase/migrations/20261027000000_email_check.sql`: the per-person "Gmail logging" check box in Settings → Team, for someone who owns deals but doesn't log email in HubSpot. Run it, then `functions.sql`, before deploying the code that uses it.
 
 The full list, oldest first, is every file in `supabase/migrations`, run in filename order, with `supabase/functions.sql` run just before `20261019000000_review.sql`.
 

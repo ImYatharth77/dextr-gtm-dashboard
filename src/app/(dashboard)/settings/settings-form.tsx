@@ -16,6 +16,8 @@ export type TeamRow = {
   rampStart: string; // "YYYY-MM" or ""
   rampLabel: string; // "Month 2 of 6", "", …
   gmail: { ok: boolean; text: string } | null;
+  /** Whether Home's email data check covers them. */
+  emailCheck: boolean;
   active: boolean;
 };
 
@@ -182,8 +184,20 @@ export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow
                     <td style={{ whiteSpace: "nowrap" }}>{t.rampLabel}</td>
                     <td>{lb.calling}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{lb.revenue}</td>
-                    <td className={t.gmail && !t.gmail.ok ? "warn" : undefined} style={{ whiteSpace: "nowrap" }}>
-                      {t.gmail?.text ?? ""}
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {t.role !== "excluded" && (
+                        <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40 }}>
+                          <input
+                            type="checkbox"
+                            name={`team.${t.ownerId}.emailCheck`}
+                            defaultChecked={t.emailCheck}
+                            disabled={!canEdit}
+                            aria-label={`Check ${t.fullName}'s email logging`}
+                            style={{ width: 18, height: 18, accentColor: "var(--ink)" }}
+                          />
+                          <span className={t.gmail && !t.gmail.ok ? "warn" : t.emailCheck ? undefined : "muted"}>{t.gmail?.text ?? "Check"}</span>
+                        </label>
+                      )}
                     </td>
                   </tr>
                 );
@@ -194,7 +208,8 @@ export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow
         <p className="muted small">
           Ramp month 1 is the month in &ldquo;Ramp starts&rdquo;. For someone who starts after the 15th, set it to the
           following month. &ldquo;Not on dashboard&rdquo; hides someone from every leaderboard; their deals still count in
-          the company total.
+          the company total. Untick Gmail logging for someone who owns deals but doesn&apos;t log their email in HubSpot, so
+          Home&apos;s data check doesn&apos;t flag them.
         </p>
       </section>
 

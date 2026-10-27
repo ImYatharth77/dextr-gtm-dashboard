@@ -41,6 +41,8 @@ export type TeamChange = {
   role: Role;
   /** "YYYY-MM-01" or null. */
   rampStartMonth: string | null;
+  /** Whether Home's email data check covers them. */
+  emailCheck: boolean;
 };
 
 export type ParsedSettings = {
@@ -158,7 +160,9 @@ function parseTeam(fields: Fields, errors: string[]): TeamChange[] {
       errors.push(`${fullName} is a ${role === "rep" ? "sales rep" : "enterprise seller"}, so they need a ramp start month.`);
     }
     const email = (fields[`team.${id}.email`] ?? "").trim().toLowerCase() || null;
-    team.push({ ownerId: Number(id), fullName, displayName, email, role, rampStartMonth: role === "rep" || role === "enterprise" ? rampStartMonth : null });
+    // An unticked checkbox isn't sent, so "on" means checked and anything else unchecked.
+    const emailCheck = role === "excluded" ? true : fields[`team.${id}.emailCheck`] === "on";
+    team.push({ ownerId: Number(id), fullName, displayName, email, role, rampStartMonth: role === "rep" || role === "enterprise" ? rampStartMonth : null, emailCheck });
   }
 
   return team;

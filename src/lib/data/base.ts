@@ -38,7 +38,7 @@ export type DealRow = {
 export type HistoryRow = { deal_id: number; stage_id: string; entered_at: string };
 export type ReconnectRow = { deal_id: number; lost_at: string; reconnected_by_name: string | null; reconnected_at: string };
 export type OverrideRow = { deal_id: number; set_by_name: string | null; set_at: string };
-export type TeamRow = { hubspot_owner_id: number; full_name: string; display_name: string; email: string | null; role: Role; ramp_start_month: string | null };
+export type TeamRow = { hubspot_owner_id: number; full_name: string; display_name: string; email: string | null; role: Role; ramp_start_month: string | null; email_check: boolean };
 export type HubSpotOwnerRow = { id: number; email: string | null; first_name: string | null; last_name: string | null; user_id: number | null };
 
 /** Every live (not deleted) deal. */
@@ -68,7 +68,7 @@ export const readReconnects = cache(async () => {
 /** The team roster from Settings. */
 export const readTeam = cache(async () => {
   await requireMember();
-  return cachedRows<TeamRow>(SETTINGS, "team_members", "hubspot_owner_id, full_name, display_name, email, role, ramp_start_month", ["hubspot_owner_id"]);
+  return cachedRows<TeamRow>(SETTINGS, "team_members", "hubspot_owner_id, full_name, display_name, email, role, ramp_start_month, email_check", ["hubspot_owner_id"]);
 });
 
 /** Everyone who owns records in HubSpot. */

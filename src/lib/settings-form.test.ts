@@ -26,6 +26,7 @@ function defaultFields(): Record<string, string> {
   f["team.167992833.role"] = "rep";
   f["team.167992833.rampStart"] = "2026-09";
   f["team.167992833.email"] = " Raghu@Dextr.ai ";
+  f["team.167992833.emailCheck"] = "on";
   f["team.166482051.fullName"] = "Angel Kelchev";
   f["team.166482051.displayName"] = "Angel";
   f["team.166482051.role"] = "leadership";
@@ -42,9 +43,24 @@ describe("parseSettingsScope, whole form", () => {
     expect(r.value.funnel).toEqual(DEFAULT_FUNNEL);
     expect(r.value.rigor).toEqual(DEFAULT_RIGOR);
     expect(r.value.team).toEqual([
-      { ownerId: 167992833, fullName: "Raghu Ramdas", displayName: "Raghu", email: "raghu@dextr.ai", role: "rep", rampStartMonth: "2026-09-01" },
-      { ownerId: 166482051, fullName: "Angel Kelchev", displayName: "Angel", email: null, role: "leadership", rampStartMonth: null },
+      { ownerId: 167992833, fullName: "Raghu Ramdas", displayName: "Raghu", email: "raghu@dextr.ai", role: "rep", rampStartMonth: "2026-09-01", emailCheck: true },
+      { ownerId: 166482051, fullName: "Angel Kelchev", displayName: "Angel", email: null, role: "leadership", rampStartMonth: null, emailCheck: false },
     ]);
+  });
+
+  it("reads the email-check box: ticked is on, unticked (not sent) is off, and it's always on for someone not on the dashboard", () => {
+    const f = defaultFields();
+    f["team.166482051.emailCheck"] = "on";
+    f["team.169999999.fullName"] = "Justin Best";
+    f["team.169999999.role"] = "excluded";
+    const r = parseAll(f);
+    const team = r.ok ? r.value.team! : [];
+    expect(team.find((t) => t.ownerId === 166482051)?.emailCheck).toBe(true);
+    expect(team.find((t) => t.ownerId === 167992833)?.emailCheck).toBe(true);
+    expect(team.find((t) => t.ownerId === 169999999)?.emailCheck).toBe(true);
+    delete f["team.167992833.emailCheck"];
+    const r2 = parseAll(f);
+    expect(r2.ok && r2.value.team!.find((t) => t.ownerId === 167992833)?.emailCheck).toBe(false);
   });
 
   it("accepts a % sign, dollar signs and commas", () => {

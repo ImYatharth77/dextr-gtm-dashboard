@@ -67,10 +67,13 @@ async function SettingsTabs() {
         role,
         rampStart: m?.rampStartMonth?.slice(0, 7) ?? "",
         rampLabel: ramp ? `Month ${Math.min(ramp, 6)}${ramp >= 6 ? "+" : ""} of 6` : role === "rep" || role === "enterprise" ? "Not started" : "",
+        emailCheck: m?.emailCheck ?? true,
         gmail:
           role === "excluded"
             ? null
-            : n > 0
+            : m && !m.emailCheck
+              ? { ok: true, text: "Not checked" }
+              : n > 0
               ? { ok: true, text: `Connected (${n} sent in ${GMAIL_WINDOW_DAYS} working days)` }
               : { ok: false, text: `No emails sent in ${GMAIL_WINDOW_DAYS} working days` },
         active: o?.active ?? true,

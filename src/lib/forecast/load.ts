@@ -28,7 +28,7 @@ export const loadSettings = cache(async (): Promise<ForecastSettings> => {
   };
 });
 
-export const loadMembers = cache(async (): Promise<(Member & { displayName: string; email: string | null })[]> => {
+export const loadMembers = cache(async (): Promise<(Member & { displayName: string; email: string | null; emailCheck: boolean })[]> => {
   const rows = await readTeam();
   return rows.map((r) => ({
     ownerId: r.hubspot_owner_id,
@@ -37,6 +37,7 @@ export const loadMembers = cache(async (): Promise<(Member & { displayName: stri
     email: r.email,
     role: r.role,
     rampStartMonth: r.ramp_start_month,
+    emailCheck: r.email_check !== false,
   }));
 });
 

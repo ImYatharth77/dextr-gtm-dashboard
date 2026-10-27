@@ -132,6 +132,7 @@ export async function saveSettings(_prev: SaveState, formData: FormData): Promis
       email: t.email,
       role: t.role,
       ramp_start_month: t.rampStartMonth,
+      email_check: t.emailCheck,
     })),
   });
   if (error) return failed([`Couldn't save: ${error.message}. Nothing was changed.`]);

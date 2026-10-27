@@ -297,16 +297,18 @@ begin
   if p_team is null then
     return;
   end if;
-  insert into public.team_members (hubspot_owner_id, full_name, display_name, email, role, ramp_start_month, updated_by, updated_at)
-  select t.hubspot_owner_id, t.full_name, t.display_name, t.email, t.role, t.ramp_start_month, (select auth.uid()), now()
+  -- email_check left out of a row (an older screen) keeps its current value, or on for someone new.
+  insert into public.team_members (hubspot_owner_id, full_name, display_name, email, role, ramp_start_month, email_check, updated_by, updated_at)
+  select t.hubspot_owner_id, t.full_name, t.display_name, t.email, t.role, t.ramp_start_month, coalesce(t.email_check, true), (select auth.uid()), now()
   from jsonb_to_recordset(p_team)
-    as t(hubspot_owner_id bigint, full_name text, display_name text, email text, role text, ramp_start_month date)
+    as t(hubspot_owner_id bigint, full_name text, display_name text, email text, role text, ramp_start_month date, email_check boolean)
   on conflict (hubspot_owner_id) do update set
     full_name = excluded.full_name,
     display_name = excluded.display_name,
     email = coalesce(excluded.email, public.team_members.email),
     role = excluded.role,
     ramp_start_month = excluded.ramp_start_month,
+    email_check = case when (select t.email_check from jsonb_to_recordset(p_team) as t(hubspot_owner_id bigint, email_check boolean) where t.hubspot_owner_id = excluded.hubspot_owner_id) is null then public.team_members.email_check else excluded.email_check end,
     updated_by = excluded.updated_by,
     updated_at = excluded.updated_at;
 end;
