@@ -44,6 +44,14 @@ export const PROPERTIES: Record<SyncedObject, string[]> = {
     "closed_lost_reason",
     // Ours (created in HubSpot for the dashboard): days after a loss to reconnect.
     "resurface_after_days",
+    // Onboarding deals (the Delivery tab): who delivers it, and the Project Management group.
+    "delivery_owner",
+    "start_date",
+    "target_date",
+    "completed_date",
+    "health",
+    "latest_update",
+    "links",
   ],
   call: [
     "hs_timestamp",
@@ -230,6 +238,13 @@ export function mapDeal(o: HubSpotObject) {
     last_contacted_at: timestamp(p.notes_last_contacted),
     closed_lost_reason: text(p.closed_lost_reason),
     resurface_after_days: resurfaceDays(p.resurface_after_days),
+    delivery_owner_id: int(p.delivery_owner),
+    start_date: dateOnly(p.start_date),
+    target_date: dateOnly(p.target_date),
+    completed_date: dateOnly(p.completed_date),
+    health: text(p.health),
+    latest_update: text(p.latest_update),
+    links: text(p.links),
     hs_modified_at: timestamp(p.hs_lastmodifieddate),
     archived: false,
   };

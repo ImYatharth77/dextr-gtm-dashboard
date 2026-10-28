@@ -33,7 +33,7 @@ function what(i: TimelineItem): string {
     case "note":
       return "";
     case "stage":
-      return i.fromStage ? ` moved the deal from ${i.fromStage} to ${i.toStage}` : ` created the deal at ${i.toStage}`;
+      return i.fromStage ? ` moved the ${i.dealLabel ?? "deal"} from ${i.fromStage} to ${i.toStage}` : ` created the ${i.dealLabel ?? "deal"} at ${i.toStage}`;
   }
 }
 

@@ -138,6 +138,7 @@ In the Supabase SQL editor, run these in order:
 10. `supabase/migrations/20261019020000_chat.sql`: the assistant's chat history. Each person's chats are private to them (admins included), and are deleted 90 days after the last message.
 11. `supabase/migrations/20261021000000_reconnect.sql`: reconnecting with lost deals (the "Resurface after (days)" column and who marked a deal reconnected). Run it after `functions.sql`, and before deploying the code that uses it.
 12. `supabase/migrations/20261027000000_email_check.sql`: the per-person "Gmail logging" check box in Settings → Team, for someone who owns deals but doesn't log email in HubSpot. Run it, then `functions.sql`, before deploying the code that uses it.
+13. `supabase/migrations/20261028000000_delivery.sql`: the Delivery tab's fields on deals (Delivery owner and the Project Management group). Run it, then `functions.sql`, before deploying the code that syncs them.
 
 The full list, oldest first, is every file in `supabase/migrations`, run in filename order, with `supabase/functions.sql` run just before `20261019000000_review.sql`.
 
@@ -154,3 +155,10 @@ Run `functions.sql` before deploying code that needs a function it adds or chang
 ## Reconnecting with lost deals
 
 In HubSpot, the deal property **Resurface after (days)** (internal name `resurface_after_days`, a number, in Deal information) is filled in when a deal is marked Closed Lost. That many days after the loss (Pacific days), the deal shows at the top of Deals → Needs attention for 7 days, until its owner or an admin clicks Reconnect; if nobody does, it drops off. Deals → Reconnect lists every lost deal with a resurface date and where it is. Making the property required on the Closed Lost stage (HubSpot pipeline settings) stops it being skipped.
+
+## Delivery (onboarding projects)
+
+When a sales deal is won, a second deal for the same property goes in HubSpot's **Onboarding Pipeline** (id `2643252954`): link it to the won sales deal and to the same company and contacts, and set **Delivery owner** (internal name `delivery_owner`, a HubSpot user field on deals). The Delivery tab shows every onboarding deal by stage, with its days in stage, days since the win, last touch and warnings; Delivery → Waiting lists won deals with no onboarding deal yet. The Project Management fields on the deal (Start date, Target date, Completed date, Health, Latest update, Links) show there too.
+
+Sales screens, the forecast and Home's numbers count only the Sales Pipeline (`default`), so onboarding deals never count as sales. Someone on the delivery team needs a HubSpot seat to be a Delivery owner, and their Gmail connected to HubSpot for their emails to show on the project's timeline.
+

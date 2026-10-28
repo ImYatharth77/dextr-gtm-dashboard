@@ -34,7 +34,8 @@ const SYNC_ORDER: SyncedObject[] = ["company", "contact", "deal", ...ACTIVITY_TY
 
 const ASSOCIATIONS: Partial<Record<SyncedObject, SyncedObject[]>> = {
   contact: ["company"],
-  deal: ["company", "contact"],
+  // Deal to deal: an onboarding deal is linked to the sales deal it came from.
+  deal: ["company", "contact", "deal"],
   call: ["deal", "contact", "company"],
   email: ["deal", "contact", "company"],
   meeting: ["deal", "contact", "company"],

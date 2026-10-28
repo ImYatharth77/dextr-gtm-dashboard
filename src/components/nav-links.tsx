@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/", label: "Home" },
   { href: "/deals", label: "Deals" },
   { href: "/pipeline", label: "Pipeline" },
+  { href: "/delivery", label: "Delivery" },
 ] as const;
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));

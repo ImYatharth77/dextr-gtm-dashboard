@@ -68,6 +68,14 @@ describe("mapDeal", () => {
       hs_modified_at: "2026-10-14T22:37:10.928Z",
     });
   });
+
+  it("maps an onboarding deal's delivery owner and project fields", () => {
+    const row = mapDeal({
+      id: "401",
+      properties: { dealname: "Harbor Inn", pipeline: "2643252954", dealstage: "4494421690", delivery_owner: "169999912", target_date: "2026-11-20", health: "At risk", latest_update: " Waiting on PMS access ", links: "" },
+    });
+    expect(row).toMatchObject({ pipeline_id: "2643252954", delivery_owner_id: 169999912, target_date: "2026-11-20", start_date: null, health: "At risk", latest_update: "Waiting on PMS access", links: null });
+  });
 });
 
 describe("mapActivity", () => {

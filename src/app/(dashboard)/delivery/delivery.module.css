@@ -1,0 +1,295 @@
+/* Delivery (delivery-screen.tsx and page.tsx). */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Board, List and Waiting, as a segmented control (as on Deals). */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-tint);
+  width: fit-content;
+  max-width: 100%;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 16px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(9, 24, 47, 0.12);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.tabCount {
+  min-width: 22px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e4e8ee;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: center;
+}
+.tabCount[data-due] {
+  background: var(--level-1-bg);
+  color: var(--level-1-ink);
+}
+@media (max-width: 640px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .tab {
+    justify-content: center;
+    padding: 6px 4px;
+    font-size: 14px;
+  }
+}
+
+/* The board: one column per open stage, scrolling sideways when they don't fit. */
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(230px, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--surface-tint);
+  scroll-snap-align: start;
+}
+.columnHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.emptyColumn {
+  padding: 10px 4px;
+}
+/* Phones: stages stacked, one under the other. */
+@media (max-width: 640px) {
+  .board {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    overflow-x: visible;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    box-shadow 150ms var(--ease),
+    border-color 150ms var(--ease);
+}
+.card:hover {
+  box-shadow: var(--shadow-card);
+  border-color: var(--input-line);
+}
+.card:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.cardWarn {
+  border-left-color: var(--level-2-edge);
+}
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cardName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cardOwner {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.facts {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  font-size: 13px;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+.warnings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.warnings li {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--level-1-bg);
+  color: var(--level-1-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.health {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eceef1;
+  color: #2e3338;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.health_on_track {
+  background: var(--good-bg);
+  color: #123d2a;
+}
+.health_at_risk {
+  background: var(--level-1-bg);
+  color: var(--level-1-ink);
+}
+.health_off_track {
+  background: var(--level-3-bg);
+  color: var(--level-3-ink);
+}
+
+.nameCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+}
+.nameLink {
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+.nameLink:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.stage {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--sky);
+  color: #102a4c;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.stageDone {
+  background: #eceef1;
+  color: #2e3338;
+}
+
+.hint {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px 4px;
+}
+.empty p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+/* One project's page. */
+.update {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-tint);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--ink-2);
+}

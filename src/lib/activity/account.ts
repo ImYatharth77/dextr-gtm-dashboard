@@ -19,6 +19,8 @@ export type TimelineItem = {
   /** Stage changes: "Demo Scheduled" → "Demo Held". */
   fromStage?: string | null;
   toStage?: string;
+  /** Stage changes: which deal moved, when a timeline has two ("sales deal"). Plain "deal" otherwise. */
+  dealLabel?: string;
 };
 
 export type Account = {
@@ -37,7 +39,46 @@ export type Account = {
   timelineCapped: boolean;
 };
 
-const TIMELINE_LIMIT = 200;
+export const TIMELINE_LIMIT = 200;
+
+/** A row from the database's deal_activities. */
+export type ActivityRow = { type: TimelineItem["kind"]; id: number; occurred_at: string | null; owner_id: number | null; title: string | null; body: string | null; direction: string | null; status: string | null; duration_ms: number | null; details: Record<string, string | undefined> };
+
+/** Calls, emails, meetings, notes and tasks as timeline items. */
+export function activityItems(acts: ActivityRow[], nameByOwner: Map<number, string>): TimelineItem[] {
+  return acts
+    .filter((a) => a.occurred_at)
+    .map((a) => ({
+      key: `${a.type}:${a.id}`,
+      kind: a.type,
+      at: a.occurred_at!,
+      who: a.owner_id !== null ? (nameByOwner.get(a.owner_id) ?? null) : null,
+      title: a.title,
+      body: a.body,
+      direction: a.direction,
+      status: a.status,
+      durationMs: a.duration_ms,
+      details: a.details ?? {},
+    }));
+}
+
+/** A deal's stage changes (oldest first in hist) as timeline items, each "from → to". */
+export function stageItems(hist: { stage_id: string; entered_at: string; updated_by_user_id: number | null }[], label: (stageId: string) => string, nameByUser: Map<number, string>): TimelineItem[] {
+  return hist.map((h, i) => ({
+    key: `stage:${h.entered_at}:${h.stage_id}`,
+    kind: "stage",
+    at: h.entered_at,
+    who: h.updated_by_user_id ? (nameByUser.get(h.updated_by_user_id) ?? null) : null,
+    title: null,
+    body: null,
+    direction: null,
+    status: null,
+    durationMs: null,
+    details: {},
+    fromStage: i > 0 ? label(hist[i - 1].stage_id) : null,
+    toStage: label(h.stage_id),
+  }));
+}
 
 const DAY_MS = 86_400_000;
 
@@ -88,37 +129,10 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
   const company = { data: must(companyRes as { data: { name: string | null; city: string | null; state: string | null; domain: string | null } | null; error: { message: string } | null }, "the company") };
   const firstContact = (contacts.data ?? [])[0];
 
-  type ActRow = { type: TimelineItem["kind"]; id: number; occurred_at: string | null; owner_id: number | null; title: string | null; body: string | null; direction: string | null; status: string | null; duration_ms: number | null; details: Record<string, string | undefined> };
-  const acts = (activities.data as ActRow[]).filter((a) => a.occurred_at);
-
+  const acts = (activities.data as ActivityRow[]).filter((a) => a.occurred_at);
   const hist = history.data ?? [];
-  const stageItems: TimelineItem[] = hist.map((h, i) => ({
-    key: `stage:${h.entered_at}:${h.stage_id}`,
-    kind: "stage",
-    at: h.entered_at,
-    who: h.updated_by_user_id ? (nameByUser.get(h.updated_by_user_id) ?? null) : null,
-    title: null,
-    body: null,
-    direction: null,
-    status: null,
-    durationMs: null,
-    details: {},
-    fromStage: i > 0 ? (STAGE_LABELS[HUBSPOT_STAGE_KEYS[hist[i - 1].stage_id]] ?? hist[i - 1].stage_id) : null,
-    toStage: STAGE_LABELS[HUBSPOT_STAGE_KEYS[h.stage_id]] ?? h.stage_id,
-  }));
-  const actItems: TimelineItem[] = acts.map((a) => ({
-    key: `${a.type}:${a.id}`,
-    kind: a.type,
-    at: a.occurred_at!,
-    who: a.owner_id !== null ? (nameByOwner.get(a.owner_id) ?? null) : null,
-    title: a.title,
-    body: a.body,
-    direction: a.direction,
-    status: a.status,
-    durationMs: a.duration_ms,
-    details: a.details ?? {},
-  }));
-  const timeline = [...actItems, ...stageItems].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+  const label = (id: string) => STAGE_LABELS[HUBSPOT_STAGE_KEYS[id]] ?? id;
+  const timeline = [...activityItems(acts, nameByOwner), ...stageItems(hist, label, nameByUser)].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
 
   // Same rules and the same database summary as the deal list.
   const lateIds = new Set(Object.entries(HUBSPOT_STAGE_KEYS).filter(([, k]) => LATE_STAGES.includes(k)).map(([id]) => id));

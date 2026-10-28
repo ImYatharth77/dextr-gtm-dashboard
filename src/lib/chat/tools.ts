@@ -11,6 +11,8 @@ import { STAGE_LABELS, TIMING_LABELS } from "@/lib/forecast/engine";
 import { loadForecastView } from "@/lib/forecast/load";
 import { dateSpan, monthName } from "@/lib/format";
 import { loadHome } from "@/lib/home/load";
+import { WARNING_LABELS } from "@/lib/delivery/build";
+import { loadDelivery } from "@/lib/delivery/load";
 import { loadOwnerDirectory } from "@/lib/owners";
 import { customRange, pacificDateKey, periodRange, type Range } from "@/lib/time/pacific";
 import { dealSummary, filterDeals, personActivityDigest, type RawPersonActivity, hoursMinutes, matchOwners, nameMatches, pct, timelineDigest, type DealFilters } from "./shape";
@@ -101,6 +103,19 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: "delivery",
+    description:
+      "Onboarding projects, as on the Delivery screen: each property in HubSpot's Onboarding Pipeline with its stage, delivery owner, days in stage, days since the sales deal was won, days since last touch, target date, health, latest update, warnings and a link; how many are in each stage; and the won sales deals with no onboarding deal yet. Use for 'where is X at', 'what is <delivery person> working on', go-live and onboarding questions.",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Words in the property or sales deal name." },
+        delivery_owner: { type: "string", description: "Delivery owner's name or first name." },
+        include_finished: { type: "boolean", description: "Also projects handed to CS or lost. Default false." },
+      },
+    },
+  },
+  {
     name: "data_checks",
     description: "Whether data is reaching HubSpot: calls in Aircall but missing from HubSpot today, and people with open deals but no emails sent outside Dextr in the last 3 working days (received and internal emails don't count).",
     input_schema: { type: "object", properties: {} },
@@ -116,6 +131,7 @@ export const TOOL_STATUS: Record<string, string> = {
   needs_attention: "Checking what needs attention",
   data_checks: "Checking data quality",
   person_activity: "Looking at their activity",
+  delivery: "Checking onboarding",
 };
 
 type Input = Record<string, unknown>;
@@ -138,6 +154,8 @@ export async function runTool(name: string, input: Input, ctx: { db: SupabaseCli
         return await needsAttention(input, ctx.now);
       case "person_activity":
         return await personActivity(input, ctx.now);
+      case "delivery":
+        return await delivery(input, ctx.now);
       case "data_checks": {
         const c = await loadDataChecks(ctx.now);
         return { problems: dataCheckSentences(c), aircall_connected: c.aircallConnected, calls_today: c.calls, emails_last_3_working_days: c.emails };
@@ -313,4 +331,41 @@ async function personActivity(input: Input, now: Date) {
 
   const raw = await cachedRpcValue<RawPersonActivity>(SYNCED, "person_activity", { p_owner_id: who.id, p_user_email: who.email, p_start: range.start.toISOString(), p_end: range.end.toISOString() });
   return { person: who.name, period: label, calls_counted: who.email ? "Aircall calls by this person's email" : "none: no email to match Aircall calls to", ...personActivityDigest(raw) };
+}
+
+async function delivery(input: Input, now: Date) {
+  const { projects, waiting, summary } = await loadDelivery(now);
+  const query = str(input.query);
+  const owner = str(input.delivery_owner);
+  let list = input.include_finished === true ? projects : projects.filter((p) => !p.done);
+  if (query) list = list.filter((p) => nameMatches(p.name, query) || nameMatches(p.salesDeal?.name, query));
+  if (owner) {
+    const matched = matchOwners([...new Set(projects.map((p) => p.deliveryOwner).filter((n): n is string => !!n))], owner);
+    if (!matched.length) return { error: `No delivery owner matches "${owner}".`, delivery_owners: [...new Set(projects.map((p) => p.deliveryOwner).filter(Boolean))].sort() };
+    list = list.filter((p) => p.deliveryOwner && matched.includes(p.deliveryOwner));
+  }
+  return {
+    in_onboarding: summary.open,
+    by_stage: summary.byStage.map((s) => ({ stage: s.label, projects: s.count })),
+    needing_attention: summary.needsAttention,
+    average_days_won_to_go_live: summary.avgDaysToGoLive,
+    matching: list.length,
+    projects: list.slice(0, 40).map((p) => ({
+      id: p.id,
+      name: p.name,
+      stage: p.stageLabel,
+      finished: p.done,
+      delivery_owner: p.deliveryOwner,
+      days_in_stage: p.daysInStage,
+      days_since_won: p.daysSinceWon,
+      days_since_last_touch: p.daysSinceTouch,
+      target_date: p.targetDate,
+      health: p.health,
+      latest_update: p.latestUpdate,
+      sales_deal: p.salesDeal ? { name: p.salesDeal.name, sold_by: p.salesDeal.owner, won: p.salesDeal.wonAt ? pacificDateKey(p.salesDeal.wonAt) : null, link: `/deals?deal=${p.salesDeal.id}` } : null,
+      warnings: p.warnings.map((w) => WARNING_LABELS[w]),
+      link: `/delivery?project=${p.id}`,
+    })),
+    won_waiting_for_onboarding: waiting.map((w) => ({ name: w.name, sold_by: w.owner, won: w.wonAt ? pacificDateKey(w.wonAt) : null, days_waiting: w.daysSinceWon, link: `/deals?deal=${w.id}` })),
+  };
 }

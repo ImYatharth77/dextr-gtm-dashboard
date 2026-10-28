@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Loading } from "@/components/loading";
 import { loadHome } from "@/lib/home/load";
 import { DataChecks } from "./data-checks";
+import { DeliverySection } from "./delivery-section";
 import { HomeView } from "./home-view";
 import { ZonesSection, type ZoneSearch } from "./zones-section";
 
@@ -31,6 +32,11 @@ async function Zones({ searchParams }: { searchParams: Search }) {
   return <ZonesSection search={search} />;
 }
 
+async function Delivery() {
+  await connection();
+  return <DeliverySection />;
+}
+
 export default function HomePage({ searchParams }: { searchParams: Search }) {
   return (
     <>
@@ -39,6 +45,9 @@ export default function HomePage({ searchParams }: { searchParams: Search }) {
       </Suspense>
       <Suspense fallback={null}>
         <Zones searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <Delivery />
       </Suspense>
     </>
   );

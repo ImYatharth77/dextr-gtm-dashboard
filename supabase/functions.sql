@@ -536,11 +536,13 @@ begin
   ),
   candidates as (
     select p.k, p.deal_id,
-      d.stage_id not in ('closedwon', 'closedlost') as open,
+      not coalesce(s.is_closed, false) as open,
       w.at as worked_at,
       d.created_at
     from deal_phones p
     join public.hubspot_deals d on d.id = p.deal_id
+    -- Closed in its own pipeline: Closed Won or Lost in Sales, Handed to CS or Closed Lost in Onboarding.
+    left join public.hubspot_stages s on s.id = d.stage_id
     left join worked w on w.deal_id = p.deal_id
   ),
   -- A shared number goes to the most recently worked deal, open deals first.
@@ -1082,6 +1084,7 @@ set search_path = ''
 as $$
   select jsonb_build_object('id', d.id, 'name', d.name)
   from public.hubspot_deals d
+  left join public.hubspot_stages s on s.id = d.stage_id
   where not d.archived and d.id in (
     select a.to_id from public.hubspot_associations a where a.from_type = p_type and a.from_id = p_id and a.to_type = 'deal'
     union
@@ -1090,7 +1093,7 @@ as $$
     join public.hubspot_associations l on l.from_type = 'deal' and l.to_type = a.to_type and l.to_id = a.to_id
     where a.from_type = p_type and a.from_id = p_id and a.to_type in ('contact', 'company')
   )
-  order by d.stage_id in ('closedwon', 'closedlost'), d.created_at desc
+  order by coalesce(s.is_closed, false), d.created_at desc
   limit 1
 $$;
 revoke all on function public.activity_deal(text, bigint) from public, anon;

@@ -41,10 +41,44 @@ export type OverrideRow = { deal_id: number; set_by_name: string | null; set_at:
 export type TeamRow = { hubspot_owner_id: number; full_name: string; display_name: string; email: string | null; role: Role; ramp_start_month: string | null; email_check: boolean };
 export type HubSpotOwnerRow = { id: number; email: string | null; first_name: string | null; last_name: string | null; user_id: number | null };
 
-/** Every live (not deleted) deal. */
+/** HubSpot's Sales Pipeline. Every sales number counts only its deals. */
+export const SALES_PIPELINE = "default";
+/** The Onboarding Pipeline: one deal per won sales deal, for the Delivery tab. */
+export const ONBOARDING_PIPELINE = "2643252954";
+
+/** Every live (not deleted) sales deal. Onboarding deals are read by readOnboardingDeals. */
 export const readDeals = cache(async () => {
   await requireMember();
-  return cachedRows<DealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at, closed_lost_reason, resurface_after_days", ["id"], [["archived", false]]);
+  return cachedRows<DealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at, closed_lost_reason, resurface_after_days", ["id"], [["archived", false], ["pipeline_id", SALES_PIPELINE]]);
+});
+
+export type OnboardingDealRow = {
+  id: number;
+  name: string | null;
+  stage_id: string | null;
+  owner_id: number | null;
+  delivery_owner_id: number | null;
+  amount: number | null;
+  created_at: string | null;
+  start_date: string | null;
+  target_date: string | null;
+  completed_date: string | null;
+  health: string | null;
+  latest_update: string | null;
+};
+
+/** Every live onboarding deal. */
+export const readOnboardingDeals = cache(async () => {
+  await requireMember();
+  return cachedRows<OnboardingDealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, delivery_owner_id, amount, created_at, start_date, target_date, completed_date, health, latest_update", ["id"], [["archived", false], ["pipeline_id", ONBOARDING_PIPELINE]]);
+});
+
+export type StageRow = { id: string; pipeline_id: string; label: string; display_order: number; is_closed: boolean };
+
+/** Every pipeline's stages, with HubSpot's labels and order. */
+export const readStages = cache(async () => {
+  await requireMember();
+  return cachedRows<StageRow>(SYNCED, "hubspot_stages", "id, pipeline_id, label, display_order, is_closed", ["pipeline_id", "display_order", "id"]);
 });
 
 /** Every stage change, oldest first within each deal. */
@@ -75,4 +109,12 @@ export const readTeam = cache(async () => {
 export const readHubSpotOwners = cache(async () => {
   await requireMember();
   return cachedRows<HubSpotOwnerRow>(SYNCED, "hubspot_owners", "id, email, first_name, last_name, user_id", ["id"]);
+});
+
+export type DealLinkRow = { from_id: number; to_type: string; to_id: number };
+
+/** What each deal is linked to in HubSpot: companies, contacts and other deals. */
+export const readDealLinks = cache(async () => {
+  await requireMember();
+  return cachedRows<DealLinkRow>(SYNCED, "hubspot_associations", "from_id, to_type, to_id", ["from_id", "to_type", "to_id"], [["from_type", "deal"]]);
 });
