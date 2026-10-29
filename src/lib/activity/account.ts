@@ -26,7 +26,7 @@ export type TimelineItem = {
 
 export type Account = {
   deal: { id: number; name: string; stage: StageKey; stageLabel: string; amountMonthly: number | null; owner: string; open: boolean; createdAt: string | null };
-  company: { name: string | null; city: string | null; state: string | null; domain: string | null } | null;
+  company: { id: number; name: string | null; city: string | null; state: string | null; domain: string | null } | null;
   mainContact: { name: string; jobTitle: string | null; email: string | null } | null;
   contactCount: number;
   daysSinceTouch: number | null;
@@ -125,10 +125,10 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
     contactIds.length
       ? db.from("hubspot_contacts").select("id, first_name, last_name, email, job_title, company_name").in("id", contactIds.slice(0, 50)).eq("archived", false)
       : Promise.resolve({ data: [] as { id: number; first_name: string | null; last_name: string | null; email: string | null; job_title: string | null; company_name: string | null }[] }),
-    companyId ? db.from("hubspot_companies").select("name, city, state, domain").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    companyId ? db.from("hubspot_companies").select("id, name, city, state, domain").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   const contacts = { data: must(contactsRes as { data: { id: number; first_name: string | null; last_name: string | null; email: string | null; job_title: string | null; company_name: string | null }[] | null; error: { message: string } | null }, "contacts") };
-  const company = { data: must(companyRes as { data: { name: string | null; city: string | null; state: string | null; domain: string | null } | null; error: { message: string } | null }, "the company") };
+  const company = { data: must(companyRes as { data: { id: number; name: string | null; city: string | null; state: string | null; domain: string | null } | null; error: { message: string } | null }, "the company") };
   const firstContact = (contacts.data ?? [])[0];
 
   const acts = (activities.data as ActivityRow[]).filter((a) => a.occurred_at);
@@ -173,7 +173,7 @@ export async function loadAccount(db: SupabaseClient, dealId: number, now: Date 
       open: r.open,
       createdAt: deal.created_at,
     },
-    company: company.data ? { name: company.data.name, city: company.data.city, state: company.data.state, domain: company.data.domain } : null,
+    company: company.data ? { id: company.data.id, name: company.data.name, city: company.data.city, state: company.data.state, domain: company.data.domain } : null,
     mainContact: firstContact
       ? { name: [firstContact.first_name, firstContact.last_name].filter(Boolean).join(" ") || firstContact.email || "Unnamed contact", jobTitle: firstContact.job_title, email: firstContact.email }
       : null,

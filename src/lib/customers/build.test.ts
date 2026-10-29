@@ -46,7 +46,7 @@ const input = (over: Partial<BuildInput> = {}): BuildInput => ({
 describe("buildCustomers", () => {
   it("builds a customer with its owner, stage and onboarding deal", () => {
     const [c] = buildCustomers(input()).customers;
-    expect(c).toMatchObject({ id: 1, name: "Harbor Inn", stageLabel: "Active", churned: false, owner: "Sydnie Suskind", liveSince: "2026-09-01", onboardingDeal: { id: 200, name: "Harbor Inn onboarding" }, warnings: [] });
+    expect(c).toMatchObject({ id: 1, name: "Harbor Inn", stageLabel: "Active", churned: false, owner: "Sydnie Suskind", liveSince: "2026-09-01", companyId: null, onboardingDeal: { id: 200, name: "Harbor Inn onboarding" }, warnings: [] });
   });
 
   it("reads blank or unknown ask statuses as Not yet", () => {
@@ -82,6 +82,7 @@ describe("buildCustomers", () => {
     ];
     const [c] = buildCustomers(input({ links })).customers;
     expect(c.onboardingDeal).toEqual({ id: 201, name: "Pine Lodge onboarding" });
+    expect(c.companyId).toBe(50);
   });
 
   it("skips customers in a stage the pipeline no longer has", () => {

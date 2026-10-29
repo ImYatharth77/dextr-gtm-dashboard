@@ -439,7 +439,7 @@ async function customers(input: Input, now: Date) {
       onboarding_deal: c.onboardingDeal ? { name: c.onboardingDeal.name, link: `/delivery?project=${c.onboardingDeal.id}` } : null,
       asks: c.asks.map((a) => ({ ask: a.label, status: ASK_STATUS_LABELS[a.status], asked_on: a.askedOn, days_since_asked: a.status === "asked" ? a.daysSinceAsked : null, needs_follow_up: a.overdue })),
       warnings: c.warnings.map((w) => CUSTOMER_WARNING_LABELS[w]),
-      link: "/customers",
+      link: c.companyId ? `/customers?company=${c.companyId}` : "/customers",
     })),
     handed_to_cs_waiting_for_cs_deal: waiting.map((w) => ({ name: w.name, delivered_by: w.deliveryOwner, handed_to_cs: w.handedAt ? pacificDateKey(w.handedAt) : null, days_waiting: w.daysSinceHanded })),
   };

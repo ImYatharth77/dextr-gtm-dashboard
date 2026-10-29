@@ -62,7 +62,7 @@ const PAGE_NAMES: Record<string, string> = {
   "/deals": "Deals (the Needs attention, All deals and Reconnect views, or one deal's full history)",
   "/pipeline": "Pipeline (this month's forecast, open deals and their timing)",
   "/delivery": "Delivery (onboarding projects by stage, or one project's full history)",
-  "/customers": "Customers (each customer's stage, owner and asks, and onboarding deals waiting for a CS deal)",
+  "/customers": "Customers (each customer's stage, owner and asks, and onboarding deals waiting for a CS deal, or one customer's page: every deal on the company and one timeline)",
   "/settings": "Settings",
   "/logs": "Logs",
 };

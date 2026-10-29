@@ -114,6 +114,7 @@ async function ProjectView({ id }: { id: number }) {
           )}
           {p.startDate && <span>Started {shortDate(p.startDate)}</span>}
           {p.completedDate && <span>Completed {shortDate(p.completedDate)}</span>}
+          {company && sections.includes("customers") && <Link href={`/customers?company=${company.id}`}>Customer page</Link>}
           <a href={hubspotDealUrl(p.id)} target="_blank" rel="noreferrer">
             Open in HubSpot
           </a>

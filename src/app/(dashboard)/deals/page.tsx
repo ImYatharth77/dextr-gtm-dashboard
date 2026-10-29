@@ -6,7 +6,7 @@ import { Loading } from "@/components/loading";
 import { loadAccount } from "@/lib/activity/account";
 import { loadActivity } from "@/lib/activity/load";
 import { FLAG_LABELS } from "@/lib/activity/rigor";
-import { requireSection } from "@/lib/auth";
+import { mySections, requireSection } from "@/lib/auth";
 import { cachedDealCompanies } from "@/lib/data/cached";
 import { readHubSpotOwners } from "@/lib/data/base";
 import { money } from "@/lib/format";
@@ -34,7 +34,7 @@ async function AllDeals() {
 }
 
 async function AccountView({ dealId }: { dealId: number }) {
-  const a = await loadAccount(await createClient(), dealId);
+  const [a, sections] = await Promise.all([loadAccount(await createClient(), dealId), mySections()]);
   if (!a) {
     return (
       <p className="notice">
@@ -97,6 +97,13 @@ async function AccountView({ dealId }: { dealId: number }) {
         <div style={{ color: "var(--ink-2)" }}>
           Last 30 days: {plural(a.last30.calls, "call")}
           {outcomes ? ` (${outcomes})` : ""}, {plural(a.last30.emails, "email")}, {plural(a.last30.meetings, "meeting")}.
+          {/* The whole customer, across Sales, Onboarding and CS, for people who see Customers. */}
+          {a.company && sections.includes("customers") && (
+            <>
+              {" "}
+              <Link href={`/customers?company=${a.company.id}`}>Customer page</Link>
+            </>
+          )}
         </div>
       </section>
       <Timeline items={a.timeline} />

@@ -208,7 +208,13 @@ function List({ customers, canSeeDelivery, onClear }: { customers: Customer[]; c
             <tr key={c.id}>
               <td>
                 <div className={delivery.nameCell}>
-                  <span className={delivery.nameLink}>{c.name}</span>
+                  {c.companyId ? (
+                    <Link href={`/customers?company=${c.companyId}`} className={delivery.nameLink}>
+                      {c.name}
+                    </Link>
+                  ) : (
+                    <span className={delivery.nameLink}>{c.name}</span>
+                  )}
                   {c.onboardingDeal && (
                     <span className="muted small">
                       {/* The project's page is in Delivery; without it, the name alone. */}

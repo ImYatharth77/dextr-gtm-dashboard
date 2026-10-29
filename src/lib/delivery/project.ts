@@ -8,7 +8,7 @@ import { loadDelivery } from "./load";
 
 export type ProjectPage = {
   project: Project;
-  company: { name: string | null; city: string | null; state: string | null; domain: string | null } | null;
+  company: { id: number; name: string | null; city: string | null; state: string | null; domain: string | null } | null;
   contacts: { name: string; jobTitle: string | null; email: string | null }[];
   links: string | null;
   /** The onboarding deal's history and the sales deal's, newest first. */
@@ -44,7 +44,7 @@ export async function loadProject(db: SupabaseClient, id: number, now: Date = ne
   const companyId = links.find((l) => l.to_type === "company")?.to_id;
   const [contactsRes, companyRes] = await Promise.all([
     contactIds.length ? db.from("hubspot_contacts").select("first_name, last_name, email, job_title").in("id", contactIds.slice(0, 50)).eq("archived", false) : Promise.resolve({ data: [], error: null }),
-    companyId ? db.from("hubspot_companies").select("name, city, state, domain").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    companyId ? db.from("hubspot_companies").select("id, name, city, state, domain").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   const contacts = must(contactsRes as { data: { first_name: string | null; last_name: string | null; email: string | null; job_title: string | null }[] | null; error: { message: string } | null }, "contacts");
   const company = must(companyRes as { data: ProjectPage["company"]; error: { message: string } | null }, "the company");

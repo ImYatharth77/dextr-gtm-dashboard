@@ -72,6 +72,8 @@ export type Customer = {
   ownerId: number | null;
   owner: string | null;
   liveSince: string | null;
+  /** The company the CS deal is linked to: its customer page. */
+  companyId: number | null;
   onboardingDeal: { id: number; name: string } | null;
   asks: Ask[];
   warnings: Warning[];
@@ -160,6 +162,7 @@ export function buildCustomers(input: BuildInput): { customers: Customer[]; wait
       ownerId: c.ownerId,
       owner: c.ownerId !== null ? (names.get(c.ownerId) ?? `Owner ${c.ownerId}`) : null,
       liveSince: c.liveSince,
+      companyId: companies.get(c.id)?.[0] ?? null,
       onboardingDeal: onboarding ? { id: onboarding.id, name: onboarding.name ?? `Deal ${onboarding.id}` } : null,
       asks,
       warnings,
