@@ -293,3 +293,12 @@
   gap: 6px 18px;
   color: var(--ink-2);
 }
+
+/* Start onboarding, under a waiting deal's row. */
+.startForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 0 4px;
+}

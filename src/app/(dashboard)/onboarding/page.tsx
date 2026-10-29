@@ -8,6 +8,9 @@ import { mySections } from "@/lib/auth";
 import { WARNING_LABELS } from "@/lib/delivery/build";
 import { loadDelivery } from "@/lib/delivery/load";
 import { loadProject } from "@/lib/delivery/project";
+import { suggestedName } from "@/lib/delivery/onboarding-deal";
+import { cachedDealCompanies } from "@/lib/data/cached";
+import { loadOwnerDirectory } from "@/lib/owners";
 import { money, shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
 import { createClient } from "@/lib/supabase/server";
@@ -25,8 +28,21 @@ type Search = Promise<{ project?: string }>;
 async function AllProjects() {
   // Per-request data: render at request time, never at build.
   await connection();
-  const [{ projects, waiting, stages }, sections] = await Promise.all([loadDelivery(), mySections()]);
-  return <DeliveryScreen projects={projects} waiting={waiting} stages={stages} canSeeSales={sections.includes("sales")} />;
+  const [{ projects, waiting, stages }, sections, directory, companies, activeRes] = await Promise.all([
+    loadDelivery(),
+    mySections(),
+    loadOwnerDirectory(),
+    cachedDealCompanies(),
+    (await createClient()).from("hubspot_owners").select("id").eq("active", true),
+  ]);
+  if (activeRes.error) throw new Error(`Couldn't read HubSpot users: ${activeRes.error.message}`);
+  // Who can own an onboarding: active HubSpot users, by name.
+  const owners = (activeRes.data ?? [])
+    .map((o) => ({ id: o.id as number, name: directory.get(o.id as number)?.name ?? `Owner ${o.id}` }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const companyOf = new Map(companies);
+  const names = Object.fromEntries(waiting.map((w) => [w.id, suggestedName(w.name, companyOf.get(w.id) ?? null)]));
+  return <DeliveryScreen projects={projects} waiting={waiting} stages={stages} canSeeSales={sections.includes("sales")} owners={owners} suggestedNames={names} />;
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

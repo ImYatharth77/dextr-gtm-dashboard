@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useActionState, useEffect, useMemo, useState } from "react";
 import { FilterBar, FilterSelect, FilterToggle, MultiPick, type PickOption } from "@/components/filter-bar";
 import { InfoTip } from "@/components/info-tip";
 import { QUIET_DAYS, WARNING_LABELS, type Project, type Stage, type Waiting, type Warning } from "@/lib/delivery/build";
 import { money, shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
+import { startOnboardingAction, type StartState } from "./actions";
 import { LIST_KEY } from "./back-link";
 import styles from "./delivery.module.css";
 
@@ -65,7 +66,25 @@ function sorted(list: Project[], sort: Sort): Project[] {
   return out;
 }
 
-export function DeliveryScreen({ projects, waiting, stages, canSeeSales }: { projects: Project[]; waiting: Waiting[]; stages: Stage[]; canSeeSales: boolean }) {
+type Owner = { id: number; name: string };
+
+export function DeliveryScreen({
+  projects,
+  waiting,
+  stages,
+  canSeeSales,
+  owners,
+  suggestedNames,
+}: {
+  projects: Project[];
+  waiting: Waiting[];
+  stages: Stage[];
+  canSeeSales: boolean;
+  /** Active HubSpot users, for who owns a new onboarding. */
+  owners: Owner[];
+  /** A name for each waiting deal's onboarding deal. */
+  suggestedNames: Record<number, string>;
+}) {
   const params = useSearchParams();
   const [f, setF] = useState<Filters>(() => readFilters(new URLSearchParams(params.toString())));
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
@@ -158,7 +177,7 @@ export function DeliveryScreen({ projects, waiting, stages, canSeeSales }: { pro
       )}
 
       {f.view === "waiting" ? (
-        <WaitingList waiting={waiting} canSeeSales={canSeeSales} />
+        <WaitingList waiting={waiting} canSeeSales={canSeeSales} owners={owners} suggestedNames={suggestedNames} />
       ) : projects.length === 0 ? (
         <EmptyPipeline waiting={waiting.length} onWaiting={() => set({ view: "waiting" })} />
       ) : (
@@ -321,13 +340,64 @@ function List({ projects, onClear }: { projects: Project[]; onClear: () => void 
   );
 }
 
-function WaitingList({ waiting, canSeeSales }: { waiting: Waiting[]; canSeeSales: boolean }) {
-  if (!waiting.length) return <p className="notice notice-good">Every won deal has an onboarding deal.</p>;
+/** Start onboarding: pick who owns it (and adjust the name), and the dashboard creates the deal in HubSpot. */
+function StartForm({ w, owners, name, onDone, onStarted }: { w: Waiting; owners: Owner[]; name: string; onDone: () => void; onStarted: () => void }) {
+  const [state, action, pending] = useActionState<StartState, FormData>(async (prev, formData) => {
+    const result = await startOnboardingAction(prev, formData);
+    if (result.message) {
+      onStarted();
+      onDone();
+    }
+    return result;
+  }, {});
+  return (
+    <form action={action} noValidate className={styles.startForm} aria-label={`Start onboarding for ${w.name}`}>
+      <input type="hidden" name="sale_id" value={w.id} />
+      <div className="field" style={{ flex: "1 1 220px", maxWidth: 280 }}>
+        <label htmlFor={`owner-${w.id}`}>Onboarding owner</label>
+        <select id={`owner-${w.id}`} name="owner_id" required className="input" defaultValue="">
+          <option value="" disabled>
+            Choose a HubSpot user
+          </option>
+          {owners.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field" style={{ flex: "2 1 280px", maxWidth: 420 }}>
+        <label htmlFor={`name-${w.id}`}>Onboarding deal name</label>
+        <input id={`name-${w.id}`} name="name" type="text" required maxLength={200} defaultValue={name} className="input" />
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? "Creating…" : "Create in HubSpot"}
+        </button>
+        <button type="button" className="btn" onClick={onDone} disabled={pending}>
+          Cancel
+        </button>
+      </div>
+      <p className="muted small" style={{ flexBasis: "100%", margin: 0 }}>
+        Creates a deal in the Onboarding Pipeline at its first stage, with this person as Deal owner and Delivery owner, linked to the won deal, its company and contacts. Amount stays blank.
+      </p>
+      {state.error && (
+        <p role="alert" className="error-text" style={{ flexBasis: "100%", margin: 0 }}>
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function WaitingList({ waiting, canSeeSales, owners, suggestedNames }: { waiting: Waiting[]; canSeeSales: boolean; owners: Owner[]; suggestedNames: Record<number, string> }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [started, setStarted] = useState<string | null>(null);
+  if (!waiting.length) return <p className="notice notice-good">{started ?? "Every won deal has an onboarding deal."}</p>;
   return (
     <>
-      <p className={styles.hint}>
-        To start one: in HubSpot, create a deal in the Onboarding Pipeline for the property, set its Delivery owner, and link it to the won sales deal (and the same company and contacts). It moves to the board after the next sync.
-      </p>
+      {started && <p className="notice notice-good">{started}</p>}
+      <p className={styles.hint}>Start onboarding to pick who owns it: the dashboard creates the onboarding deal in HubSpot, linked to the won deal, its company and contacts, and it moves to the board.</p>
       <div className="table-scroll">
         <table>
           <thead>
@@ -338,32 +408,46 @@ function WaitingList({ waiting, canSeeSales }: { waiting: Waiting[]; canSeeSales
               <th style={{ textAlign: "right" }}>Waiting</th>
               <th style={{ textAlign: "right" }}>ACV</th>
               <th>
-                <span className="sr-only">HubSpot</span>
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {waiting.map((w) => (
-              <tr key={w.id}>
-                <td>
-                  {canSeeSales ? (
-                    <Link href={`/deals?deal=${w.id}`} className={styles.nameLink}>
-                      {w.name}
-                    </Link>
-                  ) : (
-                    w.name
-                  )}
-                </td>
-                <td>{w.owner ?? ""}</td>
-                <td>{w.wonAt ? shortDate(w.wonAt) : ""}</td>
-                <td style={{ textAlign: "right" }}>{w.daysSinceWon === null ? "" : plural(w.daysSinceWon, "day")}</td>
-                <td style={{ textAlign: "right" }}>{w.acv === null ? "" : money(w.acv)}</td>
-                <td style={{ textAlign: "right" }}>
-                  <a href={hubspotDealUrl(w.id)} target="_blank" rel="noreferrer" className="btn-link">
-                    Open in HubSpot
-                  </a>
-                </td>
-              </tr>
+              <Fragment key={w.id}>
+                <tr>
+                  <td>
+                    {canSeeSales ? (
+                      <Link href={`/deals?deal=${w.id}`} className={styles.nameLink}>
+                        {w.name}
+                      </Link>
+                    ) : (
+                      w.name
+                    )}
+                  </td>
+                  <td>{w.owner ?? ""}</td>
+                  <td>{w.wonAt ? shortDate(w.wonAt) : ""}</td>
+                  <td style={{ textAlign: "right" }}>{w.daysSinceWon === null ? "" : plural(w.daysSinceWon, "day")}</td>
+                  <td style={{ textAlign: "right" }}>{w.acv === null ? "" : money(w.acv)}</td>
+                  <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    {open !== w.id && (
+                      <button type="button" className="btn" onClick={() => setOpen(w.id)} style={{ marginRight: 12 }}>
+                        Start onboarding
+                      </button>
+                    )}
+                    <a href={hubspotDealUrl(w.id)} target="_blank" rel="noreferrer" className="btn-link">
+                      Open in HubSpot
+                    </a>
+                  </td>
+                </tr>
+                {open === w.id && (
+                  <tr>
+                    <td colSpan={6}>
+                      <StartForm w={w} owners={owners} name={suggestedNames[w.id] ?? `${w.name} – Onboarding`} onDone={() => setOpen(null)} onStarted={() => setStarted(`Onboarding started for ${w.name}. It's on the board now.`)} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>

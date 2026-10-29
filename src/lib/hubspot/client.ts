@@ -86,7 +86,8 @@ export class HubSpotClient {
     }
   }
 
-  async request<T>(method: "GET" | "POST", path: string, body?: unknown, kind: "general" | "search" = "general"): Promise<T> {
+  /** Retries rate limits and HubSpot-side errors, unless retry is false (for creates, which mustn't run twice). */
+  async request<T>(method: "GET" | "POST", path: string, body?: unknown, kind: "general" | "search" = "general", retry = true): Promise<T> {
     for (let attempt = 1; ; attempt++) {
       await this.pace(kind);
       this.requestCount++;
@@ -102,7 +103,7 @@ export class HubSpotClient {
           cache: "no-store",
         });
       } catch (err) {
-        if (attempt >= MAX_ATTEMPTS) throw new HubSpotError(`Couldn't reach HubSpot: ${(err as Error).message}`, 0, path);
+        if (!retry || attempt >= MAX_ATTEMPTS) throw new HubSpotError(`Couldn't reach HubSpot: ${(err as Error).message}`, 0, path);
         await this.deps.sleep(backoffMs(attempt));
         continue;
       }
@@ -111,7 +112,7 @@ export class HubSpotClient {
 
       const text = await res.text();
       // Slow down and retry on rate limits and HubSpot-side errors.
-      if ((res.status === 429 || res.status >= 500) && attempt < MAX_ATTEMPTS) {
+      if (retry && (res.status === 429 || res.status >= 500) && attempt < MAX_ATTEMPTS) {
         const retryAfter = Number(res.headers.get("retry-after"));
         await this.deps.sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoffMs(attempt));
         continue;
@@ -260,6 +261,20 @@ export class HubSpotClient {
       pending = next;
     }
     return links;
+  }
+
+  /** Creates one record and returns it. Never retried: a retry after a lost reply would make a second one. */
+  async create(objectType: string, properties: Record<string, string>): Promise<HubSpotObject> {
+    return this.request<HubSpotObject>("POST", `/crm/objects/${API_VERSION}/${objectType}`, { properties }, "general", false);
+  }
+
+  /** Links each pair with HubSpot's default (unlabelled) association. Safe to repeat. */
+  async associate(fromType: string, toType: string, pairs: [string, string][]): Promise<void> {
+    for (const chunk of chunks(pairs, 100)) {
+      await this.request("POST", `/crm/associations/${API_VERSION}/${fromType}/${toType}/batch/associate/default`, {
+        inputs: chunk.map(([from, to]) => ({ from: { id: from }, to: { id: to } })),
+      });
+    }
   }
 
   async owners() {

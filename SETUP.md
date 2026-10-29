@@ -67,6 +67,7 @@ In HubSpot: **Settings (gear) > Integrations > Legacy apps** (called **Private A
 - `crm.objects.contacts.read` (also covers calls, meetings, notes and tasks)
 - `crm.objects.owners.read`
 - `sales-email-read` (logged emails)
+- `crm.objects.deals.write`: the one write scope, for **Start onboarding** (it creates the onboarding deal and links it to the won deal, company and contacts). Nothing else in the dashboard writes to HubSpot.
 
 Create the app, copy its access token (`pat-…`) and add it to `.env.local` as `HUBSPOT_ACCESS_TOKEN=`.
 
@@ -158,7 +159,7 @@ In HubSpot, the deal property **Resurface after (days)** (internal name `resurfa
 
 ## Delivery (onboarding projects)
 
-When a sales deal is won, a second deal for the same property goes in HubSpot's **Onboarding Pipeline** (id `2643252954`): link it to the won sales deal and to the same company and contacts, and set **Delivery owner** (internal name `delivery_owner`, a HubSpot user field on deals). The Onboarding tab (`/onboarding`) shows every onboarding deal by stage, with its days in stage, days since the win, last touch and warnings; Onboarding → Waiting lists won deals with no onboarding deal yet. The Project Management fields on the deal (Start date, Target date, Completed date, Health, Latest update, Links) show there too.
+When a sales deal is won, a second deal for the same property goes in HubSpot's **Onboarding Pipeline** (id `2643252954`): link it to the won sales deal and to the same company and contacts, and set **Delivery owner** (internal name `delivery_owner`, a HubSpot user field on deals). The Onboarding tab (`/onboarding`) shows every onboarding deal by stage, with its days in stage, days since the win, last touch and warnings; Onboarding → Waiting lists won deals with no onboarding deal yet. **Start onboarding** next to one creates that onboarding deal in HubSpot for you: pick who owns it (a HubSpot user, set as Deal owner and Delivery owner) and check the name; it's created at the first stage with no Amount, linked to the won deal, its company and contacts, and moves to the board straight away. The Project Management fields on the deal (Start date, Target date, Completed date, Health, Latest update, Links) show there too.
 
 Sales screens, the forecast and Home's numbers count only the Sales Pipeline (`default`), so onboarding deals never count as sales. Someone on the delivery team needs a HubSpot seat to be a Delivery owner, and their Gmail connected to HubSpot for their emails to show on the project's timeline.
 
