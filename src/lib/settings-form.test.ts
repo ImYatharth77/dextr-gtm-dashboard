@@ -63,6 +63,20 @@ describe("parseSettingsScope, whole form", () => {
     expect(r2.ok && r2.value.team!.find((t) => t.ownerId === 167992833)?.emailCheck).toBe(false);
   });
 
+  it("takes the Onboarding and Customer Success team roles, with no ramp and the email check left on", () => {
+    const f = defaultFields();
+    f["team.169999998.fullName"] = "Priya Nair";
+    f["team.169999998.role"] = "onboarding";
+    f["team.169999998.rampStart"] = "2026-10";
+    f["team.169999997.fullName"] = "Sydnie Lee";
+    f["team.169999997.role"] = "cs";
+    const r = parseAll(f);
+    expect(r.ok).toBe(true);
+    const team = r.ok ? r.value.team! : [];
+    expect(team.find((t) => t.ownerId === 169999998)).toMatchObject({ role: "onboarding", rampStartMonth: null, emailCheck: true });
+    expect(team.find((t) => t.ownerId === 169999997)).toMatchObject({ role: "cs", rampStartMonth: null, emailCheck: true });
+  });
+
   it("accepts a % sign, dollar signs and commas", () => {
     const f = defaultFields();
     f["stage.demo_held.probability"] = "45%";

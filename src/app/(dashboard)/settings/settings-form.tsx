@@ -4,7 +4,7 @@ import { startTransition, useActionState } from "react";
 import type { ForecastSettings, Role } from "@/lib/forecast/engine";
 import { money } from "@/lib/format";
 import { FUNNEL_LABELS, type FunnelBaselines, type RigorSettings } from "@/lib/settings";
-import { ROLES, STAGE_FIELDS, TIMING_FIELDS } from "@/lib/settings-form";
+import { ROLES, SELLER_ROLES, STAGE_FIELDS, TIMING_FIELDS } from "@/lib/settings-form";
 import { saveSettings, type SaveState } from "./actions";
 
 export type TeamRow = {
@@ -185,7 +185,7 @@ export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow
                     <td>{lb.calling}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{lb.revenue}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      {t.role !== "excluded" && (
+                      {(t.role === null || SELLER_ROLES.includes(t.role)) && (
                         <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40 }}>
                           <input
                             type="checkbox"
@@ -207,8 +207,8 @@ export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow
         </div>
         <p className="muted small">
           Ramp month 1 is the month in &ldquo;Ramp starts&rdquo;. For someone who starts after the 15th, set it to the
-          following month. &ldquo;Not on dashboard&rdquo; hides someone from every leaderboard; their deals still count in
-          the company total. Untick Gmail logging for someone who owns deals but doesn&apos;t log their email in HubSpot, so
+          following month. Onboarding team, Customer Success team and &ldquo;Not on dashboard&rdquo; aren&apos;t on any sales
+          leaderboard and have no target; any sales deals they own still count in the company total. Untick Gmail logging for someone who owns deals but doesn&apos;t log their email in HubSpot, so
           Home&apos;s data check doesn&apos;t flag them.
         </p>
       </section>

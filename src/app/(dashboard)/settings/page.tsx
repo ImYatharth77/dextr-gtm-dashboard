@@ -14,6 +14,7 @@ import { canViewLogs } from "@/lib/logs";
 import { lastSyncedAt } from "@/lib/sync/status";
 import { AddPersonForm, ResetPasswordButton, RoleForm, SectionsForm } from "./person-forms";
 import { RulesForm, TeamForm, type TeamRow } from "./settings-form";
+import { SELLER_ROLES } from "@/lib/settings-form";
 import { Loading } from "@/components/loading";
 import { Tabs } from "@/components/tabs";
 
@@ -52,7 +53,7 @@ async function SettingsTabs() {
   const memberById = new Map(members.map((m) => [m.ownerId, m]));
   const ownerById = new Map((owners.data ?? []).map((o) => [o.id as number, o]));
   const ids = [...new Set([...memberById.keys(), ...ownerById.keys()])];
-  const roleOrder: Record<string, number> = { rep: 0, enterprise: 1, leadership: 2, excluded: 3, new: -1 };
+  const roleOrder: Record<string, number> = { rep: 0, enterprise: 1, leadership: 2, onboarding: 3, cs: 4, excluded: 5, new: -1 };
 
   const team: TeamRow[] = ids
     .map((id) => {
@@ -72,7 +73,7 @@ async function SettingsTabs() {
         rampLabel: ramp ? `Month ${Math.min(ramp, 6)}${ramp >= 6 ? "+" : ""} of 6` : role === "rep" || role === "enterprise" ? "Not started" : "",
         emailCheck: m?.emailCheck ?? true,
         gmail:
-          role === "excluded"
+          !role || !SELLER_ROLES.includes(role)
             ? null
             : m && !m.emailCheck
               ? { ok: true, text: "Not checked" }

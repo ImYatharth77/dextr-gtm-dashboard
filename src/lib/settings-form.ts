@@ -29,8 +29,13 @@ export const ROLES: { value: Role; label: string }[] = [
   { value: "rep", label: "Sales rep" },
   { value: "enterprise", label: "Enterprise" },
   { value: "leadership", label: "Leadership" },
+  { value: "onboarding", label: "Onboarding team" },
+  { value: "cs", label: "Customer Success team" },
   { value: "excluded", label: "Not on dashboard" },
 ];
+
+/** Roles whose sales emails Home's data check looks at. */
+export const SELLER_ROLES: readonly Role[] = ["rep", "enterprise", "leadership"];
 
 export type TeamChange = {
   ownerId: number;
@@ -161,7 +166,8 @@ function parseTeam(fields: Fields, errors: string[]): TeamChange[] {
     }
     const email = (fields[`team.${id}.email`] ?? "").trim().toLowerCase() || null;
     // An unticked checkbox isn't sent, so "on" means checked and anything else unchecked.
-    const emailCheck = role === "excluded" ? true : fields[`team.${id}.emailCheck`] === "on";
+    // Only sellers have the box; for everyone else it stays on, as it's never checked.
+    const emailCheck = !SELLER_ROLES.includes(role) ? true : fields[`team.${id}.emailCheck`] === "on";
     team.push({ ownerId: Number(id), fullName, displayName, email, role, rampStartMonth: role === "rep" || role === "enterprise" ? rampStartMonth : null, emailCheck });
   }
 
