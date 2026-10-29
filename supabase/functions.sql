@@ -908,6 +908,42 @@ $$;
 revoke all on function public.is_member() from public, anon;
 grant execute on function public.is_member() to authenticated;
 
+-- True when this login sees the section (sales, delivery, customers):
+-- admins see every section, members the ones ticked on Settings → Logins.
+-- Read policies use it, matching the app's checks (lib/access.ts).
+create or replace function public.has_section(p_section text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = (select auth.uid()) and (role = 'admin' or p_section = any (sections))
+  )
+$$;
+revoke all on function public.has_section(text) from public, anon;
+grant execute on function public.has_section(text) to authenticated;
+
+-- True when this login sees any section at all. HubSpot and Aircall data
+-- is shared by every section (Delivery and Customers show the sales deal's
+-- history too), so it needs one; a login with none reads nothing.
+create or replace function public.has_any_section()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = (select auth.uid()) and (role = 'admin' or cardinality(sections) > 0)
+  )
+$$;
+revoke all on function public.has_any_section() from public, anon;
+grant execute on function public.has_any_section() to authenticated;
+
 -- Sync: replace a page of deals' stage history in one step, so nobody ever
 -- sees a deal with its history half rewritten.
 create or replace function public.sync_replace_stage_history(p_deal_ids bigint[], p_rows jsonb)

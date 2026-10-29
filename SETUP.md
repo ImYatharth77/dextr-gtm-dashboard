@@ -165,3 +165,7 @@ Sales screens, the forecast and Home's numbers count only the Sales Pipeline (`d
 ## Customers (customer success)
 
 When an onboarding deal reaches Handed to CS, a third deal for the customer goes in HubSpot's **CS Pipeline** (id `2660655830`; stages Active, At risk, and Churned as closed lost): link it to the onboarding deal and to the same company and contacts, set its **Deal owner**, and fill in the **Customer success** group on the deal: **Live since** (`cs_live_since`) and, for each ask, its status (`cs_review_status`, `cs_testimonial_status`, `cs_upsell_status`: Not yet, Asked, Done or Declined) and the date it was asked (`cs_review_asked_on`, `cs_testimonial_asked_on`, `cs_upsell_asked_on`). The internal names matter: the sync reads them. The Customers tab lists every CS deal with its asks; Customers → Waiting lists onboarding deals handed to CS with no CS deal yet. Run `supabase/migrations/20261029010000_customers.sql` before deploying. Who sees Customers is set per login on Settings → Logins.
+
+## Who can read what
+
+Sections (Settings → Logins) are enforced in the database too, not just on screen: `supabase/migrations/20261029020000_section_policies.sql`, after `functions.sql` (it adds `has_section` and `has_any_section`). HubSpot and Aircall data and the team table need a login with any section, since every section shows deal history; forecast and Settings rules, Pushed / inactive overrides and reconnects need Sales. A login with no section reads nothing.
