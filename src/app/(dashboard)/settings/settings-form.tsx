@@ -1,11 +1,11 @@
 "use client";
 
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useState, useTransition } from "react";
 import type { ForecastSettings, Role } from "@/lib/forecast/engine";
 import { money } from "@/lib/format";
 import { FUNNEL_LABELS, type FunnelBaselines, type RigorSettings } from "@/lib/settings";
 import { ROLES, SELLER_ROLES, STAGE_FIELDS, TIMING_FIELDS } from "@/lib/settings-form";
-import { saveSettings, type SaveState } from "./actions";
+import { saveSettings, setTeamRemoved, type InviteState, type SaveState } from "./actions";
 
 export type TeamRow = {
   ownerId: number;
@@ -94,8 +94,34 @@ function ScopedForm({ scope, canEdit, label, children }: { scope: "team" | "rule
   );
 }
 
+/**
+ * Remove (or restore) one person on the Team tab. A plain button, not a form:
+ * it sits inside the team's own form, and forms can't be nested.
+ */
+function RemoveButton({ ownerId, name, restore }: { ownerId: number; name: string; restore?: boolean }) {
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<InviteState>({});
+  return (
+    <span style={{ display: "inline-flex", flexDirection: "column", gap: 4 }}>
+      <button
+        type="button"
+        className="btn-link"
+        style={{ minHeight: 32, padding: 0, textAlign: "left", color: restore ? undefined : "var(--bad)" }}
+        disabled={pending}
+        onClick={() => {
+          if (!restore && !window.confirm(`Remove ${name} from the team? They'll be off every leaderboard and target; their deals still count in the company total. You can restore them below the table.`)) return;
+          start(async () => setResult(await setTeamRemoved(ownerId, !restore)));
+        }}
+      >
+        {pending ? "Saving…" : restore ? `Restore ${name}` : "Remove"}
+      </button>
+      {result.error && <span role="alert" className="warn small">{result.error}</span>}
+    </span>
+  );
+}
+
 /** Who is on the sales team: role, ramp start and the names the dashboard uses. */
-export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow[] }) {
+export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow[]; removed: { ownerId: number; fullName: string }[] }) {
   const { canEdit } = props;
   const newPeople = props.team.filter((t) => t.role === null && t.active);
   return (
@@ -124,6 +150,7 @@ export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow
                 <th>Calling leaderboard</th>
                 <th>Revenue leaderboard</th>
                 <th>Gmail logging</th>
+                {canEdit && <th>Remove</th>}
               </tr>
             </thead>
             <tbody>
@@ -199,13 +226,25 @@ export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow
                         </label>
                       )}
                     </td>
+                    {canEdit && (
+                      <td>
+                        <RemoveButton ownerId={t.ownerId} name={t.fullName || t.email || "them"} />
+                      </td>
+                    )}
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+        {props.removed.length > 0 && (
+          <p className="muted small" style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", alignItems: "center" }}>
+            <span>Removed ({props.removed.length}):</span>
+            {props.removed.map((r) => (canEdit ? <RemoveButton key={r.ownerId} ownerId={r.ownerId} name={r.fullName} restore /> : <span key={r.ownerId}>{r.fullName}</span>))}
+          </p>
+        )}
         <p className="muted small">
+          Remove takes someone who has left off the list and every leaderboard; their deals still count in the company total.
           Ramp month 1 is the month in &ldquo;Ramp starts&rdquo;. For someone who starts after the 15th, set it to the
           following month. Onboarding team, Customer Success team and &ldquo;Not on dashboard&rdquo; aren&apos;t on any sales
           leaderboard and have no target; any sales deals they own still count in the company total. Untick Gmail logging for someone who owns deals but doesn&apos;t log their email in HubSpot, so

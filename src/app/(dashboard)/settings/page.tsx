@@ -53,9 +53,9 @@ async function SettingsTabs() {
   const memberById = new Map(members.map((m) => [m.ownerId, m]));
   const ownerById = new Map((owners.data ?? []).map((o) => [o.id as number, o]));
   const ids = [...new Set([...memberById.keys(), ...ownerById.keys()])];
-  const roleOrder: Record<string, number> = { rep: 0, enterprise: 1, leadership: 2, onboarding: 3, cs: 4, excluded: 5, new: -1 };
+  const roleOrder: Record<string, number> = { rep: 0, enterprise: 1, leadership: 2, onboarding: 3, cs: 4, excluded: 5, removed: 6, new: -1 };
 
-  const team: TeamRow[] = ids
+  const all: TeamRow[] = ids
     .map((id) => {
       const m = memberById.get(id);
       const o = ownerById.get(id);
@@ -84,6 +84,8 @@ async function SettingsTabs() {
       };
     })
     .sort((a, b) => roleOrder[a.role ?? "new"] - roleOrder[b.role ?? "new"] || a.fullName.localeCompare(b.fullName));
+  const team = all.filter((t) => t.role !== "removed");
+  const removed = all.filter((t) => t.role === "removed").map((t) => ({ ownerId: t.ownerId, fullName: t.fullName }));
 
   const canEdit = me.role === "admin";
   const changedLine = (
@@ -93,7 +95,7 @@ async function SettingsTabs() {
     <Tabs
       label="Settings"
       tabs={[
-        { id: "team", label: "Team", content: <TeamForm canEdit={canEdit} month={monthName(month)} team={team} /> },
+        { id: "team", label: "Team", content: <TeamForm canEdit={canEdit} month={monthName(month)} team={team} removed={removed} /> },
         {
           id: "rules",
           label: "Forecast rules",

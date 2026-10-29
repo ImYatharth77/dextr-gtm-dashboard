@@ -212,7 +212,8 @@ export function rampMonth(rampStartMonth: string | null, month: string): number 
 
 // Onboarding and Customer Success people own deals in their own pipelines;
 // like "excluded", they're on no sales leaderboard and have no target.
-export type Role = "rep" | "enterprise" | "leadership" | "onboarding" | "cs" | "excluded";
+// "removed" is the same, and also hidden from Settings → Team.
+export type Role = "rep" | "enterprise" | "leadership" | "onboarding" | "cs" | "excluded" | "removed";
 
 export function monthlyTarget(role: Role, ramp: number | null, settings: ForecastSettings = DEFAULT_FORECAST_SETTINGS): number | null {
   if (ramp === null || (role !== "rep" && role !== "enterprise")) return null;

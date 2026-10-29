@@ -155,6 +155,50 @@ export async function deleteLogin(_prev: InviteState, formData: FormData): Promi
   return { message: `Deleted ${existing.user.email ?? "the login"}. They're logged out and can't log in again.` };
 }
 
+// Admin only: takes someone off Settings → Team and every leaderboard
+// (role "removed"), or brings them back as "Not on dashboard". Written with
+// the admin's own login, so the database's admin-only rule applies too.
+export async function setTeamRemoved(ownerId: number, removed: boolean): Promise<InviteState> {
+  const me = await requireAdmin();
+  if (!Number.isSafeInteger(ownerId) || ownerId <= 0) return teamFailed("Unknown person.");
+  const db = await createClient();
+  const now = new Date().toISOString();
+  const { data: existing, error: readError } = await db.from("team_members").select("full_name").eq("hubspot_owner_id", ownerId).maybeSingle();
+  if (readError) return teamFailed(`Couldn't read the team: ${readError.message}`);
+
+  let name = (existing?.full_name as string | undefined) ?? "them";
+  let error;
+  if (existing) {
+    ({ error } = await db
+      .from("team_members")
+      .update({ role: removed ? "removed" : "excluded", ramp_start_month: null, updated_by: me.id, updated_at: now })
+      .eq("hubspot_owner_id", ownerId));
+  } else {
+    // Someone new from HubSpot with no role yet: add them, already removed.
+    const { data: owner } = await db.from("hubspot_owners").select("first_name, last_name, email").eq("id", ownerId).maybeSingle();
+    if (!owner) return teamFailed("Couldn't find that person in HubSpot.");
+    name = [owner.first_name, owner.last_name].filter(Boolean).join(" ") || owner.email || `Owner ${ownerId}`;
+    ({ error } = await db.from("team_members").insert({
+      hubspot_owner_id: ownerId,
+      full_name: name,
+      display_name: name.split(/\s+/)[0],
+      email: owner.email?.toLowerCase() ?? null,
+      role: removed ? "removed" : "excluded",
+      updated_by: me.id,
+      updated_at: now,
+    }));
+  }
+  if (error) return teamFailed(`Couldn't save: ${error.message}`);
+  updateTag(SETTINGS);
+  refresh();
+  return { message: removed ? `Removed ${name}. Their deals still count in the company total.` : `Restored ${name} as "Not on dashboard". Pick their role and save.` };
+}
+
+function teamFailed(error: string): InviteState {
+  refresh(); // see saveSettings
+  return { error };
+}
+
 // Admin only: saves one tab of Settings (the team list, or the forecast
 // rules). Writes go through the admin's own login, so the database's
 // admin-only rules apply as well as this check.
