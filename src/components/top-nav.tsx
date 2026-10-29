@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { requireProfile, shortName } from "@/lib/auth";
+import { mySections, requireProfile, shortName } from "@/lib/auth";
 import { canViewLogs } from "@/lib/logs";
 import { createClient } from "@/lib/supabase/server";
 import { lastSyncedAt } from "@/lib/sync/status";
@@ -51,6 +51,17 @@ async function Account() {
   return <AccountMenu name={name} email={profile.email} initials={initials(name)} isAdmin={profile.role === "admin"} logs={{ show: logs, dbShare }} />;
 }
 
+// No tabs row at all for someone with no sections yet.
+async function Links() {
+  const sections = await mySections();
+  if (!sections.length) return null;
+  return (
+    <div className={styles.links}>
+      <NavLinks sections={sections} />
+    </div>
+  );
+}
+
 export function TopNav() {
   return (
     <HeaderShell>
@@ -64,9 +75,9 @@ export function TopNav() {
             <span>GTM</span>
           </span>
         </Link>
-        <div className={styles.links}>
-          <NavLinks />
-        </div>
+        <Suspense fallback={null}>
+          <Links />
+        </Suspense>
         <div className={styles.right}>
           <Suspense fallback={<span className={`sync-button ${styles.placeholder}`}>Syncing…</span>}>
             <Sync />

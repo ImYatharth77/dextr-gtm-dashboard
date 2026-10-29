@@ -13,6 +13,7 @@ import { dateSpan, monthName } from "@/lib/format";
 import { loadHome } from "@/lib/home/load";
 import { WARNING_LABELS } from "@/lib/delivery/build";
 import { loadDelivery } from "@/lib/delivery/load";
+import type { Section } from "@/lib/access";
 import { loadOwnerDirectory } from "@/lib/owners";
 import { customRange, pacificDateKey, periodRange, type Range } from "@/lib/time/pacific";
 import { dealSummary, filterDeals, personActivityDigest, type RawPersonActivity, hoursMinutes, matchOwners, nameMatches, pct, timelineDigest, type DealFilters } from "./shape";
@@ -122,6 +123,23 @@ export const TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+/** The section each tool reads. Someone only gets the tools for sections they see. */
+const TOOL_SECTION: Record<string, Section> = {
+  team_numbers: "sales",
+  find_deals: "sales",
+  deal_details: "sales",
+  forecast: "sales",
+  needs_attention: "sales",
+  person_activity: "sales",
+  data_checks: "sales",
+  delivery: "delivery",
+};
+
+/** The tools for these sections. */
+export function toolsFor(sections: Section[]): Anthropic.Tool[] {
+  return TOOLS.filter((t) => sections.includes(TOOL_SECTION[t.name]));
+}
+
 /** A short phrase shown in the panel while a tool runs. */
 export const TOOL_STATUS: Record<string, string> = {
   team_numbers: "Checking the team's numbers",
@@ -139,7 +157,8 @@ const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : unde
 const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : undefined);
 
 /** Runs one tool. Errors come back as { error } for the assistant to explain, not thrown. */
-export async function runTool(name: string, input: Input, ctx: { db: SupabaseClient; now: Date }): Promise<unknown> {
+export async function runTool(name: string, input: Input, ctx: { db: SupabaseClient; now: Date; sections: Section[] }): Promise<unknown> {
+  if (TOOL_SECTION[name] && !ctx.sections.includes(TOOL_SECTION[name])) return { error: "This person doesn't have access to that section." };
   try {
     switch (name) {
       case "team_numbers":

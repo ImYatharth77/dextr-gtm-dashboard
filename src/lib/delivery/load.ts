@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { ONBOARDING_PIPELINE, readDealLinks, readDeals, readOnboardingDeals, readStageHistory, readStages, requireMember } from "@/lib/data/base";
+import { requireSection } from "@/lib/auth";
+import { ONBOARDING_PIPELINE, readDealLinks, readDeals, readOnboardingDeals, readStageHistory, readStages } from "@/lib/data/base";
 import { cachedRpcAll, SYNCED } from "@/lib/data/cached";
 import { loadOwnerDirectory } from "@/lib/owners";
 import { buildDelivery, summarize, type DeliverySummary, type Project, type Stage, type Waiting } from "./build";
@@ -12,7 +13,7 @@ export type DeliveryData = { projects: Project[]; waiting: Waiting[]; stages: St
 
 /** Every onboarding project, the won deals waiting for one, and Home's summary. */
 export const loadDelivery = cache(async (now: Date = new Date()): Promise<DeliveryData> => {
-  await requireMember();
+  await requireSection("delivery");
   const [onboarding, sales, stageRows, history, links, summary, directory] = await Promise.all([
     readOnboardingDeals(),
     readDeals(),

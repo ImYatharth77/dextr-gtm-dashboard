@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache, Suspense } from "react";
+import { sectionNames, sectionsFor } from "@/lib/access";
 import { requireProfile, type Profile } from "@/lib/auth";
 import { rampMonth, type Role } from "@/lib/forecast/engine";
 import { loadMembers, loadSettings } from "@/lib/forecast/load";
@@ -11,7 +12,7 @@ import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "
 import { GMAIL_WINDOW_DAYS } from "@/lib/data-checks";
 import { canViewLogs } from "@/lib/logs";
 import { lastSyncedAt } from "@/lib/sync/status";
-import { AddPersonForm, ResetPasswordButton } from "./person-forms";
+import { AddPersonForm, ResetPasswordButton, SectionsForm } from "./person-forms";
 import { RulesForm, TeamForm, type TeamRow } from "./settings-form";
 import { Loading } from "@/components/loading";
 import { Tabs } from "@/components/tabs";
@@ -24,12 +25,15 @@ function joinNames(names: string[]): string {
 
 async function SettingsTabs() {
   const me = await requireProfile();
+  const logins = { id: "logins", label: "Logins", content: <Logins people={await loadPeople()} /> };
+  // The team and forecast rules are Sales settings.
+  if (!sectionsFor(me).includes("sales")) return <Tabs label="Settings" tabs={[logins]} />;
   const db = await createClient();
   const now = new Date();
   const month = pacificMonthKey(now);
   const since = workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString();
 
-  const [members, forecast, funnel, rigor, owners, emails, changed, people] = await Promise.all([
+  const [members, forecast, funnel, rigor, owners, emails, changed] = await Promise.all([
     loadMembers(),
     loadSettings(),
     loadFunnelBaselines(),
@@ -38,7 +42,6 @@ async function SettingsTabs() {
     // Counted in the database: a plain select would stop at Supabase's 1,000-row limit.
     db.rpc("emails_logged_since", { p_since: since }),
     lastSettingsChange(db),
-    loadPeople(),
   ]);
   if (owners.error) throw new Error(`Couldn't read HubSpot owners: ${owners.error.message}`);
   if (emails.error) throw new Error(`Couldn't count logged emails: ${emails.error.message}`);
@@ -100,7 +103,7 @@ async function SettingsTabs() {
             </>
           ),
         },
-        { id: "logins", label: "Logins", content: <Logins people={people} /> },
+        logins,
       ]}
     />
   );
@@ -110,7 +113,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 /** Everyone with a dashboard login, read once per request. */
 const loadPeople = cache(async (): Promise<Profile[]> => {
-  const { data, error } = await (await createClient()).from("profiles").select("id, email, full_name, display_name, role").order("role").order("email");
+  const { data, error } = await (await createClient()).from("profiles").select("id, email, full_name, display_name, role, sections").order("role").order("email");
   if (error) throw new Error(`Couldn't load the logins: ${error.message}`);
   return (data ?? []) as Profile[];
 });
@@ -124,8 +127,8 @@ async function Logins({ people }: { people: Profile[] }) {
           <h2>Add someone</h2>
           <p className="muted">
             Set a starting password and send it to them privately, for example on Slack. No email is sent. They choose
-            their own password the first time they log in. New people join as members, who can see everything but
-            change nothing.
+            their own password the first time they log in. New people join as members: they see only the parts you tick,
+            and can&apos;t change settings.
           </p>
           <AddPersonForm />
         </div>
@@ -142,6 +145,7 @@ async function Logins({ people }: { people: Profile[] }) {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Access</th>
+                <th>Sees</th>
                 {me.role === "admin" && <th>Password</th>}
               </tr>
             </thead>
@@ -151,6 +155,15 @@ async function Logins({ people }: { people: Profile[] }) {
                   <td style={{ fontWeight: 500 }}>{p.full_name || <span className="muted">Not set</span>}</td>
                   <td>{p.email}</td>
                   <td>{p.role === "admin" ? "Admin" : "Member"}</td>
+                  <td>
+                    {p.role === "admin" ? (
+                      <span className="muted">Everything (admin)</span>
+                    ) : me.role === "admin" ? (
+                      <SectionsForm userId={p.id} email={p.email} sections={sectionsFor(p)} />
+                    ) : (
+                      sectionNames(sectionsFor(p))
+                    )}
+                  </td>
                   {me.role === "admin" && (
                     <td>{p.id === me.id ? <span className="muted small">Use Change your password</span> : <ResetPasswordButton userId={p.id} email={p.email} />}</td>
                   )}
@@ -160,7 +173,7 @@ async function Logins({ people }: { people: Profile[] }) {
           </table>
         </div>
         <p className="muted small">
-          These are dashboard logins. Roles and targets for the sales team are set on the Team tab.
+          These are dashboard logins. Admins see every part of the dashboard.{sectionsFor(me).includes("sales") && " Roles and targets for the sales team are set on the Team tab."}
         </p>
       </div>
     </>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { SECTIONS, type Section } from "@/lib/access";
 import { MIN_PASSWORD_LENGTH, generatePassword } from "@/lib/password";
-import { addPerson, resetPassword, type InviteState } from "./actions";
+import { addPerson, resetPassword, setSections, type InviteState } from "./actions";
 
 function PasswordField({ id, label }: { id: string; label: string }) {
   const [value, setValue] = useState("");
@@ -55,6 +56,20 @@ function Result({ state }: { state: InviteState }) {
   );
 }
 
+/** One checkbox per section, named "sections". */
+function SectionBoxes({ idPrefix, checked }: { idPrefix: string; checked: Section[] }) {
+  return (
+    <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+      {SECTIONS.map((s) => (
+        <label key={s.id} htmlFor={`${idPrefix}-${s.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32 }}>
+          <input id={`${idPrefix}-${s.id}`} type="checkbox" name="sections" value={s.id} defaultChecked={checked.includes(s.id)} />
+          {s.label}
+        </label>
+      ))}
+    </span>
+  );
+}
+
 export function AddPersonForm() {
   const [state, action, pending] = useActionState<InviteState, FormData>(addPerson, {});
 
@@ -70,6 +85,10 @@ export function AddPersonForm() {
         <input id="new-name" name="full_name" type="text" className="input" placeholder="Mubarak Khan" autoComplete="off" />
       </div>
       <PasswordField id="new-password" label="Starting password" />
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend style={{ fontSize: 13, marginBottom: 4 }}>Sees</legend>
+        <SectionBoxes idPrefix="new-sections" checked={["sales"]} />
+      </fieldset>
       <div className="field">
         <span aria-hidden="true" style={{ fontSize: 13 }}>
           &nbsp;
@@ -112,5 +131,20 @@ export function ResetPasswordButton({ userId, email }: { userId: string; email: 
       )}
       <Result state={state} />
     </div>
+  );
+}
+
+/** An admin's checkboxes for what one member sees, saved on its own. */
+export function SectionsForm({ userId, email, sections }: { userId: string; email: string; sections: Section[] }) {
+  const [state, action, pending] = useActionState<InviteState, FormData>(setSections, {});
+  return (
+    <form action={action} noValidate aria-label={`What ${email} sees`} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+      <input type="hidden" name="user_id" value={userId} />
+      <SectionBoxes idPrefix={`sections-${userId}`} checked={sections} />
+      <button type="submit" className="btn" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+      <Result state={state} />
+    </form>
   );
 }

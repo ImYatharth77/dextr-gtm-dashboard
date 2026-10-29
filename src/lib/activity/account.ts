@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HUBSPOT_STAGE_KEYS, LATE_STAGES, STAGE_LABELS, type StageKey } from "@/lib/forecast/engine";
+import { requireSection } from "@/lib/auth";
 import { must } from "@/lib/data/base";
 import { loadOwnerDirectory } from "@/lib/owners";
 import { loadRigorSettings } from "@/lib/settings-load";
@@ -83,6 +84,7 @@ export function stageItems(hist: { stage_id: string; entered_at: string; updated
 const DAY_MS = 86_400_000;
 
 export async function loadAccount(db: SupabaseClient, dealId: number, now: Date = new Date()): Promise<Account | null> {
+  await requireSection("sales");
   const { data: deal, error } = await db
     .from("hubspot_deals")
     .select("id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at")

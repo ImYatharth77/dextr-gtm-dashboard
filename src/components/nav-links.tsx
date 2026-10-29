@@ -2,23 +2,25 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Section } from "@/lib/access";
 import styles from "./top-nav.module.css";
 
-// The main tabs. Settings is a gear next to the account menu (SettingsLink).
-const LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/deals", label: "Deals" },
-  { href: "/pipeline", label: "Pipeline" },
-  { href: "/delivery", label: "Delivery" },
-] as const;
+// The main tabs, each in a section; people see the tabs for their sections.
+// Settings is a gear next to the account menu (SettingsLink).
+const LINKS: { href: string; label: string; section: Section }[] = [
+  { href: "/", label: "Home", section: "sales" },
+  { href: "/deals", label: "Deals", section: "sales" },
+  { href: "/pipeline", label: "Pipeline", section: "sales" },
+  { href: "/delivery", label: "Delivery", section: "delivery" },
+];
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-export function NavLinks() {
+export function NavLinks({ sections }: { sections: Section[] }) {
   const pathname = usePathname();
   return (
     <>
-      {LINKS.map(({ href, label }) => {
+      {LINKS.filter((l) => sections.includes(l.section)).map(({ href, label }) => {
         const active = isActive(pathname, href);
         return (
           <Link

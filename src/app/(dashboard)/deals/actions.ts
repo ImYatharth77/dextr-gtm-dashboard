@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
-import { requireProfile, shortName } from "@/lib/auth";
+import { requireSection, shortName } from "@/lib/auth";
 import { SETTINGS } from "@/lib/data/cached";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,7 +11,7 @@ export type OverrideResult = { error?: string; ok?: boolean };
 // The database only allows the deal's owner or an admin to do this; the
 // write runs as the logged-in user so that rule is enforced there.
 export async function setPushed(dealId: number, pushed: boolean): Promise<OverrideResult> {
-  const me = await requireProfile();
+  const me = await requireSection("sales");
   // Always refresh: it updates the forecast on screen, and returning without
   // it crashes Next.js 16.4 in dev mode (see settings/actions.ts).
   refresh();
@@ -48,7 +48,7 @@ function saved(): OverrideResult {
 // browser. The database allows only the deal's owner or an admin, and fills
 // in who and when itself.
 export async function markReconnected(dealId: number): Promise<OverrideResult> {
-  await requireProfile();
+  await requireSection("sales");
   refresh(); // see setPushed
   if (!Number.isSafeInteger(dealId)) return { error: "Unknown deal." };
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { readDeals, readTeam, requireMember } from "@/lib/data/base";
+import { requireSection } from "@/lib/auth";
+import { readDeals, readTeam } from "@/lib/data/base";
 import { cachedAircallConnected, cachedHubSpotCallOwners, cachedRpc, SYNCED } from "@/lib/data/cached";
 import { loadOwnerDirectory } from "@/lib/owners";
 import { periodRange, workingDaysWindowStart } from "@/lib/time/pacific";
@@ -19,7 +20,7 @@ export type DataChecks = { aircallConnected: boolean; calls: CallCheck[]; emails
 const CLOSED = new Set(["closedwon", "closedlost"]);
 
 export const loadDataChecks = cache(async (now: Date = new Date()): Promise<DataChecks> => {
-  await requireMember();
+  await requireSection("sales");
   const today = periodRange("today", now);
   const [team, deals, directory, aircallConnected, emailRows] = await Promise.all([
     readTeam(),

@@ -98,10 +98,11 @@ describe("prompt", () => {
     expect(RULES).toContain(OFF_TOPIC_REPLY);
   });
   it("context names the page and the deal on screen", () => {
-    const c = contextBlock({ userName: "Divya", now: "Oct 19, 9:00 AM", lastSync: "Oct 19, 8:45 AM PT", page: { path: "/deals?deal=12", dealId: 12, dealName: "Harbor Inn" } });
+    const c = contextBlock({ userName: "Divya", sections: "Sales and Delivery", now: "Oct 19, 9:00 AM", lastSync: "Oct 19, 8:45 AM PT", page: { path: "/deals?deal=12", dealId: 12, dealName: "Harbor Inn" } });
     expect(c).toContain("Deals (the Needs attention, All deals and Reconnect views");
     expect(c).toContain("Harbor Inn (deal_id 12)");
-    expect(contextBlock({ userName: "D", now: "n", lastSync: null, page: { path: "/somewhere" } })).toContain("They are on: /somewhere.");
+    expect(c).toContain("Sections they can see: Sales and Delivery.");
+    expect(contextBlock({ userName: "D", sections: "Delivery", now: "n", lastSync: null, page: { path: "/somewhere" } })).toContain("They are on: /somewhere.");
   });
   it("chat titles are the first question on one line, at most 60 characters", () => {
     expect(chatTitle("  What's going on\nwith Harbor Inn? ")).toBe("What's going on with Harbor Inn?");

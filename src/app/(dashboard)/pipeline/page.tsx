@@ -6,6 +6,7 @@ import { loadForecastView } from "@/lib/forecast/load";
 import { money, monthEndLabel, monthName, percentOf, rate, shortDate } from "@/lib/format";
 import { pipelineHealth, SINGLE_PROPERTY_MAX_MONTHLY } from "@/lib/metrics/pipeline-health";
 import { stageEvents } from "@/lib/metrics/stage-entries";
+import { requireSection } from "@/lib/auth";
 import { readDeals, readStageHistory } from "@/lib/data/base";
 import { ForecastChart } from "./forecast-chart";
 import { OpenDeals, type DealRow } from "./open-deals";
@@ -237,6 +238,7 @@ async function Forecast() {
 async function Health() {
   // Per-request data: render at request time, never at build.
   await connection();
+  await requireSection("sales");
   const [history, deals] = await Promise.all([readStageHistory(), readDeals()]);
   const h = pipelineHealth(stageEvents(history), new Map(deals.map((d) => [d.id, { stage: d.stage_id, amountMonthly: d.amount }])));
   const avg = (x: { count: number; average: number | null }) => (x.average === null ? "No deals yet" : money(x.average));

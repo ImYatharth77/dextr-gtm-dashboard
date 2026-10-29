@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { landingPath, sectionsFor, type Section } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 
 export type Role = "admin" | "member";
@@ -11,6 +12,8 @@ export type Profile = {
   full_name: string | null;
   display_name: string | null;
   role: Role;
+  /** Sections an admin ticked for this login. Use sectionsFor(), which also counts admins. */
+  sections: string[];
 };
 
 // The logged-in user's profile, read once per request. Sends them to /login
@@ -23,7 +26,7 @@ export const requireProfile = cache(async (): Promise<Profile> => {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, email, full_name, display_name, role")
+    .select("id, email, full_name, display_name, role, sections")
     .eq("id", userId)
     .single();
 
@@ -38,6 +41,19 @@ export const requireProfile = cache(async (): Promise<Profile> => {
 export async function requireAdmin(): Promise<Profile> {
   const profile = await requireProfile();
   if (profile.role !== "admin") redirect("/");
+  return profile;
+}
+
+/** The sections the logged-in person sees. */
+export async function mySections(): Promise<Section[]> {
+  return sectionsFor(await requireProfile());
+}
+
+/** Sends the visitor to their own first page unless they see this section. */
+export async function requireSection(section: Section): Promise<Profile> {
+  const profile = await requireProfile();
+  const sections = sectionsFor(profile);
+  if (!sections.includes(section)) redirect(landingPath(sections));
   return profile;
 }
 

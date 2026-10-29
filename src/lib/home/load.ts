@@ -1,6 +1,7 @@
 import "server-only";
 import { dataCheckSentences, loadDataChecks } from "@/lib/data-checks";
-import { readDeals, readStageHistory, requireMember } from "@/lib/data/base";
+import { requireSection } from "@/lib/auth";
+import { readDeals, readStageHistory } from "@/lib/data/base";
 import { cachedRpc, SYNCED } from "@/lib/data/cached";
 import { loadForecastView } from "@/lib/forecast/load";
 import { dateSpan, monthName } from "@/lib/format";
@@ -26,7 +27,7 @@ export type HomeData = {
 
 /** Everything Home shows, for the given custom range (if any). */
 export async function loadHome(now: Date, from?: string, to?: string): Promise<HomeData> {
-  await requireMember();
+  await requireSection("sales");
   const custom = customRange(from, to);
   const ranges: Partial<Record<PeriodKey, Range>> = { today: periodRange("today", now), week: periodRange("week", now), month: periodRange("month", now) };
   if (custom) ranges.custom = custom;

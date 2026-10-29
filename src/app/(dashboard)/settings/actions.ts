@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
+import { parseSections, sectionNames } from "@/lib/access";
 import { requireAdmin } from "@/lib/auth";
 import { SETTINGS } from "@/lib/data/cached";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,6 +34,8 @@ export async function addPerson(_prev: InviteState, formData: FormData): Promise
   if (fullName.length > 120) return inviteFailed("That name is too long.");
   const problem = newPasswordProblem(password, password);
   if (problem) return inviteFailed(`Starting password: ${problem}`);
+  const sections = parseSections(formData.getAll("sections"));
+  if (!sections.length) return inviteFailed("Tick at least one part of the dashboard they should see.");
 
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.createUser({
@@ -50,16 +53,39 @@ export async function addPerson(_prev: InviteState, formData: FormData): Promise
     return inviteFailed(`Couldn't add them: ${error.message}`);
   }
 
-  if (fullName && data.user) {
-    const { error: nameError } = await admin
-      .from("profiles")
-      .update({ full_name: fullName, display_name: fullName.split(/\s+/)[0], updated_at: new Date().toISOString() })
-      .eq("id", data.user.id);
-    if (nameError) console.error("Saving the new person's name failed:", nameError);
+  // The database made their profile when the login was created; add what they see and their name.
+  const { error: profileError } = await admin
+    .from("profiles")
+    .update({ sections, ...(fullName ? { full_name: fullName, display_name: fullName.split(/\s+/)[0] } : {}), updated_at: new Date().toISOString() })
+    .eq("id", data.user.id);
+  if (profileError) {
+    console.error("Saving the new person's profile failed:", profileError);
+    refresh();
+    return { error: `Added ${email}, but couldn't save what they see: ${profileError.message}. Tick it next to their name below.` };
   }
 
   refresh();
   return { message: `Added ${email}. Send them the starting password privately (not by email). They'll choose their own when they first log in.` };
+}
+
+// Admin only: which sections a member sees. Admins always see everything, so
+// their rows have no checkboxes. Saved with the secret key, like names.
+export async function setSections(_prev: InviteState, formData: FormData): Promise<InviteState> {
+  await requireAdmin();
+  const userId = field(formData, "user_id");
+  if (!/^[0-9a-f-]{36}$/.test(userId)) return inviteFailed("Unknown person.");
+  const sections = parseSections(formData.getAll("sections"));
+
+  const { data, error } = await createAdminClient()
+    .from("profiles")
+    .update({ sections, updated_at: new Date().toISOString() })
+    .eq("id", userId)
+    .neq("role", "admin")
+    .select("email");
+  if (error) return inviteFailed(`Couldn't save: ${error.message}`);
+  if (!data?.length) return inviteFailed("Couldn't find that member. Admins always see everything.");
+  refresh();
+  return { message: sections.length ? `Saved. ${data[0].email} sees ${sectionNames(sections)}.` : `Saved. ${data[0].email} sees nothing until you tick something.` };
 }
 
 // Admin only: sets a new starting password for someone who forgot theirs.

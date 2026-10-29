@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sectionsFor } from "@/lib/access";
 import { loadOwnerDirectory } from "@/lib/owners";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,6 +13,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const db = await createClient();
   const { data: claims } = await db.auth.getClaims();
   if (!claims?.claims?.sub) return NextResponse.json({ error: "Log in first." }, { status: 401 });
+  const { data: me } = await db.from("profiles").select("role, sections").eq("id", claims.claims.sub).maybeSingle();
+  if (!me || !sectionsFor(me).includes("sales")) return NextResponse.json({ error: "You don't have access to Sales." }, { status: 403 });
 
   const [activities, directory] = await Promise.all([db.rpc("deal_activities", { p_deal_id: dealId, p_limit: 25 }), loadOwnerDirectory()]);
   if (activities.error) return NextResponse.json({ error: activities.error.message }, { status: 500 });

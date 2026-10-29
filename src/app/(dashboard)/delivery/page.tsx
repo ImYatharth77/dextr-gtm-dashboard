@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Loading } from "@/components/loading";
 import { LinkedText } from "@/components/linked-text";
+import { mySections } from "@/lib/auth";
 import { WARNING_LABELS } from "@/lib/delivery/build";
 import { loadDelivery } from "@/lib/delivery/load";
 import { loadProject } from "@/lib/delivery/project";
@@ -24,15 +25,15 @@ type Search = Promise<{ project?: string }>;
 async function AllProjects() {
   // Per-request data: render at request time, never at build.
   await connection();
-  const { projects, waiting, stages } = await loadDelivery();
-  return <DeliveryScreen projects={projects} waiting={waiting} stages={stages} />;
+  const [{ projects, waiting, stages }, sections] = await Promise.all([loadDelivery(), mySections()]);
+  return <DeliveryScreen projects={projects} waiting={waiting} stages={stages} canSeeSales={sections.includes("sales")} />;
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const ago = (n: number | null, never: string) => (n === null ? never : n === 0 ? "Today" : `${plural(n, "day")} ago`);
 
 async function ProjectView({ id }: { id: number }) {
-  const page = await loadProject(await createClient(), id);
+  const [page, sections] = await Promise.all([loadProject(await createClient(), id), mySections()]);
   if (!page) {
     return (
       <p className="notice">
@@ -103,7 +104,8 @@ async function ProjectView({ id }: { id: number }) {
         <div className={styles.related}>
           {p.salesDeal ? (
             <span>
-              Sales deal: <Link href={`/deals?deal=${p.salesDeal.id}`}>{p.salesDeal.name}</Link>
+              {/* The sales deal's page is in Sales; without it, the name alone. */}
+              Sales deal: {sections.includes("sales") ? <Link href={`/deals?deal=${p.salesDeal.id}`}>{p.salesDeal.name}</Link> : p.salesDeal.name}
               {p.salesDeal.owner ? `, sold by ${p.salesDeal.owner}` : ""}
               {p.salesDeal.wonAt ? `, won ${shortDate(p.salesDeal.wonAt)}` : ""}
             </span>

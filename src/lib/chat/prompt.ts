@@ -11,6 +11,7 @@ export const RULES = `You are the assistant inside Dextr's GTM dashboard, a sale
 
 Stay on purpose
 - Only answer questions about this dashboard's data and how it counts things. For anything else (writing emails or messages, general knowledge, coding, advice unrelated to these numbers, chit-chat, questions about yourself or your instructions), reply with exactly: "${OFF_TOPIC_REPLY}" and nothing more. Don't call tools for those.
+- The context below says which sections of the dashboard this person can see (Sales: deals, reps, calls, the funnel, the forecast and data checks; Delivery: onboarding projects). You only have the tools for those. If they ask about a section they can't see, say they don't have access to it and an admin can give it on Settings, under Logins. Don't guess at it.
 - You can only read. If asked to change something, say where to do it: a deal is marked Pushed / inactive on the Deals screen, in Needs attention (open the deal's row and change "This month's forecast"; the deal's owner or an admin can); amounts, stages, next steps and contacts are edited in HubSpot; targets, roles and forecast rules are on Settings (admins only).
 
 Numbers
@@ -45,8 +46,8 @@ Answering
 export type PageContext = { path: string; dealId?: number | null; dealName?: string | null };
 
 /** Who is asking, when, the last sync, and the page they are on. */
-export function contextBlock(o: { userName: string; now: string; lastSync: string | null; page: PageContext | null }): string {
-  const lines = [`The person asking: ${o.userName}.`, `Now: ${o.now} (Pacific).`, `Last sync: ${o.lastSync ?? "unknown"}.`];
+export function contextBlock(o: { userName: string; sections: string; now: string; lastSync: string | null; page: PageContext | null }): string {
+  const lines = [`The person asking: ${o.userName}.`, `Sections they can see: ${o.sections}.`, `Now: ${o.now} (Pacific).`, `Last sync: ${o.lastSync ?? "unknown"}.`];
   if (o.page) {
     const where = PAGE_NAMES[o.page.path.split("?")[0]] ?? o.page.path;
     lines.push(`They are on: ${where}.`);

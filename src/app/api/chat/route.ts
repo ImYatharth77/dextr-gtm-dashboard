@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse, type NextRequest } from "next/server";
 import { runChat } from "@/lib/chat/engine";
 import { chatTitle, contextBlock, MODEL, RULES, type PageContext } from "@/lib/chat/prompt";
-import { runTool, TOOL_STATUS, TOOLS } from "@/lib/chat/tools";
+import { sectionNames, sectionsFor } from "@/lib/access";
+import { runTool, TOOL_STATUS, toolsFor } from "@/lib/chat/tools";
 import { describeError, logEvent } from "@/lib/logs";
 import { createClient } from "@/lib/supabase/server";
 import { lastSyncedAt } from "@/lib/sync/status";
@@ -37,8 +38,11 @@ export async function POST(request: NextRequest) {
   const { data: claims } = await db.auth.getClaims();
   const userId = claims?.claims?.sub;
   if (!userId) return NextResponse.json({ error: "Log in first." }, { status: 401 });
-  const { data: me } = await db.from("profiles").select("full_name, display_name, email").eq("id", userId).maybeSingle();
+  const { data: me } = await db.from("profiles").select("full_name, display_name, email, role, sections").eq("id", userId).maybeSingle();
   if (!me) return NextResponse.json({ error: "Your login no longer has access." }, { status: 403 });
+  // The assistant only looks things up in the sections this person sees.
+  const sections = sectionsFor(me);
+  if (!sections.length) return NextResponse.json({ error: "You don't have access to any part of the dashboard yet. Ask an admin." }, { status: 403 });
 
   let body: { chatId?: unknown; message?: unknown; page?: unknown };
   try {
@@ -97,7 +101,7 @@ export async function POST(request: NextRequest) {
   const system: Anthropic.TextBlockParam[] = [
     // The rules never change, so the API can cache them between questions.
     { type: "text", text: RULES, cache_control: { type: "ephemeral" } },
-    { type: "text", text: contextBlock({ userName, now: `${formatPacificDateTime(now.toISOString())}`, lastSync, page }) },
+    { type: "text", text: contextBlock({ userName, sections: sectionNames(sections), now: `${formatPacificDateTime(now.toISOString())}`, lastSync, page }) },
   ];
   const messages: Anthropic.MessageParam[] = [...earlier.map((m) => ({ role: m.role, content: m.content })), { role: "user", content: question }];
 
@@ -120,9 +124,9 @@ export async function POST(request: NextRequest) {
           client,
           model: MODEL,
           system,
-          tools: TOOLS,
+          tools: toolsFor(sections),
           messages,
-          runTool: (name, input) => runTool(name, input, { db, now }),
+          runTool: (name, input) => runTool(name, input, { db, now, sections }),
           toolStatus: TOOL_STATUS,
           onEvent: (e) => {
             if (e.type === "text") answer += e.delta;

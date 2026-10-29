@@ -6,7 +6,7 @@ import { Loading } from "@/components/loading";
 import { loadAccount } from "@/lib/activity/account";
 import { loadActivity } from "@/lib/activity/load";
 import { FLAG_LABELS } from "@/lib/activity/rigor";
-import { requireProfile } from "@/lib/auth";
+import { requireSection } from "@/lib/auth";
 import { cachedDealCompanies } from "@/lib/data/cached";
 import { readHubSpotOwners } from "@/lib/data/base";
 import { money } from "@/lib/format";
@@ -25,7 +25,7 @@ type Search = Promise<{ deal?: string }>;
 async function AllDeals() {
   // Per-request data: render at request time, never at build.
   await connection();
-  const me = await requireProfile();
+  const me = await requireSection("sales");
   const [{ deals, rigor }, companies, hubspotOwners] = await Promise.all([loadActivity(), cachedDealCompanies(), readHubSpotOwners()]);
   // Same rule as the database's can_override_deal: you own a deal if your
   // login email is the HubSpot owner's email.

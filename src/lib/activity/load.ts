@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { HUBSPOT_STAGE_KEYS, LATE_STAGES, STAGE_LABELS, TIMING_LABELS, type StageKey, type TimingStatus } from "@/lib/forecast/engine";
-import { readDeals, readReconnects, readStageHistory, requireMember } from "@/lib/data/base";
+import { requireSection } from "@/lib/auth";
+import { readDeals, readReconnects, readStageHistory } from "@/lib/data/base";
 import { cachedRpcAll, SYNCED } from "@/lib/data/cached";
 import { loadForecastView } from "@/lib/forecast/load";
 import { loadOwnerDirectory, ownerName as nameOf } from "@/lib/owners";
@@ -53,7 +54,7 @@ type SummaryRow = {
 
 /** Every live deal with its last touch, next step, timing and flags. */
 export const loadActivity = cache(async (now: Date = new Date()): Promise<{ deals: ActivityDeal[]; rigor: RigorSettings }> => {
-  await requireMember();
+  await requireSection("sales");
   const [deals, history, summary, view, rigor, directory, reconnects] = await Promise.all([
     readDeals(),
     readStageHistory(),

@@ -65,7 +65,7 @@ function sorted(list: Project[], sort: Sort): Project[] {
   return out;
 }
 
-export function DeliveryScreen({ projects, waiting, stages }: { projects: Project[]; waiting: Waiting[]; stages: Stage[] }) {
+export function DeliveryScreen({ projects, waiting, stages, canSeeSales }: { projects: Project[]; waiting: Waiting[]; stages: Stage[]; canSeeSales: boolean }) {
   const params = useSearchParams();
   const [f, setF] = useState<Filters>(() => readFilters(new URLSearchParams(params.toString())));
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
@@ -158,7 +158,7 @@ export function DeliveryScreen({ projects, waiting, stages }: { projects: Projec
       )}
 
       {f.view === "waiting" ? (
-        <WaitingList waiting={waiting} />
+        <WaitingList waiting={waiting} canSeeSales={canSeeSales} />
       ) : projects.length === 0 ? (
         <EmptyPipeline waiting={waiting.length} onWaiting={() => set({ view: "waiting" })} />
       ) : (
@@ -321,7 +321,7 @@ function List({ projects, onClear }: { projects: Project[]; onClear: () => void 
   );
 }
 
-function WaitingList({ waiting }: { waiting: Waiting[] }) {
+function WaitingList({ waiting, canSeeSales }: { waiting: Waiting[]; canSeeSales: boolean }) {
   if (!waiting.length) return <p className="notice notice-good">Every won deal has an onboarding deal.</p>;
   return (
     <>
@@ -346,9 +346,13 @@ function WaitingList({ waiting }: { waiting: Waiting[] }) {
             {waiting.map((w) => (
               <tr key={w.id}>
                 <td>
-                  <Link href={`/deals?deal=${w.id}`} className={styles.nameLink}>
-                    {w.name}
-                  </Link>
+                  {canSeeSales ? (
+                    <Link href={`/deals?deal=${w.id}`} className={styles.nameLink}>
+                      {w.name}
+                    </Link>
+                  ) : (
+                    w.name
+                  )}
                 </td>
                 <td>{w.owner ?? ""}</td>
                 <td>{w.wonAt ? shortDate(w.wonAt) : ""}</td>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import type { Section } from "@/lib/access";
 import { parseMarkdown, type Block, type Inline } from "@/lib/chat/markdown";
 import styles from "./chat.module.css";
 
@@ -15,8 +16,9 @@ type ChatListItem = { id: string; title: string; updated_at: string };
 
 const GENERAL_STARTERS = ["Who needs attention today?", "Who has the best conversion this month?", "How are we tracking against this month's target?", "Which open deals haven't been touched in over a week?"];
 const DEAL_STARTERS = ["What's going on with this deal?", "What should happen next on this deal?"];
+const DELIVERY_STARTERS = ["Which onboarding projects need attention?", "Which won deals are still waiting for an onboarding project?", "What is each delivery owner working on?"];
 
-export function ChatWidget() {
+export function ChatWidget({ sections }: { sections: Section[] }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const dealId = pathname === "/deals" && /^\d+$/.test(params.get("deal") ?? "") ? Number(params.get("deal")) : null;
@@ -162,7 +164,10 @@ export function ChatWidget() {
     }
   }
 
-  const starters = dealId ? [...DEAL_STARTERS, ...GENERAL_STARTERS.slice(0, 2)] : GENERAL_STARTERS;
+  // Questions from the sections this person sees; Delivery's on the Delivery tab.
+  const salesOnly = !sections.includes("delivery");
+  const deliveryFirst = !sections.includes("sales") || (!salesOnly && pathname.startsWith("/delivery"));
+  const starters = dealId ? [...DEAL_STARTERS, ...GENERAL_STARTERS.slice(0, 2)] : deliveryFirst ? DELIVERY_STARTERS : GENERAL_STARTERS;
   const closeOnPhone = () => {
     if (window.matchMedia("(max-width: 640px)").matches) setOpen(false);
   };
@@ -245,7 +250,7 @@ export function ChatWidget() {
             <div className={styles.body} ref={scroller} aria-live="polite">
               {messages.length === 0 && (
                 <div className={styles.empty}>
-                  <p className="muted">Ask about deals, reps, calls, the funnel or the forecast.{dealId ? " You can ask about the deal on screen." : ""}</p>
+                  <p className="muted">{!sections.includes("sales") ? "Ask about onboarding projects and won deals waiting for one." : salesOnly ? "Ask about deals, reps, calls, the funnel or the forecast." : "Ask about deals, reps, calls, the funnel, the forecast or onboarding projects."}{dealId ? " You can ask about the deal on screen." : ""}</p>
                   <div className={styles.starters}>
                     {starters.map((s) => (
                       <button key={s} type="button" className={styles.starter} onClick={() => ask(s)}>
