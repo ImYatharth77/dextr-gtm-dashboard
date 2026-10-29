@@ -3,6 +3,7 @@
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { landingPath, sectionsFor } from "@/lib/access";
 import { requireProfile } from "@/lib/auth";
 import { publicEnv } from "@/lib/env";
 import { newPasswordProblem } from "@/lib/password";
@@ -12,6 +13,12 @@ import { createClient } from "@/lib/supabase/server";
 export type FormState = { error?: string; message?: string; email?: string };
 
 const UNREACHABLE = "Couldn't reach the login service. Check your connection and try again.";
+
+/** Your own first page: Company for leadership, Sales home for reps, and so on. */
+async function myHome(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string> {
+  const { data } = await supabase.from("profiles").select("role, sections").eq("id", userId).maybeSingle();
+  return data ? landingPath(sectionsFor(data)) : "/";
+}
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -25,7 +32,7 @@ function isNetworkError(error: { name?: string; status?: number } | null | undef
 export async function logIn(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = field(formData, "email").trim().toLowerCase();
   const password = field(formData, "password");
-  const next = safeNext(field(formData, "next"));
+  const next = safeNext(field(formData, "next"), "");
 
   if (!email || !password) return { error: "Enter your email and password.", email };
 
@@ -42,7 +49,8 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
 
   // A starting password from an admin must be changed before anything else.
   if (data.user?.user_metadata?.must_change_password) redirect("/change-password");
-  redirect(next);
+  // A page they were sent from wins; the bare site address means their own first section.
+  redirect(next && next !== "/" ? next : await myHome(supabase, data.user.id));
 }
 
 // Changes your password, checking your current one first (the usual flow).
@@ -82,7 +90,7 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
   // Get a fresh login token so the "must change password" flag is cleared now.
   await supabase.auth.refreshSession();
 
-  redirect("/");
+  redirect(landingPath(sectionsFor(me)));
 }
 
 export async function logOut(): Promise<void> {

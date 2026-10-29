@@ -13,7 +13,7 @@ export type DeliveryData = { projects: Project[]; waiting: Waiting[]; stages: St
 
 /** Every onboarding project, the won deals waiting for one, and Home's summary. */
 export const loadDelivery = cache(async (now: Date = new Date()): Promise<DeliveryData> => {
-  await requireSection("delivery");
+  await requireSection("delivery", "company");
   const [onboarding, sales, stageRows, history, links, summary, directory] = await Promise.all([
     readOnboardingDeals(),
     readDeals(),

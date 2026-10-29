@@ -34,12 +34,17 @@ export type DealRow = {
   closed_lost_reason: string | null;
   /** HubSpot "Resurface after (days)", for Closed Lost deals. */
   resurface_after_days: number | null;
+  /** HubSpot Deal type: "newbusiness", "existingbusiness" (an upsell to a live customer) or blank. */
+  deal_type: string | null;
 };
 export type HistoryRow = { deal_id: number; stage_id: string; entered_at: string };
 export type ReconnectRow = { deal_id: number; lost_at: string; reconnected_by_name: string | null; reconnected_at: string };
 export type OverrideRow = { deal_id: number; set_by_name: string | null; set_at: string };
 export type TeamRow = { hubspot_owner_id: number; full_name: string; display_name: string; email: string | null; role: Role; ramp_start_month: string | null; email_check: boolean };
 export type HubSpotOwnerRow = { id: number; email: string | null; first_name: string | null; last_name: string | null; user_id: number | null };
+
+/** HubSpot's Deal type for an upsell to a live customer: expansion, not new sales. */
+export const EXPANSION = "existingbusiness";
 
 /** HubSpot's Sales Pipeline. Every sales number counts only its deals. */
 export const SALES_PIPELINE = "default";
@@ -49,7 +54,7 @@ export const ONBOARDING_PIPELINE = "2643252954";
 /** Every live (not deleted) sales deal. Onboarding deals are read by readOnboardingDeals. */
 export const readDeals = cache(async () => {
   await requireMember();
-  return cachedRows<DealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at, closed_lost_reason, resurface_after_days", ["id"], [["archived", false], ["pipeline_id", SALES_PIPELINE]]);
+  return cachedRows<DealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at, closed_lost_reason, resurface_after_days, deal_type", ["id"], [["archived", false], ["pipeline_id", SALES_PIPELINE]]);
 });
 
 export type OnboardingDealRow = {
@@ -81,6 +86,8 @@ export type CsDealRow = {
   name: string | null;
   stage_id: string | null;
   owner_id: number | null;
+  /** Current MRR, kept up to date by customer success. */
+  amount: number | null;
   created_at: string | null;
   cs_live_since: string | null;
   cs_review_status: string | null;
@@ -97,7 +104,7 @@ export const readCsDeals = cache(async () => {
   return cachedRows<CsDealRow>(
     SYNCED,
     "hubspot_deals",
-    "id, name, stage_id, owner_id, created_at, cs_live_since, cs_review_status, cs_review_asked_on, cs_testimonial_status, cs_testimonial_asked_on, cs_upsell_status, cs_upsell_asked_on",
+    "id, name, stage_id, owner_id, amount, created_at, cs_live_since, cs_review_status, cs_review_asked_on, cs_testimonial_status, cs_testimonial_asked_on, cs_upsell_status, cs_upsell_asked_on",
     ["id"],
     [["archived", false], ["pipeline_id", CS_PIPELINE]],
   );

@@ -6,7 +6,8 @@ describe("tools by section", () => {
     expect(toolsFor(["delivery"]).map((t) => t.name)).toEqual(["delivery"]);
     expect(toolsFor(["customers"]).map((t) => t.name)).toEqual(["customers"]);
     expect(toolsFor(["sales"]).map((t) => t.name)).not.toContain("delivery");
-    expect(toolsFor(["sales", "delivery", "customers"])).toHaveLength(TOOLS.length);
+    expect(toolsFor(["company"]).map((t) => t.name)).toEqual(["company"]);
+    expect(toolsFor(["company", "sales", "delivery", "customers"])).toHaveLength(TOOLS.length);
     expect(toolsFor([])).toEqual([]);
   });
   it("refuses a tool from a section the person can't see", async () => {

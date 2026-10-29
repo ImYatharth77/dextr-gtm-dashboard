@@ -13,7 +13,7 @@ export type CustomersData = { customers: Customer[]; waiting: Waiting[]; stages:
 
 /** Every customer, the onboarding deals waiting for a CS deal, and the counts. */
 export const loadCustomers = cache(async (now: Date = new Date()): Promise<CustomersData> => {
-  await requireSection("customers");
+  await requireSection("customers", "company");
   const [cs, onboarding, stageRows, history, links, directory] = await Promise.all([readCsDeals(), readOnboardingDeals(), readStages(), readStageHistory(), readDealLinks(), loadOwnerDirectory()]);
   const stages: Stage[] = stageRows.filter((s) => s.pipeline_id === CS_PIPELINE).map((s) => ({ id: s.id, label: s.label, order: s.display_order, closed: s.is_closed }));
   const { customers, waiting } = buildCustomers({

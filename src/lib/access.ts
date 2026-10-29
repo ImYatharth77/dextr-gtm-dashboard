@@ -1,7 +1,9 @@
 // The dashboard's sections and who sees which. Admins see every section;
 // everyone else sees the ones an admin ticked for them on Settings → Logins.
 
+// Company comes first: leadership lands on it.
 export const SECTIONS = [
+  { id: "company", label: "Company", home: "/company" },
   { id: "sales", label: "Sales", home: "/" },
   { id: "delivery", label: "Delivery", home: "/delivery" },
   { id: "customers", label: "Customers", home: "/customers" },

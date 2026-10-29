@@ -169,3 +169,7 @@ When an onboarding deal reaches Handed to CS, a third deal for the customer goes
 ## Who can read what
 
 Sections (Settings → Logins) are enforced in the database too, not just on screen: `supabase/migrations/20261029020000_section_policies.sql`, after `functions.sql` (it adds `has_section` and `has_any_section`). HubSpot and Aircall data and the team table need a login with any section, since every section shows deal history; forecast and Settings rules, Pushed / inactive overrides and reconnects need Sales. A login with no section reads nothing.
+
+## Company home
+
+The Company tab (`/company`) is leadership's home, and where anyone who sees Company lands after logging in. MRR is a deal's **Amount** (the monthly fee): **Live MRR** adds up the Amount on every CS deal that isn't Churned, so customer success keeps that Amount current. **Contracted, not live** is won new business whose customer has no CS deal yet. **Net new MRR** this month is new business won, plus expansion, minus the MRR of customers moved to Churned. An upsell to a live customer is its own sales deal with HubSpot's **Deal type** set to Existing business: it counts as expansion and stays out of the sales forecast and targets. Run `supabase/migrations/20261029030000_deal_type.sql` before deploying (the sync copies Deal type).

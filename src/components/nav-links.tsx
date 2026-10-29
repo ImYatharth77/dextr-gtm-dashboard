@@ -8,6 +8,7 @@ import styles from "./top-nav.module.css";
 // The main tabs, each in a section; people see the tabs for their sections.
 // Settings is a gear next to the account menu (SettingsLink).
 const LINKS: { href: string; label: string; section: Section }[] = [
+  { href: "/company", label: "Company", section: "company" },
   { href: "/", label: "Home", section: "sales" },
   { href: "/deals", label: "Deals", section: "sales" },
   { href: "/pipeline", label: "Pipeline", section: "sales" },

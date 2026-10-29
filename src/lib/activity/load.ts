@@ -54,7 +54,7 @@ type SummaryRow = {
 
 /** Every live deal with its last touch, next step, timing and flags. */
 export const loadActivity = cache(async (now: Date = new Date()): Promise<{ deals: ActivityDeal[]; rigor: RigorSettings }> => {
-  await requireSection("sales");
+  await requireSection("sales", "company");
   const [deals, history, summary, view, rigor, directory, reconnects] = await Promise.all([
     readDeals(),
     readStageHistory(),

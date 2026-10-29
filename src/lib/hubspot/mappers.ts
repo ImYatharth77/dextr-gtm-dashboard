@@ -52,6 +52,8 @@ export const PROPERTIES: Record<SyncedObject, string[]> = {
     "health",
     "latest_update",
     "links",
+    // New business or Existing business (an upsell to a live customer).
+    "dealtype",
     // CS deals (the Customers tab): the Customer success group.
     "cs_live_since",
     "cs_review_status",
@@ -253,6 +255,7 @@ export function mapDeal(o: HubSpotObject) {
     health: text(p.health),
     latest_update: text(p.latest_update),
     links: text(p.links),
+    deal_type: text(p.dealtype),
     cs_live_since: dateOnly(p.cs_live_since),
     cs_review_status: text(p.cs_review_status),
     cs_review_asked_on: dateOnly(p.cs_review_asked_on),

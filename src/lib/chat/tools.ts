@@ -13,6 +13,7 @@ import { dateSpan, monthName } from "@/lib/format";
 import { loadHome } from "@/lib/home/load";
 import { ASK_STATUS_LABELS, WARNING_LABELS as CUSTOMER_WARNING_LABELS } from "@/lib/customers/build";
 import { loadCustomers } from "@/lib/customers/load";
+import { loadCompany } from "@/lib/company/load";
 import { WARNING_LABELS } from "@/lib/delivery/build";
 import { loadDelivery } from "@/lib/delivery/load";
 import type { Section } from "@/lib/access";
@@ -133,6 +134,12 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: "company",
+    description:
+      "The whole company, as on Company home: live MRR (current customers' CS deal Amounts), contracted-not-live MRR (won new business with no live customer yet), this month's net new MRR (new + expansion − churned), this month's sales forecast against target (ACV), how many deals and customers are at each step from pipeline to live, the hand-offs nobody has picked up, and what needs attention in each team. Use for MRR, growth, churn and cross-team questions.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
     name: "data_checks",
     description: "Whether data is reaching HubSpot: calls in Aircall but missing from HubSpot today, and people with open deals but no emails sent outside Dextr in the last 3 working days (received and internal emails don't count).",
     input_schema: { type: "object", properties: {} },
@@ -150,6 +157,7 @@ const TOOL_SECTION: Record<string, Section> = {
   data_checks: "sales",
   delivery: "delivery",
   customers: "customers",
+  company: "company",
 };
 
 /** The tools for these sections. */
@@ -168,6 +176,7 @@ export const TOOL_STATUS: Record<string, string> = {
   person_activity: "Looking at their activity",
   delivery: "Checking onboarding",
   customers: "Checking customers",
+  company: "Checking the company's numbers",
 };
 
 type Input = Record<string, unknown>;
@@ -195,6 +204,8 @@ export async function runTool(name: string, input: Input, ctx: { db: SupabaseCli
         return await delivery(input, ctx.now);
       case "customers":
         return await customers(input, ctx.now);
+      case "company":
+        return await company(ctx.now);
       case "data_checks": {
         const c = await loadDataChecks(ctx.now);
         return { problems: dataCheckSentences(c), aircall_connected: c.aircallConnected, calls_today: c.calls, emails_last_3_working_days: c.emails };
@@ -442,5 +453,26 @@ async function customers(input: Input, now: Date) {
       link: c.companyId ? `/customers?company=${c.companyId}` : "/customers",
     })),
     handed_to_cs_waiting_for_cs_deal: waiting.map((w) => ({ name: w.name, delivered_by: w.deliveryOwner, handed_to_cs: w.handedAt ? pacificDateKey(w.handedAt) : null, days_waiting: w.daysSinceHanded })),
+  };
+}
+
+async function company(now: Date) {
+  const { month, money: m, lifecycle, gaps, attention } = await loadCompany(now);
+  return {
+    month,
+    definitions: "MRR is a deal's Amount (monthly fee). Live MRR: CS deals not Churned. Contracted not live: won new-business sales deals with no live customer yet. Net new: new business won this month + expansion (Deal type Existing business) − MRR of customers churned this month. Forecast and target are ACV.",
+    live_mrr: m.liveMrr,
+    live_customers: m.liveCustomers,
+    live_customers_without_amount: m.liveWithoutAmount,
+    contracted_not_live_mrr: m.contractedMrr,
+    contracted_won_deals: m.contractedDeals,
+    contracted_without_amount: m.contractedWithoutAmount,
+    net_new_mrr_this_month: { new: m.netNew.newMrr, expansion: m.netNew.expansionMrr, churned: m.netNew.churnedMrr, net: m.netNew.net, new_deals: m.netNew.newDeals, expansion_deals: m.netNew.expansionDeals, churned_customers: m.netNew.churnedCustomers },
+    forecast_acv_this_month: m.forecast,
+    lifecycle: lifecycle.map((s) => ({ step: s.label, team: s.team, count: s.count, mrr: s.mrr })),
+    won_without_onboarding_deal: gaps.wonWaiting.map((w) => ({ name: w.name, sold_by: w.owner, days_since_won: w.daysSinceWon })),
+    handed_to_cs_without_cs_deal: gaps.handedWaiting.map((w) => ({ name: w.name, delivered_by: w.deliveryOwner, days_since_handed: w.daysSinceHanded })),
+    needs_attention: attention.map((a) => ({ team: a.team, name: a.name, owner: a.owner, why: a.issues })),
+    link: "/company",
   };
 }

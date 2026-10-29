@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { requireSection } from "@/lib/auth";
-import { readDeals, readOverrides, readStageHistory, readTeam, requireMember } from "@/lib/data/base";
+import { EXPANSION, readDeals, readOverrides, readStageHistory, readTeam, requireMember } from "@/lib/data/base";
 import { cachedSetting } from "@/lib/data/cached";
 import { pacificDateKey, pacificMonthKey } from "@/lib/time/pacific";
 import {
@@ -44,7 +44,7 @@ export const loadMembers = cache(async (): Promise<(Member & { displayName: stri
 
 /** Every live deal in the Sales Pipeline, as forecast inputs. */
 export const loadForecastDeals = cache(async (): Promise<ForecastDeal[]> => {
-  await requireSection("sales");
+  await requireSection("sales", "company");
   const [deals, history, overrides] = await Promise.all([readDeals(), readStageHistory(), readOverrides()]);
   const pushed = new Set(overrides.map((o) => o.deal_id));
 
@@ -60,6 +60,7 @@ export const loadForecastDeals = cache(async (): Promise<ForecastDeal[]> => {
   for (const d of deals) {
     const stage = d.stage_id ? HUBSPOT_STAGE_KEYS[d.stage_id] : undefined;
     if (!stage) continue; // a stage outside the Sales Pipeline
+    if (d.deal_type === EXPANSION) continue; // upsells count on Company home, not in the forecast or targets
     const entered = lastEntry.get(`${d.id}:${d.stage_id}`);
     const closed = lastEntry.get(`${d.id}:closedwon`);
     out.push({
@@ -89,7 +90,7 @@ export type ForecastView = {
 
 /** The forecast plus the names a screen needs to show it. */
 export const loadForecastView = cache(async (now: Date = new Date()): Promise<ForecastView> => {
-  await requireSection("sales");
+  await requireSection("sales", "company");
   const [deals, members, settings, overrideRows] = await Promise.all([loadForecastDeals(), loadMembers(), loadSettings(), readOverrides()]);
   return {
     forecast: forecastMonth(deals, members, { asOf: pacificDateKey(now), month: pacificMonthKey(now) }, settings),

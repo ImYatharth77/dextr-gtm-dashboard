@@ -18,8 +18,9 @@ const GENERAL_STARTERS = ["Who needs attention today?", "Who has the best conver
 const DEAL_STARTERS = ["What's going on with this deal?", "What should happen next on this deal?"];
 const DELIVERY_STARTERS = ["Which onboarding projects need attention?", "Which won deals are still waiting for an onboarding project?", "What is each delivery owner working on?"];
 const CUSTOMER_STARTERS = ["Which customers need attention?", "Who hasn't been asked for a review yet?", "Which asks need a follow-up?"];
-const STARTERS: Record<Section, string[]> = { sales: GENERAL_STARTERS, delivery: DELIVERY_STARTERS, customers: CUSTOMER_STARTERS };
-const TOPICS: Record<Section, string[]> = { sales: ["deals", "reps", "calls", "the funnel", "the forecast"], delivery: ["onboarding projects"], customers: ["customers and their asks"] };
+const COMPANY_STARTERS = ["What's our live MRR?", "What's our net new MRR this month?", "Which hand-offs are stuck?"];
+const STARTERS: Record<Section, string[]> = { company: COMPANY_STARTERS, sales: GENERAL_STARTERS, delivery: DELIVERY_STARTERS, customers: CUSTOMER_STARTERS };
+const TOPICS: Record<Section, string[]> = { company: ["MRR and growth"], sales: ["deals", "reps", "calls", "the funnel", "the forecast"], delivery: ["onboarding projects"], customers: ["customers and their asks"] };
 
 export function ChatWidget({ sections }: { sections: Section[] }) {
   const pathname = usePathname();
@@ -168,7 +169,7 @@ export function ChatWidget({ sections }: { sections: Section[] }) {
   }
 
   // Questions from the section on screen, else the first one this person sees.
-  const onScreen: Section = pathname.startsWith("/delivery") ? "delivery" : pathname.startsWith("/customers") ? "customers" : "sales";
+  const onScreen: Section = pathname.startsWith("/company") ? "company" : pathname.startsWith("/delivery") ? "delivery" : pathname.startsWith("/customers") ? "customers" : "sales";
   const starterSection = sections.includes(onScreen) ? onScreen : sections[0];
   const starters = dealId ? [...DEAL_STARTERS, ...GENERAL_STARTERS.slice(0, 2)] : STARTERS[starterSection];
   const topics = sections.flatMap((s) => TOPICS[s]);

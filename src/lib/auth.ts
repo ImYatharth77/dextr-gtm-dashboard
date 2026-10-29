@@ -49,11 +49,11 @@ export async function mySections(): Promise<Section[]> {
   return sectionsFor(await requireProfile());
 }
 
-/** Sends the visitor to their own first page unless they see this section. */
-export async function requireSection(section: Section): Promise<Profile> {
+/** Sends the visitor to their own first page unless they see one of these sections. */
+export async function requireSection(...allowed: Section[]): Promise<Profile> {
   const profile = await requireProfile();
   const sections = sectionsFor(profile);
-  if (!sections.includes(section)) redirect(landingPath(sections));
+  if (!allowed.some((s) => sections.includes(s))) redirect(landingPath(sections));
   return profile;
 }
 
