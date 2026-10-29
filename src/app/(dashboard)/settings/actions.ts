@@ -137,6 +137,24 @@ export async function resetPassword(_prev: InviteState, formData: FormData): Pro
   return { message: `Password reset for ${existing.user?.email ?? "them"}. Send it to them privately; they'll choose their own at their next login.` };
 }
 
+// Admin only: deletes someone's login for good. Their profile and chat
+// history go with it; anything they changed keeps the change but loses their
+// name. Not your own: that could leave nobody able to manage logins.
+export async function deleteLogin(_prev: InviteState, formData: FormData): Promise<InviteState> {
+  const me = await requireAdmin();
+  const userId = field(formData, "user_id");
+  if (!/^[0-9a-f-]{36}$/.test(userId)) return inviteFailed("Unknown person.");
+  if (userId === me.id) return inviteFailed("You can't delete your own login. Ask another admin.");
+
+  const admin = createAdminClient();
+  const { data: existing, error: readError } = await admin.auth.admin.getUserById(userId);
+  if (readError || !existing.user) return inviteFailed(`Couldn't find that login: ${readError?.message ?? "not found"}`);
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) return inviteFailed(`Couldn't delete it: ${error.message}`);
+  refresh();
+  return { message: `Deleted ${existing.user.email ?? "the login"}. They're logged out and can't log in again.` };
+}
+
 // Admin only: saves one tab of Settings (the team list, or the forecast
 // rules). Writes go through the admin's own login, so the database's
 // admin-only rules apply as well as this check.

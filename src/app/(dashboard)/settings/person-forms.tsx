@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { ASSIGNABLE, type Section } from "@/lib/access";
 import { MIN_PASSWORD_LENGTH, generatePassword } from "@/lib/password";
-import { addPerson, resetPassword, setRole, setSections, type InviteState } from "./actions";
+import { addPerson, deleteLogin, resetPassword, setRole, setSections, type InviteState } from "./actions";
 
 function PasswordField({ id, label }: { id: string; label: string }) {
   const [value, setValue] = useState("");
@@ -138,6 +138,28 @@ export function ResetPasswordButton({ userId, email }: { userId: string; email: 
       )}
       <Result state={state} />
     </div>
+  );
+}
+
+/** An admin's button to delete someone else's login, after a confirm. */
+export function DeleteLoginButton({ userId, email }: { userId: string; email: string }) {
+  const [state, action, pending] = useActionState<InviteState, FormData>(deleteLogin, {});
+  return (
+    <form
+      action={action}
+      noValidate
+      aria-label={`Delete ${email}`}
+      style={{ display: "flex", flexDirection: "column", gap: 4 }}
+      onSubmit={(e) => {
+        if (!window.confirm(`Delete ${email}'s login? They're logged out straight away and can't log in again. This can't be undone; you'd have to add them again.`)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name="user_id" value={userId} />
+      <button type="submit" className="btn-link" style={{ minHeight: 32, padding: 0, textAlign: "left", color: "var(--bad)" }} disabled={pending}>
+        {pending ? "Deleting…" : "Delete login"}
+      </button>
+      <Result state={state} />
+    </form>
   );
 }
 

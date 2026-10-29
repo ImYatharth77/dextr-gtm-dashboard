@@ -12,7 +12,7 @@ import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "
 import { GMAIL_WINDOW_DAYS } from "@/lib/data-checks";
 import { canViewLogs } from "@/lib/logs";
 import { lastSyncedAt } from "@/lib/sync/status";
-import { AddPersonForm, ResetPasswordButton, RoleForm, SectionsForm } from "./person-forms";
+import { AddPersonForm, DeleteLoginButton, ResetPasswordButton, RoleForm, SectionsForm } from "./person-forms";
 import { RulesForm, TeamForm, type TeamRow } from "./settings-form";
 import { SELLER_ROLES } from "@/lib/settings-form";
 import { Loading } from "@/components/loading";
@@ -134,7 +134,7 @@ async function Logins({ people }: { people: Profile[] }) {
           <AddPersonForm />
         </div>
       ) : (
-        <p className="muted">Only admins can add people or reset passwords.</p>
+        <p className="muted">Only admins can add people, reset passwords or delete logins.</p>
       )}
 
       <div className="section card">
@@ -148,6 +148,7 @@ async function Logins({ people }: { people: Profile[] }) {
                 <th>Access</th>
                 <th>Sees</th>
                 {me.role === "admin" && <th>Password</th>}
+                {me.role === "admin" && <th>Delete</th>}
               </tr>
             </thead>
             <tbody>
@@ -168,6 +169,7 @@ async function Logins({ people }: { people: Profile[] }) {
                   {me.role === "admin" && (
                     <td>{p.id === me.id ? <span className="muted small">Use Change your password</span> : <ResetPasswordButton userId={p.id} email={p.email} />}</td>
                   )}
+                  {me.role === "admin" && <td>{p.id === me.id ? <span className="muted small">That&apos;s you</span> : <DeleteLoginButton userId={p.id} email={p.email} />}</td>}
                 </tr>
               ))}
             </tbody>
