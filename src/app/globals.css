@@ -759,29 +759,35 @@ main section {
   }
 }
 
-/* The top bar's sync button: when data last synced, and click to refresh. */
+/* The top bar's sync button: a quiet icon and time ("3:45 AM"). Hover for
+   the full stamp; click to refresh. */
 .sync-button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--input-line);
+  padding: 0 10px;
+  border: none;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink-2);
+  background: none;
+  color: var(--muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    border-color 150ms var(--ease),
+    background-color 150ms var(--ease),
     color 150ms var(--ease);
 }
 .sync-button:hover:not(:disabled) {
-  border-color: var(--ink);
+  background: rgba(9, 24, 47, 0.05);
   color: var(--ink);
+}
+.sync-button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
 }
 .sync-button:disabled {
   cursor: progress;
@@ -789,21 +795,13 @@ main section {
 .sync-button svg {
   color: var(--teal);
 }
+.sync-stale,
 .sync-stale svg {
   color: var(--orange);
 }
-.sync-label-short {
-  display: none;
-}
 @media (max-width: 760px) {
   .sync-button {
-    padding: 0 12px;
-  }
-  .sync-label {
-    display: none;
-  }
-  .sync-label-short {
-    display: inline;
+    padding: 0 8px;
   }
 }
 

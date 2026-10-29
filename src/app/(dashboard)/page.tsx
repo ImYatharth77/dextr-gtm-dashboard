@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Home" };
 // and what needs attention in each team.
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const TEAM_LABELS: Record<Team, string> = { sales: "GTM", delivery: "Onboarding", customers: "Customer success" };
+const TEAM_LABELS: Record<Team, string> = { sales: "GTM", delivery: "Onboarding", customers: "Customer Success" };
 
 /** Where a lifecycle step opens, for people who see that section. */
 const STEP_LINKS: Record<string, { section: Section; href: string }> = {
@@ -90,7 +90,7 @@ async function Content() {
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <h1>Home</h1>
           <InfoTip>
-            <span>MRR is a deal&apos;s Amount, the monthly fee. Live MRR adds up the Amount on every CS deal that isn&apos;t Churned, so customer success keeps it current (an upsell changes it).</span>
+            <span>MRR is a deal&apos;s Amount, the monthly fee. Live MRR adds up the Amount on every CS deal that isn&apos;t Churned, so Customer Success keeps it current (an upsell changes it).</span>
             <span>Contracted, not live: won sales deals (new business) whose customer has no CS deal yet, found through the onboarding deal or the company they share.</span>
             <span>
               Net new MRR this month: new business won, plus expansion (sales deals with Deal type Existing business), minus the MRR of customers moved to Churned. Expansion deals stay out of the sales forecast and targets. Months and days are Pacific.

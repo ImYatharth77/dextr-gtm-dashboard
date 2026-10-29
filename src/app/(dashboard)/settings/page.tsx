@@ -128,7 +128,7 @@ async function Logins({ people }: { people: Profile[] }) {
           <p className="muted">
             Set a starting password and send it to them privately, for example on Slack. No email is sent. They choose
             their own password the first time they log in. Admins see everything, Home included, and can change Settings and logins;
-            members see only the parts you tick (GTM, Onboarding, Customer success).
+            members see only the parts you tick (GTM, Onboarding, Customer Success).
           </p>
           <AddPersonForm />
         </div>

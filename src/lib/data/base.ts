@@ -78,7 +78,7 @@ export const readOnboardingDeals = cache(async () => {
   return cachedRows<OnboardingDealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, delivery_owner_id, amount, created_at, start_date, target_date, completed_date, health, latest_update", ["id"], [["archived", false], ["pipeline_id", ONBOARDING_PIPELINE]]);
 });
 
-/** The CS Pipeline: one deal per live customer, for Customer success. */
+/** The CS Pipeline: one deal per live customer, for Customer Success. */
 export const CS_PIPELINE = "2660655830";
 
 export type CsDealRow = {

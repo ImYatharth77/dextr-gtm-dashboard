@@ -11,8 +11,8 @@ export default function AuthLayout({ children }: Readonly<{ children: React.Reac
             <DextrMark size={20} />
           </span>
           <span>
-            <span className={styles.title}>Dextr GTM</span>
-            <span className={styles.subtitle}>Sales dashboard</span>
+            <span className={styles.title}>Dextr AI</span>
+            <span className={styles.subtitle}>Company dashboard</span>
           </span>
         </div>
         {children}

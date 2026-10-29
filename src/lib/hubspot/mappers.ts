@@ -54,7 +54,7 @@ export const PROPERTIES: Record<SyncedObject, string[]> = {
     "links",
     // New business or Existing business (an upsell to a live customer).
     "dealtype",
-    // CS deals (the Customers tab): the Customer success group.
+    // CS deals (the Customers tab): the Customer Success group.
     "cs_live_since",
     "cs_review_status",
     "cs_review_asked_on",

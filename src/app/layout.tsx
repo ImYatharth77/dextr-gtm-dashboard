@@ -16,7 +16,7 @@ const hostGrotesk = Host_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Dextr GTM", template: "%s, Dextr GTM" },
+  title: { default: "Dextr AI", template: "%s, Dextr AI" },
   description: "Dextr sales dashboard",
   // Internal tool: keep it out of search engines.
   robots: { index: false, follow: false },

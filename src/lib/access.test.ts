@@ -30,15 +30,15 @@ describe("parseSections", () => {
   it("keeps tickable sections once, in order", () => {
     expect(parseSections(["delivery", "sales", "delivery", "admin", "company", 3])).toEqual(["sales", "delivery"]);
   });
-  it("offers GTM, Onboarding and Customer success to tick", () => {
-    expect(ASSIGNABLE.map((s) => s.label)).toEqual(["GTM", "Onboarding", "Customer success"]);
+  it("offers GTM, Onboarding and Customer Success to tick", () => {
+    expect(ASSIGNABLE.map((s) => s.label)).toEqual(["GTM", "Onboarding", "Customer Success"]);
   });
 });
 
 describe("sectionNames", () => {
   it("reads naturally", () => {
     expect(sectionNames(["sales", "delivery"])).toBe("GTM and Onboarding");
-    expect(sectionNames(["sales", "delivery", "customers"])).toBe("GTM, Onboarding and Customer success");
+    expect(sectionNames(["sales", "delivery", "customers"])).toBe("GTM, Onboarding and Customer Success");
     expect(sectionNames(["delivery"])).toBe("Onboarding");
     expect(sectionNames([])).toBe("Nothing yet");
   });

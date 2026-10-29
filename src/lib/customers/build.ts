@@ -2,7 +2,7 @@
 // unit-tested (build.test.ts); lib/customers/load.ts does the reading.
 //
 // A customer is a deal in HubSpot's CS Pipeline (Active, At risk, Churned),
-// one per live customer. Customer success works through a checklist of asks
+// one per live customer. Customer Success works through a checklist of asks
 // (review, testimonial, upsell), each a status and the date it was asked.
 // A customer is linked to the onboarding deal it came from: directly (a
 // deal-to-deal link in HubSpot), or else through a company they share.

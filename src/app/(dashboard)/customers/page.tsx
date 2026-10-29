@@ -7,11 +7,11 @@ import { mySections } from "@/lib/auth";
 import { loadCustomers } from "@/lib/customers/load";
 import { CustomersScreen } from "./customers-screen";
 
-export const metadata: Metadata = { title: "Customer success" };
+export const metadata: Metadata = { title: "Customer Success" };
 
 type Search = Promise<{ company?: string }>;
 
-// Customer success: every deal in the CS Pipeline with its checklist of asks.
+// Customer Success: every deal in the CS Pipeline with its checklist of asks.
 async function AllCustomers() {
   // Per-request data: render at request time, never at build.
   await connection();

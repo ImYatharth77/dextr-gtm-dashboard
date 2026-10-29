@@ -122,7 +122,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "customers",
     description:
-      "Customers, as on the Customer success screen: each live customer in HubSpot's CS Pipeline (Active, At risk, Churned) with its owner, live-since date, the onboarding deal it came from, its asks (review, testimonial, upsell: Not yet, Asked, Done or Declined, with the date asked), warnings and a link; counts by stage and by ask; and the onboarding deals handed to CS with no CS deal yet. Use for customer success questions: who is at risk, who hasn't been asked for a review, testimonial or upsell yet, whose ask needs a follow-up.",
+      "Customers, as on the Customer Success screen: each live customer in HubSpot's CS Pipeline (Active, At risk, Churned) with its owner, live-since date, the onboarding deal it came from, its asks (review, testimonial, upsell: Not yet, Asked, Done or Declined, with the date asked), warnings and a link; counts by stage and by ask; and the onboarding deals handed to CS with no CS deal yet. Use for customer success questions: who is at risk, who hasn't been asked for a review, testimonial or upsell yet, whose ask needs a follow-up.",
     input_schema: {
       type: "object",
       properties: {

@@ -29,10 +29,10 @@ async function syncOne(path: string): Promise<Result> {
 }
 
 /**
- * One button that says when data last synced ("Synced 2:00 PM PT") and pulls the
+ * One small button that says when data last synced ("3:45 AM") and pulls the
  * latest from HubSpot and Aircall when clicked. The result shows as a toast.
  */
-export function SyncButton({ label, shortLabel, detail, stale }: { label: string; shortLabel: string; detail: string; stale: boolean }) {
+export function SyncButton({ label, detail, stale }: { label: string; detail: string; stale: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -65,10 +65,7 @@ export function SyncButton({ label, shortLabel, detail, stale }: { label: string
     <>
       <button type="button" className={stale ? "sync-button sync-stale" : "sync-button"} onClick={refreshNow} disabled={busy} title={`${detail} Click to refresh now.`}>
         <RefreshIcon spinning={busy} />
-        <span className="sync-label">{busy ? "Refreshing…" : label}</span>
-        <span className="sync-label-short" aria-hidden="true">
-          {busy ? "…" : shortLabel}
-        </span>
+        <span aria-hidden="true">{busy ? "Syncing…" : label}</span>
         <span className="sr-only">{`${detail} Refresh now.`}</span>
       </button>
       <div className="toast-region" role="status" aria-live="polite">

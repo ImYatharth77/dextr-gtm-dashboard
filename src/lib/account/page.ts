@@ -20,7 +20,7 @@ export type AccountPage = {
   contacts: { name: string; jobTitle: string | null; email: string | null }[];
   deals: LifecycleDeal[];
   status: ReturnType<typeof currentStatus>;
-  /** The company's CS deals as on Customer success, with their asks and warnings (empty without that section). */
+  /** The company's CS deals as on Customer Success, with their asks and warnings (empty without that section). */
   cs: Customer[];
   timeline: TimelineItem[];
   timelineCapped: boolean;
@@ -33,7 +33,7 @@ type HistRow = { deal_id: number; stage_id: string; entered_at: string; updated_
 /**
  * One company with its deals and everything logged on them, or null if it
  * isn't in the dashboard. Only the deals in this person's sections count:
- * GTM sees sales deals, Onboarding onboarding deals, Customer success CS
+ * GTM sees sales deals, Onboarding onboarding deals, Customer Success CS
  * deals, and admins all of them, with one timeline covering what they see.
  */
 export async function loadAccountPage(db: SupabaseClient, companyId: number, now: Date = new Date()): Promise<AccountPage | null> {

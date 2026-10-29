@@ -7,7 +7,7 @@ import { lastSyncedAt } from "@/lib/sync/status";
 import { formatPacificDateTime, formatPacificStamp, pacificDateKey } from "@/lib/time/pacific";
 import { AccountMenu } from "./account-menu";
 import { HeaderShell } from "./header-shell";
-import { BrandLockup, DextrMark } from "./logo";
+import { DextrLogo, DextrMark } from "./logo";
 import { NavLinks, SettingsLink } from "./nav-links";
 import { SyncButton } from "./sync-button";
 import styles from "./top-nav.module.css";
@@ -25,14 +25,13 @@ async function Sync() {
     failed = true;
   }
   const now = new Date();
-  const time = at ? formatPacificStamp(at).split(", ")[0].replace(" PT", "") : null; // "2:00 PM"
+  // Just the time ("3:45 AM"), or the day if it wasn't today; the tooltip has the rest, in PT.
   const sameDay = at ? pacificDateKey(at) === pacificDateKey(now) : false;
-  // Times say PT, so nobody reads them in their own time zone.
-  const label = failed ? "Sync status unavailable" : !at ? "Not synced yet" : sameDay ? `Synced ${time} PT` : `Synced ${formatPacificDateTime(at)} PT`;
+  const label = failed || !at ? "Sync" : sameDay ? formatPacificStamp(at).split(" PT")[0] : formatPacificDateTime(at).split(",")[0];
   const detail = failed ? "Couldn't read when data last synced." : `${at ? `Last synced ${formatPacificStamp(at)}` : "Not synced yet"}. All times Pacific.`;
   // Syncs run every 15 minutes; older than 45 minutes means something is wrong.
   const stale = failed || !at || now.getTime() - Date.parse(at) > 45 * 60_000;
-  return <SyncButton label={label} shortLabel={failed || !at ? "Sync" : sameDay ? `${time} PT` : "Sync"} detail={detail} stale={stale} />;
+  return <SyncButton label={label} detail={detail} stale={stale} />;
 }
 
 function initials(name: string): string {
@@ -51,7 +50,7 @@ async function Account() {
   return <AccountMenu name={name} email={profile.email} initials={initials(name)} isAdmin={profile.role === "admin"} logs={{ show: logs, dbShare }} />;
 }
 
-// Account search, for anyone who sees GTM, Onboarding or Customer success.
+// Account search, for anyone who sees GTM, Onboarding or Customer Success.
 async function Search() {
   const sections = await mySections();
   if (!sections.some((s) => s === "sales" || s === "delivery" || s === "customers")) return null;
@@ -88,13 +87,12 @@ export function TopNav() {
   return (
     <HeaderShell>
       <nav aria-label="Main" className={styles.nav}>
-        <Link href="/" className={styles.brand} aria-label="Dextr GTM home">
+        <Link href="/" className={styles.brand} aria-label="Dextr AI home">
           <span className={styles.brandFull}>
-            <BrandLockup height={17} />
+            <DextrLogo height={17} />
           </span>
           <span className={styles.brandMark}>
             <DextrMark size={20} />
-            <span>GTM</span>
           </span>
         </Link>
         <Suspense fallback={null}>
@@ -104,7 +102,7 @@ export function TopNav() {
           <Suspense fallback={null}>
             <Search />
           </Suspense>
-          <Suspense fallback={<span className={`sync-button ${styles.placeholder}`}>Syncing…</span>}>
+          <Suspense fallback={<span className={`sync-button ${styles.placeholder}`}>Sync</span>}>
             <Sync />
           </Suspense>
           <SettingsLink />

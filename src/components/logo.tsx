@@ -25,14 +25,3 @@ export function DextrLogo({ height = 20 }: { height?: number }) {
     </svg>
   );
 }
-
-/** "Dextr AI | GTM": the company logo with the dashboard's name beside it. */
-export function BrandLockup({ height = 18 }: { height?: number }) {
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 10, color: "var(--ink)" }}>
-      <DextrLogo height={height} />
-      <span aria-hidden="true" style={{ width: 1, height: height + 4, background: "var(--line)" }} />
-      <span style={{ fontFamily: "var(--font-display)", fontWeight: 500, fontSize: height * 0.95, letterSpacing: "-0.01em" }}>GTM</span>
-    </span>
-  );
-}

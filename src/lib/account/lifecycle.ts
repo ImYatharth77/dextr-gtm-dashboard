@@ -6,7 +6,7 @@ import type { TimelineItem } from "@/lib/activity/account";
 
 export type DealKind = "sales" | "onboarding" | "cs";
 
-export const KIND_LABELS: Record<DealKind, string> = { sales: "Sales", onboarding: "Onboarding", cs: "Customer success" };
+export const KIND_LABELS: Record<DealKind, string> = { sales: "Sales", onboarding: "Onboarding", cs: "Customer Success" };
 /** How a stage change names the deal that moved, when a timeline has several. */
 export const KIND_DEAL_LABELS: Record<DealKind, string> = { sales: "sales deal", onboarding: "onboarding deal", cs: "CS deal" };
 

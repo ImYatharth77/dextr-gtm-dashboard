@@ -110,11 +110,11 @@ export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: 
     <section className="section" style={{ gap: 16 }}>
       <div className={delivery.head}>
         <div className={delivery.titleRow}>
-          <h1>Customer success</h1>
+          <h1>Customer Success</h1>
           <InfoTip>
             <span>Every deal in HubSpot&apos;s CS Pipeline, one per live customer. Each is linked to the onboarding deal it came from: directly in HubSpot, or else through the company they share.</span>
             <span>
-              Customer success works through a checklist of asks: review, testimonial and upsell. Each has a status (Not yet, Asked, Done or Declined) and the date it was asked, set on the CS deal in HubSpot. A blank status counts as Not yet.
+              Customer Success works through a checklist of asks: review, testimonial and upsell. Each has a status (Not yet, Asked, Done or Declined) and the date it was asked, set on the CS deal in HubSpot. A blank status counts as Not yet.
             </span>
             <span>A customer needs attention when it&apos;s At risk, an ask has been waiting for an answer for over {FOLLOW_UP_DAYS} days, or it has no owner. Churned customers are never flagged. Days count on Pacific time.</span>
           </InfoTip>
@@ -252,7 +252,7 @@ function WaitingList({ waiting, canSeeDelivery }: { waiting: Waiting[]; canSeeDe
   return (
     <>
       <p className={delivery.hint}>
-        To start one: in HubSpot, create a deal in the CS Pipeline for the customer, set its Deal owner and Live since, and link it to the onboarding deal (and the same company and contacts). It moves to Customer success after the next sync.
+        To start one: in HubSpot, create a deal in the CS Pipeline for the customer, set its Deal owner and Live since, and link it to the onboarding deal (and the same company and contacts). It moves to Customer Success after the next sync.
       </p>
       <div className="table-scroll">
         <table>

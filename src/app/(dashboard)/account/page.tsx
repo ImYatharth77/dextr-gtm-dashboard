@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Account" };
 type Search = Promise<{ company?: string }>;
 
 // One account (?company=ID): the company's deals across GTM, Onboarding and
-// Customer success, and one timeline covering them. Each person sees only
+// Customer Success, and one timeline covering them. Each person sees only
 // the deals in their own sections; admins see everything.
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
