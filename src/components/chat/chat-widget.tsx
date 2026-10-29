@@ -169,7 +169,7 @@ export function ChatWidget({ sections }: { sections: Section[] }) {
   }
 
   // Questions from the section on screen, else the first one this person sees.
-  const onScreen: Section = pathname.startsWith("/company") ? "company" : pathname.startsWith("/delivery") ? "delivery" : pathname.startsWith("/customers") ? "customers" : "sales";
+  const onScreen: Section = pathname === "/" ? "company" : pathname.startsWith("/onboarding") ? "delivery" : pathname.startsWith("/customers") ? "customers" : "sales";
   const starterSection = sections.includes(onScreen) ? onScreen : sections[0];
   const starters = dealId ? [...DEAL_STARTERS, ...GENERAL_STARTERS.slice(0, 2)] : STARTERS[starterSection];
   const topics = sections.flatMap((s) => TOPICS[s]);

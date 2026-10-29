@@ -109,7 +109,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "delivery",
     description:
-      "Onboarding projects, as on the Delivery screen: each property in HubSpot's Onboarding Pipeline with its stage, delivery owner, days in stage, days since the sales deal was won, days since last touch, target date, health, latest update, warnings and a link; how many are in each stage; and the won sales deals with no onboarding deal yet. Use for 'where is X at', 'what is <delivery person> working on', go-live and onboarding questions.",
+      "Onboarding projects, as on the Onboarding screen: each property in HubSpot's Onboarding Pipeline with its stage, delivery owner, days in stage, days since the sales deal was won, days since last touch, target date, health, latest update, warnings and a link; how many are in each stage; and the won sales deals with no onboarding deal yet. Use for 'where is X at', 'what is <delivery person> working on', go-live and onboarding questions.",
     input_schema: {
       type: "object",
       properties: {
@@ -122,7 +122,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "customers",
     description:
-      "Customers, as on the Customers screen: each live customer in HubSpot's CS Pipeline (Active, At risk, Churned) with its owner, live-since date, the onboarding deal it came from, its asks (review, testimonial, upsell: Not yet, Asked, Done or Declined, with the date asked), warnings and a link; counts by stage and by ask; and the onboarding deals handed to CS with no CS deal yet. Use for customer success questions: who is at risk, who hasn't been asked for a review, testimonial or upsell yet, whose ask needs a follow-up.",
+      "Customers, as on the Customer success screen: each live customer in HubSpot's CS Pipeline (Active, At risk, Churned) with its owner, live-since date, the onboarding deal it came from, its asks (review, testimonial, upsell: Not yet, Asked, Done or Declined, with the date asked), warnings and a link; counts by stage and by ask; and the onboarding deals handed to CS with no CS deal yet. Use for customer success questions: who is at risk, who hasn't been asked for a review, testimonial or upsell yet, whose ask needs a follow-up.",
     input_schema: {
       type: "object",
       properties: {
@@ -136,7 +136,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "company",
     description:
-      "The whole company, as on Company home: live MRR (current customers' CS deal Amounts), contracted-not-live MRR (won new business with no live customer yet), this month's net new MRR (new + expansion − churned), this month's sales forecast against target (ACV), how many deals and customers are at each step from pipeline to live, the hand-offs nobody has picked up, and what needs attention in each team. Use for MRR, growth, churn and cross-team questions.",
+      "The whole company, as on Home (admins only): live MRR (current customers' CS deal Amounts), contracted-not-live MRR (won new business with no live customer yet), this month's net new MRR (new + expansion − churned), this month's sales forecast against target (ACV), how many deals and customers are at each step from pipeline to live, the hand-offs nobody has picked up, and what needs attention in each team. Use for MRR, growth, churn and cross-team questions.",
     input_schema: { type: "object", properties: {} },
   },
   {
@@ -414,7 +414,7 @@ async function delivery(input: Input, now: Date) {
       latest_update: p.latestUpdate,
       sales_deal: p.salesDeal ? { name: p.salesDeal.name, sold_by: p.salesDeal.owner, won: p.salesDeal.wonAt ? pacificDateKey(p.salesDeal.wonAt) : null, link: `/deals?deal=${p.salesDeal.id}` } : null,
       warnings: p.warnings.map((w) => WARNING_LABELS[w]),
-      link: `/delivery?project=${p.id}`,
+      link: `/onboarding?project=${p.id}`,
     })),
     won_waiting_for_onboarding: waiting.map((w) => ({ name: w.name, sold_by: w.owner, won: w.wonAt ? pacificDateKey(w.wonAt) : null, days_waiting: w.daysSinceWon, link: `/deals?deal=${w.id}` })),
   };
@@ -447,10 +447,10 @@ async function customers(input: Input, now: Date) {
       churned: c.churned,
       owner: c.owner,
       live_since: c.liveSince,
-      onboarding_deal: c.onboardingDeal ? { name: c.onboardingDeal.name, link: `/delivery?project=${c.onboardingDeal.id}` } : null,
+      onboarding_deal: c.onboardingDeal ? { name: c.onboardingDeal.name, link: `/onboarding?project=${c.onboardingDeal.id}` } : null,
       asks: c.asks.map((a) => ({ ask: a.label, status: ASK_STATUS_LABELS[a.status], asked_on: a.askedOn, days_since_asked: a.status === "asked" ? a.daysSinceAsked : null, needs_follow_up: a.overdue })),
       warnings: c.warnings.map((w) => CUSTOMER_WARNING_LABELS[w]),
-      link: c.companyId ? `/customers?company=${c.companyId}` : "/customers",
+      link: c.companyId ? `/account?company=${c.companyId}` : "/customers",
     })),
     handed_to_cs_waiting_for_cs_deal: waiting.map((w) => ({ name: w.name, delivered_by: w.deliveryOwner, handed_to_cs: w.handedAt ? pacificDateKey(w.handedAt) : null, days_waiting: w.daysSinceHanded })),
   };
@@ -473,6 +473,6 @@ async function company(now: Date) {
     won_without_onboarding_deal: gaps.wonWaiting.map((w) => ({ name: w.name, sold_by: w.owner, days_since_won: w.daysSinceWon })),
     handed_to_cs_without_cs_deal: gaps.handedWaiting.map((w) => ({ name: w.name, delivered_by: w.deliveryOwner, days_since_handed: w.daysSinceHanded })),
     needs_attention: attention.map((a) => ({ team: a.team, name: a.name, owner: a.owner, why: a.issues })),
-    link: "/company",
+    link: "/",
   };
 }

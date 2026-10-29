@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/accounts", destination: "/deals?view=all", permanent: false },
       { source: "/activity", destination: "/deals", permanent: false },
+      // Delivery became Onboarding, and Company became Home at /. Old links keep working.
+      { source: "/delivery", destination: "/onboarding", permanent: false },
+      { source: "/company", destination: "/", permanent: false },
     ];
   },
   async headers() {

@@ -34,8 +34,10 @@ export async function addPerson(_prev: InviteState, formData: FormData): Promise
   if (fullName.length > 120) return inviteFailed("That name is too long.");
   const problem = newPasswordProblem(password, password);
   if (problem) return inviteFailed(`Starting password: ${problem}`);
-  const sections = parseSections(formData.getAll("sections"));
-  if (!sections.length) return inviteFailed("Tick at least one part of the dashboard they should see.");
+  // Admins see everything and can change Settings; members see what's ticked.
+  const role = formData.get("admin") === "1" ? "admin" : "member";
+  const sections = role === "admin" ? [] : parseSections(formData.getAll("sections"));
+  if (role === "member" && !sections.length) return inviteFailed("Tick at least one part of the dashboard they should see, or make them an admin.");
 
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.createUser({
@@ -56,7 +58,7 @@ export async function addPerson(_prev: InviteState, formData: FormData): Promise
   // The database made their profile when the login was created; add what they see and their name.
   const { error: profileError } = await admin
     .from("profiles")
-    .update({ sections, ...(fullName ? { full_name: fullName, display_name: fullName.split(/\s+/)[0] } : {}), updated_at: new Date().toISOString() })
+    .update({ role, sections, ...(fullName ? { full_name: fullName, display_name: fullName.split(/\s+/)[0] } : {}), updated_at: new Date().toISOString() })
     .eq("id", data.user.id);
   if (profileError) {
     console.error("Saving the new person's profile failed:", profileError);
@@ -65,7 +67,7 @@ export async function addPerson(_prev: InviteState, formData: FormData): Promise
   }
 
   refresh();
-  return { message: `Added ${email}. Send them the starting password privately (not by email). They'll choose their own when they first log in.` };
+  return { message: `Added ${email}${role === "admin" ? " as an admin" : ""}. Send them the starting password privately (not by email). They'll choose their own when they first log in.` };
 }
 
 // Admin only: which sections a member sees. Admins always see everything, so
@@ -86,6 +88,26 @@ export async function setSections(_prev: InviteState, formData: FormData): Promi
   if (!data?.length) return inviteFailed("Couldn't find that member. Admins always see everything.");
   refresh();
   return { message: sections.length ? `Saved. ${data[0].email} sees ${sectionNames(sections)}.` : `Saved. ${data[0].email} sees nothing until you tick something.` };
+}
+
+// Admin only: makes someone an admin (sees everything, can change Settings
+// and logins) or a member (sees only what's ticked). Not your own: that
+// could leave nobody able to change it back.
+export async function setRole(_prev: InviteState, formData: FormData): Promise<InviteState> {
+  const me = await requireAdmin();
+  const userId = field(formData, "user_id");
+  const role = field(formData, "role");
+  if (!/^[0-9a-f-]{36}$/.test(userId)) return inviteFailed("Unknown person.");
+  if (role !== "admin" && role !== "member") return inviteFailed("Unknown access level.");
+  if (userId === me.id) return inviteFailed("You can't change your own access. Ask another admin.");
+
+  const { data, error } = await createAdminClient().from("profiles").update({ role, updated_at: new Date().toISOString() }).eq("id", userId).select("email, sections");
+  if (error) return inviteFailed(`Couldn't save: ${error.message}`);
+  if (!data?.length) return inviteFailed("Couldn't find that person.");
+  refresh();
+  if (role === "admin") return { message: `${data[0].email} is now an admin: they see everything and can change Settings.` };
+  const sees = parseSections(data[0].sections ?? []);
+  return { message: `${data[0].email} is now a member${sees.length ? ` and sees ${sectionNames(sees)}` : ". Tick what they should see"}.` };
 }
 
 // Admin only: sets a new starting password for someone who forgot theirs.

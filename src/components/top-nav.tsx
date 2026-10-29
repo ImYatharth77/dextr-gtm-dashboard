@@ -51,6 +51,28 @@ async function Account() {
   return <AccountMenu name={name} email={profile.email} initials={initials(name)} isAdmin={profile.role === "admin"} logs={{ show: logs, dbShare }} />;
 }
 
+// Account search, for anyone who sees GTM, Onboarding or Customer success.
+async function Search() {
+  const sections = await mySections();
+  if (!sections.some((s) => s === "sales" || s === "delivery" || s === "customers")) return null;
+  return (
+    <>
+      <form action="/search" role="search" className={styles.search}>
+        <label htmlFor="top-search" className="sr-only">
+          Search accounts
+        </label>
+        <input id="top-search" name="q" type="search" placeholder="Search accounts" className={styles.searchInput} />
+      </form>
+      <Link href="/search" className={`${styles.iconLink} ${styles.searchIcon}`} aria-label="Search accounts" title="Search accounts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      </Link>
+    </>
+  );
+}
+
 // No tabs row at all for someone with no sections yet.
 async function Links() {
   const sections = await mySections();
@@ -79,6 +101,9 @@ export function TopNav() {
           <Links />
         </Suspense>
         <div className={styles.right}>
+          <Suspense fallback={null}>
+            <Search />
+          </Suspense>
           <Suspense fallback={<span className={`sync-button ${styles.placeholder}`}>Syncing…</span>}>
             <Sync />
           </Suspense>

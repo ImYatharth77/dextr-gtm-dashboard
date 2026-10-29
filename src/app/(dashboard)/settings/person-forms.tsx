@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { SECTIONS, type Section } from "@/lib/access";
+import { ASSIGNABLE, type Section } from "@/lib/access";
 import { MIN_PASSWORD_LENGTH, generatePassword } from "@/lib/password";
-import { addPerson, resetPassword, setSections, type InviteState } from "./actions";
+import { addPerson, resetPassword, setRole, setSections, type InviteState } from "./actions";
 
 function PasswordField({ id, label }: { id: string; label: string }) {
   const [value, setValue] = useState("");
@@ -60,7 +60,7 @@ function Result({ state }: { state: InviteState }) {
 function SectionBoxes({ idPrefix, checked }: { idPrefix: string; checked: Section[] }) {
   return (
     <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
-      {SECTIONS.map((s) => (
+      {ASSIGNABLE.map((s) => (
         <label key={s.id} htmlFor={`${idPrefix}-${s.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32 }}>
           <input id={`${idPrefix}-${s.id}`} type="checkbox" name="sections" value={s.id} defaultChecked={checked.includes(s.id)} />
           {s.label}
@@ -72,6 +72,7 @@ function SectionBoxes({ idPrefix, checked }: { idPrefix: string; checked: Sectio
 
 export function AddPersonForm() {
   const [state, action, pending] = useActionState<InviteState, FormData>(addPerson, {});
+  const [admin, setAdmin] = useState(false);
 
   return (
     // A new key after each success clears the form, including the password.
@@ -87,7 +88,13 @@ export function AddPersonForm() {
       <PasswordField id="new-password" label="Starting password" />
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend style={{ fontSize: 13, marginBottom: 4 }}>Sees</legend>
-        <SectionBoxes idPrefix="new-sections" checked={["sales"]} />
+        <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+          <label htmlFor="new-admin" style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32 }}>
+            <input id="new-admin" type="checkbox" name="admin" value="1" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
+            Everything (admin)
+          </label>
+          {!admin && <SectionBoxes idPrefix="new-sections" checked={["sales"]} />}
+        </span>
       </fieldset>
       <div className="field">
         <span aria-hidden="true" style={{ fontSize: 13 }}>
@@ -143,6 +150,31 @@ export function SectionsForm({ userId, email, sections }: { userId: string; emai
       <SectionBoxes idPrefix={`sections-${userId}`} checked={sections} />
       <button type="submit" className="btn" disabled={pending}>
         {pending ? "Saving…" : "Save"}
+      </button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** An admin's switch between admin and member for someone else. */
+export function RoleForm({ userId, email, role }: { userId: string; email: string; role: "admin" | "member" }) {
+  const [state, action, pending] = useActionState<InviteState, FormData>(setRole, {});
+  const next = role === "admin" ? "member" : "admin";
+  return (
+    <form
+      action={action}
+      noValidate
+      aria-label={`Access for ${email}`}
+      style={{ display: "flex", flexDirection: "column", gap: 4 }}
+      onSubmit={(e) => {
+        if (!window.confirm(next === "admin" ? `Make ${email} an admin? They'll see everything and can change Settings and logins.` : `Make ${email} a member? They'll see only what's ticked for them.`)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name="user_id" value={userId} />
+      <input type="hidden" name="role" value={next} />
+      <span>{role === "admin" ? "Admin" : "Member"}</span>
+      <button type="submit" className="btn-link" style={{ minHeight: 28, padding: 0, textAlign: "left" }} disabled={pending}>
+        {pending ? "Saving…" : next === "admin" ? "Make admin" : "Make member"}
       </button>
       <Result state={state} />
     </form>

@@ -353,7 +353,7 @@ summary:focus-visible {
   background: var(--surface-tint);
   min-width: 0;
 }
-/* A tile that opens the screen behind it (Home's Delivery). */
+/* A tile that opens the screen behind it. */
 a.stat {
   transition: box-shadow 150ms var(--ease);
 }

@@ -48,7 +48,7 @@ export const EXPANSION = "existingbusiness";
 
 /** HubSpot's Sales Pipeline. Every sales number counts only its deals. */
 export const SALES_PIPELINE = "default";
-/** The Onboarding Pipeline: one deal per won sales deal, for the Delivery tab. */
+/** The Onboarding Pipeline: one deal per won sales deal, for Onboarding. */
 export const ONBOARDING_PIPELINE = "2643252954";
 
 /** Every live (not deleted) sales deal. Onboarding deals are read by readOnboardingDeals. */
@@ -78,7 +78,7 @@ export const readOnboardingDeals = cache(async () => {
   return cachedRows<OnboardingDealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, delivery_owner_id, amount, created_at, start_date, target_date, completed_date, health, latest_update", ["id"], [["archived", false], ["pipeline_id", ONBOARDING_PIPELINE]]);
 });
 
-/** The CS Pipeline: one deal per live customer, for the Customers tab. */
+/** The CS Pipeline: one deal per live customer, for Customer success. */
 export const CS_PIPELINE = "2660655830";
 
 export type CsDealRow = {

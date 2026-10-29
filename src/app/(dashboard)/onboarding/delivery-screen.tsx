@@ -11,7 +11,7 @@ import { hubspotDealUrl } from "@/lib/hubspot/links";
 import { LIST_KEY } from "./back-link";
 import styles from "./delivery.module.css";
 
-// Delivery: every onboarding deal (a "project") from HubSpot's Onboarding
+// Onboarding: every onboarding deal (a "project") from HubSpot's Onboarding
 // Pipeline. Board shows one column per stage; List is the same projects in a
 // table; Waiting is the won sales deals nobody has started onboarding yet.
 // The view and filters live in the address bar, as on Deals.
@@ -71,7 +71,7 @@ export function DeliveryScreen({ projects, waiting, stages, canSeeSales }: { pro
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
 
   useEffect(() => {
-    const next = `/delivery${writeFilters(f)}`;
+    const next = `/onboarding${writeFilters(f)}`;
     if (next !== window.location.pathname + window.location.search) window.history.replaceState(null, "", next);
     try {
       sessionStorage.setItem(LIST_KEY, next);
@@ -123,7 +123,7 @@ export function DeliveryScreen({ projects, waiting, stages, canSeeSales }: { pro
     <section className="section" style={{ gap: 16 }}>
       <div className={styles.head}>
         <div className={styles.titleRow}>
-          <h1>Delivery</h1>
+          <h1>Onboarding</h1>
           <InfoTip>
             <span>Every deal in HubSpot&apos;s Onboarding Pipeline, one per property. Each is linked to the won sales deal it came from: directly in HubSpot, or else through the company they share.</span>
             <span>
@@ -134,7 +134,7 @@ export function DeliveryScreen({ projects, waiting, stages, canSeeSales }: { pro
         </div>
       </div>
 
-      <div role="tablist" aria-label="Delivery views" className={styles.tabs}>
+      <div role="tablist" aria-label="Onboarding views" className={styles.tabs}>
         {(
           [
             ["board", "Board", open.length],
@@ -222,7 +222,7 @@ function HealthPill({ health }: { health: string | null }) {
 
 function Card({ p }: { p: Project }) {
   return (
-    <Link href={`/delivery?project=${p.id}`} className={p.warnings.length ? `${styles.card} ${styles.cardWarn}` : styles.card}>
+    <Link href={`/onboarding?project=${p.id}`} className={p.warnings.length ? `${styles.card} ${styles.cardWarn}` : styles.card}>
       <div className={styles.cardTop}>
         <span className={styles.cardName}>{p.name}</span>
         <HealthPill health={p.health} />
@@ -293,7 +293,7 @@ function List({ projects, onClear }: { projects: Project[]; onClear: () => void 
             <tr key={p.id}>
               <td>
                 <div className={styles.nameCell}>
-                  <Link href={`/delivery?project=${p.id}`} className={styles.nameLink}>
+                  <Link href={`/onboarding?project=${p.id}`} className={styles.nameLink}>
                     {p.name}
                   </Link>
                   {p.warnings.length > 0 && <span className="warn small">{p.warnings.map((w) => WARNING_LABELS[w]).join(", ")}</span>}

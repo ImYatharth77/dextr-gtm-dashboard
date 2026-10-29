@@ -51,7 +51,7 @@ function CustomRange({ today, initial, onCancel }: { today: string; initial: { f
       onSubmit={(e) => {
         e.preventDefault();
         if (problem) return;
-        startTransition(() => router.push(`/?from=${from}&to=${to}`, { scroll: false }));
+        startTransition(() => router.push(`/gtm?from=${from}&to=${to}`, { scroll: false }));
       }}
     >
       <div className="field">
@@ -167,7 +167,7 @@ export function HomeView({ dataChecks, ...props }: HomeData & { dataChecks?: Rea
                   aria-label="Clear custom range"
                   title="Clear custom range"
                   disabled={clearing}
-                  onClick={() => startClearing(() => router.push("/", { scroll: false }))}
+                  onClick={() => startClearing(() => router.push("/gtm", { scroll: false }))}
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
                     <path d="M6 6l12 12M18 6L6 18" />

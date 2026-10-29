@@ -14,7 +14,7 @@ export type FormState = { error?: string; message?: string; email?: string };
 
 const UNREACHABLE = "Couldn't reach the login service. Check your connection and try again.";
 
-/** Your own first page: Company for leadership, Sales home for reps, and so on. */
+/** Your own first page: Home for admins, GTM for reps, and so on. */
 async function myHome(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string> {
   const { data } = await supabase.from("profiles").select("role, sections").eq("id", userId).maybeSingle();
   return data ? landingPath(sectionsFor(data)) : "/";

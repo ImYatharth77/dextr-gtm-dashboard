@@ -20,7 +20,7 @@ type Href = { year: (year: number) => string; quarter: (q: Quarter) => string };
 /** Links that change the zones' period and keep Home's date range. */
 function hrefs(search: ZoneSearch): Href {
   const keep = search.from && search.to ? `from=${encodeURIComponent(search.from)}&to=${encodeURIComponent(search.to)}&` : "";
-  return { year: (year) => `/?${keep}zv=year&zy=${year}#zones`, quarter: (q) => `/?${keep}zv=quarter&zq=${q.key}#zones` };
+  return { year: (year) => `/gtm?${keep}zv=year&zy=${year}#zones`, quarter: (q) => `/gtm?${keep}zv=quarter&zq=${q.key}#zones` };
 }
 
 /** "$19.2k", "$132k", "$1.2M": short enough for a grid cell. */

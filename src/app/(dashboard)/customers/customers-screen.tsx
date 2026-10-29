@@ -8,13 +8,13 @@ import { InfoTip } from "@/components/info-tip";
 import { ASK_STATUS_LABELS, ASKS, FOLLOW_UP_DAYS, WARNING_LABELS, type Ask, type AskKey, type Customer, type Stage, type Waiting, type Warning } from "@/lib/customers/build";
 import { shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
-import delivery from "../delivery/delivery.module.css";
+import delivery from "../onboarding/delivery.module.css";
 import styles from "./customers.module.css";
 
 // Customers: every deal in HubSpot's CS Pipeline, one per live customer, with
 // its checklist of asks. List is the customers; Waiting is the onboarding
 // deals handed to CS that nobody has made a CS deal for yet. The view and
-// filters live in the address bar, as on Delivery.
+// filters live in the address bar, as on Onboarding.
 
 type View = "list" | "waiting";
 type Sort = "attention" | "name" | "live";
@@ -110,7 +110,7 @@ export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: 
     <section className="section" style={{ gap: 16 }}>
       <div className={delivery.head}>
         <div className={delivery.titleRow}>
-          <h1>Customers</h1>
+          <h1>Customer success</h1>
           <InfoTip>
             <span>Every deal in HubSpot&apos;s CS Pipeline, one per live customer. Each is linked to the onboarding deal it came from: directly in HubSpot, or else through the company they share.</span>
             <span>
@@ -209,7 +209,7 @@ function List({ customers, canSeeDelivery, onClear }: { customers: Customer[]; c
               <td>
                 <div className={delivery.nameCell}>
                   {c.companyId ? (
-                    <Link href={`/customers?company=${c.companyId}`} className={delivery.nameLink}>
+                    <Link href={`/account?company=${c.companyId}`} className={delivery.nameLink}>
                       {c.name}
                     </Link>
                   ) : (
@@ -217,8 +217,8 @@ function List({ customers, canSeeDelivery, onClear }: { customers: Customer[]; c
                   )}
                   {c.onboardingDeal && (
                     <span className="muted small">
-                      {/* The project's page is in Delivery; without it, the name alone. */}
-                      Onboarding: {canSeeDelivery ? <Link href={`/delivery?project=${c.onboardingDeal.id}`}>{c.onboardingDeal.name}</Link> : c.onboardingDeal.name}
+                      {/* The project's page is in Onboarding; without it, the name alone. */}
+                      Onboarding: {canSeeDelivery ? <Link href={`/onboarding?project=${c.onboardingDeal.id}`}>{c.onboardingDeal.name}</Link> : c.onboardingDeal.name}
                     </span>
                   )}
                   {c.warnings.length > 0 && <span className="warn small">{c.warnings.map((w) => WARNING_LABELS[w]).join(", ")}</span>}
@@ -252,7 +252,7 @@ function WaitingList({ waiting, canSeeDelivery }: { waiting: Waiting[]; canSeeDe
   return (
     <>
       <p className={delivery.hint}>
-        To start one: in HubSpot, create a deal in the CS Pipeline for the customer, set its Deal owner and Live since, and link it to the onboarding deal (and the same company and contacts). It moves to Customers after the next sync.
+        To start one: in HubSpot, create a deal in the CS Pipeline for the customer, set its Deal owner and Live since, and link it to the onboarding deal (and the same company and contacts). It moves to Customer success after the next sync.
       </p>
       <div className="table-scroll">
         <table>
@@ -272,7 +272,7 @@ function WaitingList({ waiting, canSeeDelivery }: { waiting: Waiting[]; canSeeDe
               <tr key={w.id}>
                 <td>
                   {canSeeDelivery ? (
-                    <Link href={`/delivery?project=${w.id}`} className={delivery.nameLink}>
+                    <Link href={`/onboarding?project=${w.id}`} className={delivery.nameLink}>
                       {w.name}
                     </Link>
                   ) : (

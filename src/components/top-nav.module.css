@@ -288,3 +288,35 @@
     gap: 6px;
   }
 }
+
+/* Account search: a box on wide screens, a magnifier button on narrow ones. */
+.search {
+  display: flex;
+  align-items: center;
+}
+.searchInput {
+  width: 190px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--input-line);
+  border-radius: 999px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+.searchInput:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+.searchIcon {
+  display: none;
+}
+@media (max-width: 1200px) {
+  .search {
+    display: none;
+  }
+  .searchIcon {
+    display: inline-grid;
+  }
+}

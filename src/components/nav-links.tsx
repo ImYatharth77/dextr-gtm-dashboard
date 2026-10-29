@@ -7,13 +7,11 @@ import styles from "./top-nav.module.css";
 
 // The main tabs, each in a section; people see the tabs for their sections.
 // Settings is a gear next to the account menu (SettingsLink).
-const LINKS: { href: string; label: string; section: Section }[] = [
-  { href: "/company", label: "Company", section: "company" },
-  { href: "/", label: "Home", section: "sales" },
-  { href: "/deals", label: "Deals", section: "sales" },
-  { href: "/pipeline", label: "Pipeline", section: "sales" },
-  { href: "/delivery", label: "Delivery", section: "delivery" },
-  { href: "/customers", label: "Customers", section: "customers" },
+const LINKS: { href: string; label: string; section: Section; also?: string[] }[] = [
+  { href: "/", label: "Home", section: "company" },
+  { href: "/gtm", label: "GTM", section: "sales", also: ["/deals", "/pipeline"] },
+  { href: "/onboarding", label: "Onboarding", section: "delivery" },
+  { href: "/customers", label: "Customer success", section: "customers" },
 ];
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
@@ -22,8 +20,8 @@ export function NavLinks({ sections }: { sections: Section[] }) {
   const pathname = usePathname();
   return (
     <>
-      {LINKS.filter((l) => sections.includes(l.section)).map(({ href, label }) => {
-        const active = isActive(pathname, href);
+      {LINKS.filter((l) => sections.includes(l.section)).map(({ href, label, also }) => {
+        const active = [href, ...(also ?? [])].some((h) => isActive(pathname, h));
         return (
           <Link
             key={href}

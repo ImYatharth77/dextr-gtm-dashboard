@@ -11,16 +11,16 @@ import { loadProject } from "@/lib/delivery/project";
 import { money, shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
 import { createClient } from "@/lib/supabase/server";
-import { Timeline } from "../deals/timeline";
+import { Timeline } from "../(gtm)/deals/timeline";
 import { BackLink } from "./back-link";
 import { DeliveryScreen } from "./delivery-screen";
 import styles from "./delivery.module.css";
 
-export const metadata: Metadata = { title: "Delivery" };
+export const metadata: Metadata = { title: "Onboarding" };
 
 type Search = Promise<{ project?: string }>;
 
-// Delivery: every onboarding project on a board, or one project's full
+// Onboarding: every onboarding project on a board, or one project's full
 // history (?project=ID).
 async function AllProjects() {
   // Per-request data: render at request time, never at build.
@@ -37,7 +37,7 @@ async function ProjectView({ id }: { id: number }) {
   if (!page) {
     return (
       <p className="notice">
-        That project isn&apos;t in the dashboard. It may have been deleted, merged or moved out of the Onboarding Pipeline in HubSpot. <Link href="/delivery">See all projects</Link>
+        That project isn&apos;t in the dashboard. It may have been deleted, merged or moved out of the Onboarding Pipeline in HubSpot. <Link href="/onboarding">See all projects</Link>
       </p>
     );
   }
@@ -114,7 +114,7 @@ async function ProjectView({ id }: { id: number }) {
           )}
           {p.startDate && <span>Started {shortDate(p.startDate)}</span>}
           {p.completedDate && <span>Completed {shortDate(p.completedDate)}</span>}
-          {company && sections.includes("customers") && <Link href={`/customers?company=${company.id}`}>Customer page</Link>}
+          {company && <Link href={`/account?company=${company.id}`}>Account page</Link>}
           <a href={hubspotDealUrl(p.id)} target="_blank" rel="noreferrer">
             Open in HubSpot
           </a>
@@ -149,7 +149,7 @@ async function Content({ searchParams }: { searchParams: Search }) {
     );
   }
   return (
-    <Suspense fallback={<Loading label="Loading delivery" lines={8} />}>
+    <Suspense fallback={<Loading label="Loading onboarding" lines={8} />}>
       <AllProjects />
     </Suspense>
   );
@@ -157,7 +157,7 @@ async function Content({ searchParams }: { searchParams: Search }) {
 
 export default function DeliveryPage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<Loading label="Loading delivery" lines={6} />}>
+    <Suspense fallback={<Loading label="Loading onboarding" lines={6} />}>
       <Content searchParams={searchParams} />
     </Suspense>
   );

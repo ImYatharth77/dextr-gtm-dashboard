@@ -12,7 +12,7 @@ import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "
 import { GMAIL_WINDOW_DAYS } from "@/lib/data-checks";
 import { canViewLogs } from "@/lib/logs";
 import { lastSyncedAt } from "@/lib/sync/status";
-import { AddPersonForm, ResetPasswordButton, SectionsForm } from "./person-forms";
+import { AddPersonForm, ResetPasswordButton, RoleForm, SectionsForm } from "./person-forms";
 import { RulesForm, TeamForm, type TeamRow } from "./settings-form";
 import { Loading } from "@/components/loading";
 import { Tabs } from "@/components/tabs";
@@ -127,8 +127,8 @@ async function Logins({ people }: { people: Profile[] }) {
           <h2>Add someone</h2>
           <p className="muted">
             Set a starting password and send it to them privately, for example on Slack. No email is sent. They choose
-            their own password the first time they log in. New people join as members: they see only the parts you tick,
-            and can&apos;t change settings.
+            their own password the first time they log in. Admins see everything, Home included, and can change Settings and logins;
+            members see only the parts you tick (GTM, Onboarding, Customer success).
           </p>
           <AddPersonForm />
         </div>
@@ -154,7 +154,7 @@ async function Logins({ people }: { people: Profile[] }) {
                 <tr key={p.id}>
                   <td style={{ fontWeight: 500 }}>{p.full_name || <span className="muted">Not set</span>}</td>
                   <td>{p.email}</td>
-                  <td>{p.role === "admin" ? "Admin" : "Member"}</td>
+                  <td>{me.role === "admin" && p.id !== me.id ? <RoleForm userId={p.id} email={p.email} role={p.role === "admin" ? "admin" : "member"} /> : p.role === "admin" ? "Admin" : "Member"}</td>
                   <td>
                     {p.role === "admin" ? (
                       <span className="muted">Everything (admin)</span>

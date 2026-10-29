@@ -60,7 +60,7 @@ export const loadForecastDeals = cache(async (): Promise<ForecastDeal[]> => {
   for (const d of deals) {
     const stage = d.stage_id ? HUBSPOT_STAGE_KEYS[d.stage_id] : undefined;
     if (!stage) continue; // a stage outside the Sales Pipeline
-    if (d.deal_type === EXPANSION) continue; // upsells count on Company home, not in the forecast or targets
+    if (d.deal_type === EXPANSION) continue; // upsells count on Home, not in the forecast or targets
     const entered = lastEntry.get(`${d.id}:${d.stage_id}`);
     const closed = lastEntry.get(`${d.id}:closedwon`);
     out.push({
