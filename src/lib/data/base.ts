@@ -73,6 +73,36 @@ export const readOnboardingDeals = cache(async () => {
   return cachedRows<OnboardingDealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, delivery_owner_id, amount, created_at, start_date, target_date, completed_date, health, latest_update", ["id"], [["archived", false], ["pipeline_id", ONBOARDING_PIPELINE]]);
 });
 
+/** The CS Pipeline: one deal per live customer, for the Customers tab. */
+export const CS_PIPELINE = "2660655830";
+
+export type CsDealRow = {
+  id: number;
+  name: string | null;
+  stage_id: string | null;
+  owner_id: number | null;
+  created_at: string | null;
+  cs_live_since: string | null;
+  cs_review_status: string | null;
+  cs_review_asked_on: string | null;
+  cs_testimonial_status: string | null;
+  cs_testimonial_asked_on: string | null;
+  cs_upsell_status: string | null;
+  cs_upsell_asked_on: string | null;
+};
+
+/** Every live CS deal. */
+export const readCsDeals = cache(async () => {
+  await requireMember();
+  return cachedRows<CsDealRow>(
+    SYNCED,
+    "hubspot_deals",
+    "id, name, stage_id, owner_id, created_at, cs_live_since, cs_review_status, cs_review_asked_on, cs_testimonial_status, cs_testimonial_asked_on, cs_upsell_status, cs_upsell_asked_on",
+    ["id"],
+    [["archived", false], ["pipeline_id", CS_PIPELINE]],
+  );
+});
+
 export type StageRow = { id: string; pipeline_id: string; label: string; display_order: number; is_closed: boolean };
 
 /** Every pipeline's stages, with HubSpot's labels and order. */

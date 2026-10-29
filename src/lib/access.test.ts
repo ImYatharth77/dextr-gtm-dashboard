@@ -3,14 +3,14 @@ import { landingPath, NO_ACCESS_PATH, parseSections, sectionNames, sectionsFor }
 
 describe("sectionsFor", () => {
   it("gives admins every section, whatever is stored", () => {
-    expect(sectionsFor({ role: "admin", sections: [] })).toEqual(["sales", "delivery"]);
+    expect(sectionsFor({ role: "admin", sections: [] })).toEqual(["sales", "delivery", "customers"]);
   });
   it("gives members only what was ticked, in nav order", () => {
     expect(sectionsFor({ role: "member", sections: ["delivery"] })).toEqual(["delivery"]);
     expect(sectionsFor({ role: "member", sections: ["delivery", "sales"] })).toEqual(["sales", "delivery"]);
   });
   it("ignores sections that aren't built yet and copes with none", () => {
-    expect(sectionsFor({ role: "member", sections: ["customers"] })).toEqual([]);
+    expect(sectionsFor({ role: "member", sections: ["company"] })).toEqual([]);
     expect(sectionsFor({ role: "member", sections: null })).toEqual([]);
   });
 });
@@ -19,6 +19,7 @@ describe("landingPath", () => {
   it("sends people to their first section", () => {
     expect(landingPath(["sales", "delivery"])).toBe("/");
     expect(landingPath(["delivery"])).toBe("/delivery");
+    expect(landingPath(["customers"])).toBe("/customers");
     expect(landingPath([])).toBe(NO_ACCESS_PATH);
   });
 });
@@ -32,6 +33,7 @@ describe("parseSections", () => {
 describe("sectionNames", () => {
   it("reads naturally", () => {
     expect(sectionNames(["sales", "delivery"])).toBe("Sales and Delivery");
+    expect(sectionNames(["sales", "delivery", "customers"])).toBe("Sales, Delivery and Customers");
     expect(sectionNames(["delivery"])).toBe("Delivery");
     expect(sectionNames([])).toBe("Nothing yet");
   });

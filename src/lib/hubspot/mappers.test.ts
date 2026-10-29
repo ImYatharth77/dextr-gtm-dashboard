@@ -76,6 +76,14 @@ describe("mapDeal", () => {
     });
     expect(row).toMatchObject({ pipeline_id: "2643252954", delivery_owner_id: 169999912, target_date: "2026-11-20", start_date: null, health: "At risk", latest_update: "Waiting on PMS access", links: null });
   });
+
+  it("maps a CS deal's live date and asks", () => {
+    const row = mapDeal({
+      id: "501",
+      properties: { dealname: "Harbor Inn", pipeline: "2660655830", dealstage: "4520909503", cs_live_since: "2026-09-01", cs_review_status: "asked", cs_review_asked_on: "2026-10-20", cs_testimonial_status: "", cs_upsell_status: "not_yet" },
+    });
+    expect(row).toMatchObject({ cs_live_since: "2026-09-01", cs_review_status: "asked", cs_review_asked_on: "2026-10-20", cs_testimonial_status: null, cs_testimonial_asked_on: null, cs_upsell_status: "not_yet", cs_upsell_asked_on: null });
+  });
 });
 
 describe("mapActivity", () => {

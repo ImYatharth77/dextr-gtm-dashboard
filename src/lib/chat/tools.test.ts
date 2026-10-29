@@ -4,8 +4,9 @@ import { runTool, TOOLS, toolsFor } from "./tools";
 describe("tools by section", () => {
   it("gives each section only its own tools", () => {
     expect(toolsFor(["delivery"]).map((t) => t.name)).toEqual(["delivery"]);
+    expect(toolsFor(["customers"]).map((t) => t.name)).toEqual(["customers"]);
     expect(toolsFor(["sales"]).map((t) => t.name)).not.toContain("delivery");
-    expect(toolsFor(["sales", "delivery"])).toHaveLength(TOOLS.length);
+    expect(toolsFor(["sales", "delivery", "customers"])).toHaveLength(TOOLS.length);
     expect(toolsFor([])).toEqual([]);
   });
   it("refuses a tool from a section the person can't see", async () => {

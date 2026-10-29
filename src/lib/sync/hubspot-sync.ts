@@ -146,6 +146,11 @@ async function syncStages(hs: HubSpotClient, db: SupabaseClient) {
     })),
   );
   await upsert(db, "hubspot_stages", rows, "id");
+  // Stages deleted in HubSpot go too, so screens don't offer them.
+  if (rows.length) {
+    const { error } = await db.from("hubspot_stages").delete().not("id", "in", `(${rows.map((r) => r.id).join(",")})`);
+    if (error) throw new Error(`Couldn't remove old stages from hubspot_stages: ${error.message}`);
+  }
   return rows.length;
 }
 

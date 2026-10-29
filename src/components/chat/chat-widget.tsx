@@ -17,6 +17,9 @@ type ChatListItem = { id: string; title: string; updated_at: string };
 const GENERAL_STARTERS = ["Who needs attention today?", "Who has the best conversion this month?", "How are we tracking against this month's target?", "Which open deals haven't been touched in over a week?"];
 const DEAL_STARTERS = ["What's going on with this deal?", "What should happen next on this deal?"];
 const DELIVERY_STARTERS = ["Which onboarding projects need attention?", "Which won deals are still waiting for an onboarding project?", "What is each delivery owner working on?"];
+const CUSTOMER_STARTERS = ["Which customers need attention?", "Who hasn't been asked for a review yet?", "Which asks need a follow-up?"];
+const STARTERS: Record<Section, string[]> = { sales: GENERAL_STARTERS, delivery: DELIVERY_STARTERS, customers: CUSTOMER_STARTERS };
+const TOPICS: Record<Section, string[]> = { sales: ["deals", "reps", "calls", "the funnel", "the forecast"], delivery: ["onboarding projects"], customers: ["customers and their asks"] };
 
 export function ChatWidget({ sections }: { sections: Section[] }) {
   const pathname = usePathname();
@@ -164,10 +167,12 @@ export function ChatWidget({ sections }: { sections: Section[] }) {
     }
   }
 
-  // Questions from the sections this person sees; Delivery's on the Delivery tab.
-  const salesOnly = !sections.includes("delivery");
-  const deliveryFirst = !sections.includes("sales") || (!salesOnly && pathname.startsWith("/delivery"));
-  const starters = dealId ? [...DEAL_STARTERS, ...GENERAL_STARTERS.slice(0, 2)] : deliveryFirst ? DELIVERY_STARTERS : GENERAL_STARTERS;
+  // Questions from the section on screen, else the first one this person sees.
+  const onScreen: Section = pathname.startsWith("/delivery") ? "delivery" : pathname.startsWith("/customers") ? "customers" : "sales";
+  const starterSection = sections.includes(onScreen) ? onScreen : sections[0];
+  const starters = dealId ? [...DEAL_STARTERS, ...GENERAL_STARTERS.slice(0, 2)] : STARTERS[starterSection];
+  const topics = sections.flatMap((s) => TOPICS[s]);
+  const askAbout = topics.length > 1 ? `${topics.slice(0, -1).join(", ")} or ${topics.at(-1)}` : topics[0];
   const closeOnPhone = () => {
     if (window.matchMedia("(max-width: 640px)").matches) setOpen(false);
   };
@@ -250,7 +255,7 @@ export function ChatWidget({ sections }: { sections: Section[] }) {
             <div className={styles.body} ref={scroller} aria-live="polite">
               {messages.length === 0 && (
                 <div className={styles.empty}>
-                  <p className="muted">{!sections.includes("sales") ? "Ask about onboarding projects and won deals waiting for one." : salesOnly ? "Ask about deals, reps, calls, the funnel or the forecast." : "Ask about deals, reps, calls, the funnel, the forecast or onboarding projects."}{dealId ? " You can ask about the deal on screen." : ""}</p>
+                  <p className="muted">{`Ask about ${askAbout}.`}{dealId ? " You can ask about the deal on screen." : ""}</p>
                   <div className={styles.starters}>
                     {starters.map((s) => (
                       <button key={s} type="button" className={styles.starter} onClick={() => ask(s)}>

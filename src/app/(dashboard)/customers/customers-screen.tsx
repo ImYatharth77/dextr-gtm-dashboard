@@ -1,0 +1,307 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { FilterBar, FilterSelect, FilterToggle, MultiPick, type PickOption } from "@/components/filter-bar";
+import { InfoTip } from "@/components/info-tip";
+import { ASK_STATUS_LABELS, ASKS, FOLLOW_UP_DAYS, WARNING_LABELS, type Ask, type AskKey, type Customer, type Stage, type Waiting, type Warning } from "@/lib/customers/build";
+import { shortDate } from "@/lib/format";
+import { hubspotDealUrl } from "@/lib/hubspot/links";
+import delivery from "../delivery/delivery.module.css";
+import styles from "./customers.module.css";
+
+// Customers: every deal in HubSpot's CS Pipeline, one per live customer, with
+// its checklist of asks. List is the customers; Waiting is the onboarding
+// deals handed to CS that nobody has made a CS deal for yet. The view and
+// filters live in the address bar, as on Delivery.
+
+type View = "list" | "waiting";
+type Sort = "attention" | "name" | "live";
+
+const NONE = "none"; // "No owner" in the owner picker
+const SORTS: [Sort, string][] = [
+  ["attention", "Needs attention first"],
+  ["name", "Customer name"],
+  ["live", "Live longest"],
+];
+
+type Filters = { view: View; q: string; owners: string[]; stages: string[]; todo: string[]; warns: string[]; churned: boolean; sort: Sort };
+
+function readFilters(p: URLSearchParams): Filters {
+  const list = (k: string) => (p.get(k) ?? "").split(",").filter(Boolean);
+  const view = (["list", "waiting"] as const).find((v) => v === p.get("view")) ?? "list";
+  const sort = SORTS.find(([s]) => s === p.get("sort"))?.[0] ?? "attention";
+  return { view, q: p.get("q") ?? "", owners: list("owner"), stages: list("stage"), todo: list("todo"), warns: list("warn"), churned: p.get("churned") === "1", sort };
+}
+
+function writeFilters(f: Filters): string {
+  const p = new URLSearchParams();
+  if (f.view !== "list") p.set("view", f.view);
+  if (f.q) p.set("q", f.q);
+  if (f.owners.length) p.set("owner", f.owners.join(","));
+  if (f.stages.length) p.set("stage", f.stages.join(","));
+  if (f.todo.length) p.set("todo", f.todo.join(","));
+  if (f.warns.length) p.set("warn", f.warns.join(","));
+  if (f.churned) p.set("churned", "1");
+  if (f.sort !== "attention") p.set("sort", f.sort);
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function sorted(list: Customer[], sort: Sort): Customer[] {
+  if (sort === "attention") return list; // already worst first (lib/customers/build.ts)
+  const out = [...list];
+  if (sort === "name") out.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "live") out.sort((a, b) => (a.liveSince ?? "9999").localeCompare(b.liveSince ?? "9999"));
+  return out;
+}
+
+export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: { customers: Customer[]; waiting: Waiting[]; stages: Stage[]; canSeeDelivery: boolean }) {
+  const params = useSearchParams();
+  const [f, setF] = useState<Filters>(() => readFilters(new URLSearchParams(params.toString())));
+  const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
+
+  useEffect(() => {
+    const next = `/customers${writeFilters(f)}`;
+    if (next !== window.location.pathname + window.location.search) window.history.replaceState(null, "", next);
+  }, [f]);
+
+  const current = customers.filter((c) => !c.churned);
+  const churnedCount = customers.length - current.length;
+
+  const shown = useMemo(() => {
+    const q = f.q.trim().toLowerCase();
+    return customers.filter(
+      (c) =>
+        (f.churned || !c.churned) &&
+        (!q || c.name.toLowerCase().includes(q) || c.onboardingDeal?.name.toLowerCase().includes(q)) &&
+        (!f.owners.length || f.owners.includes(c.owner ?? NONE)) &&
+        (!f.stages.length || f.stages.includes(c.stageId)) &&
+        (!f.todo.length || c.asks.some((a) => a.status === "not_yet" && f.todo.includes(a.key))) &&
+        (!f.warns.length || c.warnings.some((w) => f.warns.includes(w))),
+    );
+  }, [customers, f]);
+
+  const count = (pred: (c: Customer) => boolean) => current.filter(pred).length;
+  const ownerOptions: PickOption[] = [
+    ...[...new Set(current.map((c) => c.owner).filter((n): n is string => !!n))].sort().map((n) => ({ value: n, label: n, count: count((c) => c.owner === n) })),
+    { value: NONE, label: "No owner", count: count((c) => !c.owner) },
+  ];
+  const stageOptions: PickOption[] = stages.map((s) => ({ value: s.id, label: s.label, count: customers.filter((c) => c.stageId === s.id).length }));
+  const todoOptions: PickOption[] = ASKS.map((a) => ({ value: a.key, label: `${a.label} not asked yet`, count: count((c) => c.asks.some((x) => x.key === a.key && x.status === "not_yet")) }));
+  const warnOptions: PickOption[] = (Object.keys(WARNING_LABELS) as Warning[]).map((w) => ({ value: w, label: WARNING_LABELS[w], count: count((c) => c.warnings.includes(w)) }));
+  const filtersSet = f.owners.length + f.stages.length + f.todo.length + f.warns.length + (f.churned ? 1 : 0);
+  const clear = () => set({ q: "", owners: [], stages: [], todo: [], warns: [], churned: false });
+  const attention = current.filter((c) => c.warnings.length).length;
+
+  const summary =
+    f.view === "waiting"
+      ? waiting.length
+        ? `${plural(waiting.length, "onboarding deal")} handed to CS with no CS deal yet, longest waiting first.`
+        : "Every onboarding deal handed to CS has a CS deal."
+      : customers.length === 0
+        ? null
+        : `${plural(current.length, "customer")}${attention ? `, ${attention} needing attention` : ""}${churnedCount ? `. ${churnedCount} churned` : ""}.`;
+
+  return (
+    <section className="section" style={{ gap: 16 }}>
+      <div className={delivery.head}>
+        <div className={delivery.titleRow}>
+          <h1>Customers</h1>
+          <InfoTip>
+            <span>Every deal in HubSpot&apos;s CS Pipeline, one per live customer. Each is linked to the onboarding deal it came from: directly in HubSpot, or else through the company they share.</span>
+            <span>
+              Customer success works through a checklist of asks: review, testimonial and upsell. Each has a status (Not yet, Asked, Done or Declined) and the date it was asked, set on the CS deal in HubSpot. A blank status counts as Not yet.
+            </span>
+            <span>A customer needs attention when it&apos;s At risk, an ask has been waiting for an answer for over {FOLLOW_UP_DAYS} days, or it has no owner. Churned customers are never flagged. Days count on Pacific time.</span>
+          </InfoTip>
+        </div>
+      </div>
+
+      <div role="tablist" aria-label="Customer views" className={delivery.tabs}>
+        {(
+          [
+            ["list", "Customers", current.length],
+            ["waiting", "Waiting", waiting.length],
+          ] as [View, string, number][]
+        ).map(([v, label, n]) => (
+          <button key={v} type="button" role="tab" aria-selected={f.view === v} className={delivery.tab} onClick={() => set({ view: v })}>
+            {label}
+            <span className={delivery.tabCount} data-due={v === "waiting" && n > 0 ? "" : undefined}>
+              {n}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {summary && (
+        <div className="muted" aria-live="polite">
+          {summary}
+        </div>
+      )}
+
+      {f.view === "waiting" ? (
+        <WaitingList waiting={waiting} canSeeDelivery={canSeeDelivery} />
+      ) : customers.length === 0 ? (
+        <EmptyPipeline waiting={waiting.length} onWaiting={() => set({ view: "waiting" })} />
+      ) : (
+        <>
+          <FilterBar search={f.q} onSearch={(q) => set({ q })} searchLabel="Search customer" count={filtersSet} onClear={filtersSet || f.q ? clear : null}>
+            <MultiPick label="Owner" options={ownerOptions} chosen={f.owners} onChange={(owners) => set({ owners })} />
+            <MultiPick label="Stage" options={stageOptions} chosen={f.stages} onChange={(stages) => set({ stages })} />
+            <MultiPick label="Still to ask" options={todoOptions} chosen={f.todo} onChange={(todo) => set({ todo })} />
+            <MultiPick label="Warning" options={warnOptions} chosen={f.warns} onChange={(warns) => set({ warns })} />
+            <FilterSelect label="Sort by" value={f.sort} options={SORTS} onChange={(sort) => set({ sort })} />
+            {churnedCount > 0 && <FilterToggle label="Show churned" checked={f.churned} onChange={(churned) => set({ churned })} />}
+          </FilterBar>
+          <List customers={sorted(shown, f.sort)} canSeeDelivery={canSeeDelivery} onClear={clear} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function AskCell({ ask }: { ask: Ask }) {
+  const cls = ask.overdue ? styles.status_overdue : (styles[`status_${ask.status}`] ?? "");
+  return (
+    <div className={styles.ask}>
+      <span className={`${styles.status} ${cls}`}>{ASK_STATUS_LABELS[ask.status]}</span>
+      {ask.askedOn && <span className={ask.overdue ? `${styles.askDate} warn` : styles.askDate}>{ask.daysSinceAsked !== null && ask.status === "asked" ? `${shortDate(ask.askedOn)}, ${plural(ask.daysSinceAsked, "day")}` : shortDate(ask.askedOn)}</span>}
+    </div>
+  );
+}
+
+function List({ customers, canSeeDelivery, onClear }: { customers: Customer[]; canSeeDelivery: boolean; onClear: () => void }) {
+  if (!customers.length) {
+    return (
+      <p className="muted" style={{ padding: "16px 4px" }}>
+        No customers match these filters.{" "}
+        <button type="button" className="btn-link" onClick={onClear}>
+          Clear filters
+        </button>
+      </p>
+    );
+  }
+  const ask = (c: Customer, key: AskKey) => c.asks.find((a) => a.key === key)!;
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Stage</th>
+            <th>Owner</th>
+            <th>Live since</th>
+            {ASKS.map((a) => (
+              <th key={a.key}>{a.label}</th>
+            ))}
+            <th>
+              <span className="sr-only">HubSpot</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {customers.map((c) => (
+            <tr key={c.id}>
+              <td>
+                <div className={delivery.nameCell}>
+                  <span className={delivery.nameLink}>{c.name}</span>
+                  {c.onboardingDeal && (
+                    <span className="muted small">
+                      {/* The project's page is in Delivery; without it, the name alone. */}
+                      Onboarding: {canSeeDelivery ? <Link href={`/delivery?project=${c.onboardingDeal.id}`}>{c.onboardingDeal.name}</Link> : c.onboardingDeal.name}
+                    </span>
+                  )}
+                  {c.warnings.length > 0 && <span className="warn small">{c.warnings.map((w) => WARNING_LABELS[w]).join(", ")}</span>}
+                </div>
+              </td>
+              <td>
+                <span className={c.churned ? `${delivery.stage} ${delivery.stageDone}` : c.warnings.includes("at_risk") ? `${delivery.stage} ${styles.stageRisk}` : delivery.stage}>{c.stageLabel}</span>
+              </td>
+              <td className={c.owner ? undefined : "warn"}>{c.owner ?? (c.churned ? "" : "None")}</td>
+              <td>{c.liveSince ? shortDate(c.liveSince) : <span className="muted">Not set</span>}</td>
+              {ASKS.map((a) => (
+                <td key={a.key}>
+                  <AskCell ask={ask(c, a.key)} />
+                </td>
+              ))}
+              <td style={{ textAlign: "right" }}>
+                <a href={hubspotDealUrl(c.id)} target="_blank" rel="noreferrer" className="btn-link">
+                  Open in HubSpot
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function WaitingList({ waiting, canSeeDelivery }: { waiting: Waiting[]; canSeeDelivery: boolean }) {
+  if (!waiting.length) return <p className="notice notice-good">Every onboarding deal handed to CS has a CS deal.</p>;
+  return (
+    <>
+      <p className={delivery.hint}>
+        To start one: in HubSpot, create a deal in the CS Pipeline for the customer, set its Deal owner and Live since, and link it to the onboarding deal (and the same company and contacts). It moves to Customers after the next sync.
+      </p>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Onboarding deal</th>
+              <th>Delivered by</th>
+              <th>Handed to CS</th>
+              <th style={{ textAlign: "right" }}>Waiting</th>
+              <th>
+                <span className="sr-only">HubSpot</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {waiting.map((w) => (
+              <tr key={w.id}>
+                <td>
+                  {canSeeDelivery ? (
+                    <Link href={`/delivery?project=${w.id}`} className={delivery.nameLink}>
+                      {w.name}
+                    </Link>
+                  ) : (
+                    w.name
+                  )}
+                </td>
+                <td>{w.deliveryOwner ?? ""}</td>
+                <td>{w.handedAt ? shortDate(w.handedAt) : ""}</td>
+                <td style={{ textAlign: "right" }}>{w.daysSinceHanded === null ? "" : plural(w.daysSinceHanded, "day")}</td>
+                <td style={{ textAlign: "right" }}>
+                  <a href={hubspotDealUrl(w.id)} target="_blank" rel="noreferrer" className="btn-link">
+                    Open in HubSpot
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function EmptyPipeline({ waiting, onWaiting }: { waiting: number; onWaiting: () => void }) {
+  return (
+    <div className={delivery.empty}>
+      <h2>No customers yet</h2>
+      <p className="muted">
+        Customers show here once there are deals in HubSpot&apos;s CS Pipeline. Create one per live customer, set its Deal owner and Live since, and link it to the customer&apos;s company and onboarding deal.
+      </p>
+      {waiting > 0 && (
+        <button type="button" className="btn" onClick={onWaiting}>
+          See the {plural(waiting, "onboarding deal")} waiting
+        </button>
+      )}
+    </div>
+  );
+}

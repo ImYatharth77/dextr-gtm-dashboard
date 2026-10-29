@@ -52,6 +52,14 @@ export const PROPERTIES: Record<SyncedObject, string[]> = {
     "health",
     "latest_update",
     "links",
+    // CS deals (the Customers tab): the Customer success group.
+    "cs_live_since",
+    "cs_review_status",
+    "cs_review_asked_on",
+    "cs_testimonial_status",
+    "cs_testimonial_asked_on",
+    "cs_upsell_status",
+    "cs_upsell_asked_on",
   ],
   call: [
     "hs_timestamp",
@@ -245,6 +253,13 @@ export function mapDeal(o: HubSpotObject) {
     health: text(p.health),
     latest_update: text(p.latest_update),
     links: text(p.links),
+    cs_live_since: dateOnly(p.cs_live_since),
+    cs_review_status: text(p.cs_review_status),
+    cs_review_asked_on: dateOnly(p.cs_review_asked_on),
+    cs_testimonial_status: text(p.cs_testimonial_status),
+    cs_testimonial_asked_on: dateOnly(p.cs_testimonial_asked_on),
+    cs_upsell_status: text(p.cs_upsell_status),
+    cs_upsell_asked_on: dateOnly(p.cs_upsell_asked_on),
     hs_modified_at: timestamp(p.hs_lastmodifieddate),
     archived: false,
   };

@@ -162,3 +162,6 @@ When a sales deal is won, a second deal for the same property goes in HubSpot's 
 
 Sales screens, the forecast and Home's numbers count only the Sales Pipeline (`default`), so onboarding deals never count as sales. Someone on the delivery team needs a HubSpot seat to be a Delivery owner, and their Gmail connected to HubSpot for their emails to show on the project's timeline.
 
+## Customers (customer success)
+
+When an onboarding deal reaches Handed to CS, a third deal for the customer goes in HubSpot's **CS Pipeline** (id `2660655830`; stages Active, At risk, and Churned as closed lost): link it to the onboarding deal and to the same company and contacts, set its **Deal owner**, and fill in the **Customer success** group on the deal: **Live since** (`cs_live_since`) and, for each ask, its status (`cs_review_status`, `cs_testimonial_status`, `cs_upsell_status`: Not yet, Asked, Done or Declined) and the date it was asked (`cs_review_asked_on`, `cs_testimonial_asked_on`, `cs_upsell_asked_on`). The internal names matter: the sync reads them. The Customers tab lists every CS deal with its asks; Customers → Waiting lists onboarding deals handed to CS with no CS deal yet. Run `supabase/migrations/20261029010000_customers.sql` before deploying. Who sees Customers is set per login on Settings → Logins.

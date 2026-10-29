@@ -11,6 +11,8 @@ import { STAGE_LABELS, TIMING_LABELS } from "@/lib/forecast/engine";
 import { loadForecastView } from "@/lib/forecast/load";
 import { dateSpan, monthName } from "@/lib/format";
 import { loadHome } from "@/lib/home/load";
+import { ASK_STATUS_LABELS, WARNING_LABELS as CUSTOMER_WARNING_LABELS } from "@/lib/customers/build";
+import { loadCustomers } from "@/lib/customers/load";
 import { WARNING_LABELS } from "@/lib/delivery/build";
 import { loadDelivery } from "@/lib/delivery/load";
 import type { Section } from "@/lib/access";
@@ -117,6 +119,20 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: "customers",
+    description:
+      "Customers, as on the Customers screen: each live customer in HubSpot's CS Pipeline (Active, At risk, Churned) with its owner, live-since date, the onboarding deal it came from, its asks (review, testimonial, upsell: Not yet, Asked, Done or Declined, with the date asked), warnings and a link; counts by stage and by ask; and the onboarding deals handed to CS with no CS deal yet. Use for customer success questions: who is at risk, who hasn't been asked for a review, testimonial or upsell yet, whose ask needs a follow-up.",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Words in the customer or onboarding deal name." },
+        owner: { type: "string", description: "Customer owner's name or first name." },
+        not_asked: { type: "string", enum: ["review", "testimonial", "upsell"], description: "Only customers not yet asked for this." },
+        include_churned: { type: "boolean", description: "Also churned customers. Default false." },
+      },
+    },
+  },
+  {
     name: "data_checks",
     description: "Whether data is reaching HubSpot: calls in Aircall but missing from HubSpot today, and people with open deals but no emails sent outside Dextr in the last 3 working days (received and internal emails don't count).",
     input_schema: { type: "object", properties: {} },
@@ -133,6 +149,7 @@ const TOOL_SECTION: Record<string, Section> = {
   person_activity: "sales",
   data_checks: "sales",
   delivery: "delivery",
+  customers: "customers",
 };
 
 /** The tools for these sections. */
@@ -150,6 +167,7 @@ export const TOOL_STATUS: Record<string, string> = {
   data_checks: "Checking data quality",
   person_activity: "Looking at their activity",
   delivery: "Checking onboarding",
+  customers: "Checking customers",
 };
 
 type Input = Record<string, unknown>;
@@ -175,6 +193,8 @@ export async function runTool(name: string, input: Input, ctx: { db: SupabaseCli
         return await personActivity(input, ctx.now);
       case "delivery":
         return await delivery(input, ctx.now);
+      case "customers":
+        return await customers(input, ctx.now);
       case "data_checks": {
         const c = await loadDataChecks(ctx.now);
         return { problems: dataCheckSentences(c), aircall_connected: c.aircallConnected, calls_today: c.calls, emails_last_3_working_days: c.emails };
@@ -386,5 +406,41 @@ async function delivery(input: Input, now: Date) {
       link: `/delivery?project=${p.id}`,
     })),
     won_waiting_for_onboarding: waiting.map((w) => ({ name: w.name, sold_by: w.owner, won: w.wonAt ? pacificDateKey(w.wonAt) : null, days_waiting: w.daysSinceWon, link: `/deals?deal=${w.id}` })),
+  };
+}
+
+async function customers(input: Input, now: Date) {
+  const { customers: all, waiting, summary } = await loadCustomers(now);
+  const query = str(input.query);
+  const owner = str(input.owner);
+  const notAsked = (["review", "testimonial", "upsell"] as const).find((k) => k === input.not_asked);
+  let list = input.include_churned === true ? all : all.filter((c) => !c.churned);
+  if (query) list = list.filter((c) => nameMatches(c.name, query) || nameMatches(c.onboardingDeal?.name, query));
+  if (owner) {
+    const owners = [...new Set(all.map((c) => c.owner).filter((n): n is string => !!n))];
+    const matched = matchOwners(owners, owner);
+    if (!matched.length) return { error: `No customer owner matches "${owner}".`, owners: owners.sort() };
+    list = list.filter((c) => c.owner && matched.includes(c.owner));
+  }
+  if (notAsked) list = list.filter((c) => c.asks.some((a) => a.key === notAsked && a.status === "not_yet"));
+  return {
+    current_customers: summary.current,
+    by_stage: summary.byStage.map((s) => ({ stage: s.label, customers: s.count })),
+    needing_attention: summary.needsAttention,
+    asks: summary.asks.map((a) => ({ ask: a.label, ...Object.fromEntries(Object.entries(a.counts).map(([k, n]) => [ASK_STATUS_LABELS[k as keyof typeof ASK_STATUS_LABELS], n])) })),
+    matching: list.length,
+    customers: list.slice(0, 40).map((c) => ({
+      id: c.id,
+      name: c.name,
+      stage: c.stageLabel,
+      churned: c.churned,
+      owner: c.owner,
+      live_since: c.liveSince,
+      onboarding_deal: c.onboardingDeal ? { name: c.onboardingDeal.name, link: `/delivery?project=${c.onboardingDeal.id}` } : null,
+      asks: c.asks.map((a) => ({ ask: a.label, status: ASK_STATUS_LABELS[a.status], asked_on: a.askedOn, days_since_asked: a.status === "asked" ? a.daysSinceAsked : null, needs_follow_up: a.overdue })),
+      warnings: c.warnings.map((w) => CUSTOMER_WARNING_LABELS[w]),
+      link: "/customers",
+    })),
+    handed_to_cs_waiting_for_cs_deal: waiting.map((w) => ({ name: w.name, delivered_by: w.deliveryOwner, handed_to_cs: w.handedAt ? pacificDateKey(w.handedAt) : null, days_waiting: w.daysSinceHanded })),
   };
 }
