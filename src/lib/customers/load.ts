@@ -1,20 +1,40 @@
 import "server-only";
 import { cache } from "react";
 import { requireSection } from "@/lib/auth";
-import { CS_PIPELINE, readCsDeals, readDealLinks, readOnboardingDeals, readStageHistory, readStages } from "@/lib/data/base";
+import { CS_PIPELINE, readChecklistDone, readChecklistTasks, readCsDeals, readDealLinks, readOnboardingDeals, readStageHistory, readStages } from "@/lib/data/base";
 import { loadOwnerDirectory } from "@/lib/owners";
+import { pacificDateKey } from "@/lib/time/pacific";
 import { buildCustomers, summarize, type Customer, type CustomersSummary, type Stage, type Waiting } from "./build";
+import { activeTasks, checklistFor, type Checklist, type ChecklistTask } from "./checklist";
 
 // The CS Pipeline's At risk stage, and the Onboarding Pipeline's Handed to CS.
 export const AT_RISK_STAGE = "4520909504";
 export const HANDED_TO_CS_STAGE = "4498607814";
 
-export type CustomersData = { customers: Customer[]; waiting: Waiting[]; stages: Stage[]; summary: CustomersSummary };
+export type CustomersData = {
+  customers: Customer[];
+  waiting: Waiting[];
+  stages: Stage[];
+  summary: CustomersSummary;
+  /** The quarterly checklist's tasks, in order. */
+  tasks: ChecklistTask[];
+  /** Each customer's checklist for its current quarter, by CS deal id. */
+  checklists: Record<number, Checklist>;
+};
 
 /** Every customer, the onboarding deals waiting for a CS deal, and the counts. */
 export const loadCustomers = cache(async (now: Date = new Date()): Promise<CustomersData> => {
   await requireSection("customers", "company");
-  const [cs, onboarding, stageRows, history, links, directory] = await Promise.all([readCsDeals(), readOnboardingDeals(), readStages(), readStageHistory(), readDealLinks(), loadOwnerDirectory()]);
+  const [cs, onboarding, stageRows, history, links, directory, taskRows, doneRows] = await Promise.all([
+    readCsDeals(),
+    readOnboardingDeals(),
+    readStages(),
+    readStageHistory(),
+    readDealLinks(),
+    loadOwnerDirectory(),
+    readChecklistTasks(),
+    readChecklistDone(),
+  ]);
   const stages: Stage[] = stageRows.filter((s) => s.pipeline_id === CS_PIPELINE).map((s) => ({ id: s.id, label: s.label, order: s.display_order, closed: s.is_closed }));
   const { customers, waiting } = buildCustomers({
     customers: cs.map((d) => ({
@@ -38,5 +58,13 @@ export const loadCustomers = cache(async (now: Date = new Date()): Promise<Custo
     names: new Map([...directory.values()].map((o) => [o.id, o.name])),
     now,
   });
-  return { customers, waiting, stages, summary: summarize(customers, waiting, stages) };
+  // Quarters run from the day each CS deal was created, on Pacific dates.
+  const today = pacificDateKey(now);
+  const tasks = activeTasks(taskRows);
+  const checklists: Record<number, Checklist> = {};
+  for (const d of cs) {
+    const done = doneRows.filter((r) => r.deal_id === d.id);
+    checklists[d.id] = checklistFor(d.created_at ? pacificDateKey(d.created_at) : today, today, tasks, done);
+  }
+  return { customers, waiting, stages, summary: summarize(customers, waiting, stages), tasks, checklists };
 });

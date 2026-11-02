@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { FilterBar, FilterSelect, FilterToggle, MultiPick, type PickOption } from "@/components/filter-bar";
 import { InfoTip } from "@/components/info-tip";
 import { ASK_STATUS_LABELS, ASKS, FOLLOW_UP_DAYS, WARNING_LABELS, type Ask, type AskKey, type Customer, type Stage, type Waiting, type Warning } from "@/lib/customers/build";
+import type { Checklist, ChecklistTask } from "@/lib/customers/checklist";
 import { shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
 import delivery from "../onboarding/delivery.module.css";
+import { ChecklistCount, CustomerChecklist, TaskEditor } from "./checklist";
 import styles from "./customers.module.css";
 
 // Customers: every deal in HubSpot's CS Pipeline, one per live customer, with
-// its checklist of asks. List is the customers; Waiting is the onboarding
-// deals handed to CS that nobody has made a CS deal for yet. The view and
-// filters live in the address bar, as on Onboarding.
+// its checklist of asks and its quarterly checklist. List is the customers;
+// Waiting is the onboarding deals handed to CS that nobody has made a CS deal
+// for yet; Checklist edits the quarterly tasks. The view and filters live in
+// the address bar, as on Onboarding.
 
-type View = "list" | "waiting";
+type View = "list" | "waiting" | "checklist";
 type Sort = "attention" | "name" | "live";
 
 const NONE = "none"; // "No owner" in the owner picker
@@ -26,13 +29,13 @@ const SORTS: [Sort, string][] = [
   ["live", "Live longest"],
 ];
 
-type Filters = { view: View; q: string; owners: string[]; stages: string[]; todo: string[]; warns: string[]; churned: boolean; sort: Sort };
+type Filters = { view: View; q: string; owners: string[]; stages: string[]; todo: string[]; warns: string[]; unfinished: boolean; churned: boolean; sort: Sort };
 
 function readFilters(p: URLSearchParams): Filters {
   const list = (k: string) => (p.get(k) ?? "").split(",").filter(Boolean);
-  const view = (["list", "waiting"] as const).find((v) => v === p.get("view")) ?? "list";
+  const view = (["list", "waiting", "checklist"] as const).find((v) => v === p.get("view")) ?? "list";
   const sort = SORTS.find(([s]) => s === p.get("sort"))?.[0] ?? "attention";
-  return { view, q: p.get("q") ?? "", owners: list("owner"), stages: list("stage"), todo: list("todo"), warns: list("warn"), churned: p.get("churned") === "1", sort };
+  return { view, q: p.get("q") ?? "", owners: list("owner"), stages: list("stage"), todo: list("todo"), warns: list("warn"), unfinished: p.get("unfinished") === "1", churned: p.get("churned") === "1", sort };
 }
 
 function writeFilters(f: Filters): string {
@@ -43,6 +46,7 @@ function writeFilters(f: Filters): string {
   if (f.stages.length) p.set("stage", f.stages.join(","));
   if (f.todo.length) p.set("todo", f.todo.join(","));
   if (f.warns.length) p.set("warn", f.warns.join(","));
+  if (f.unfinished) p.set("unfinished", "1");
   if (f.churned) p.set("churned", "1");
   if (f.sort !== "attention") p.set("sort", f.sort);
   const s = p.toString();
@@ -59,7 +63,21 @@ function sorted(list: Customer[], sort: Sort): Customer[] {
   return out;
 }
 
-export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: { customers: Customer[]; waiting: Waiting[]; stages: Stage[]; canSeeDelivery: boolean }) {
+export function CustomersScreen({
+  customers,
+  waiting,
+  stages,
+  tasks,
+  checklists,
+  canSeeDelivery,
+}: {
+  customers: Customer[];
+  waiting: Waiting[];
+  stages: Stage[];
+  tasks: ChecklistTask[];
+  checklists: Record<number, Checklist>;
+  canSeeDelivery: boolean;
+}) {
   const params = useSearchParams();
   const [f, setF] = useState<Filters>(() => readFilters(new URLSearchParams(params.toString())));
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
@@ -81,9 +99,10 @@ export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: 
         (!f.owners.length || f.owners.includes(c.owner ?? NONE)) &&
         (!f.stages.length || f.stages.includes(c.stageId)) &&
         (!f.todo.length || c.asks.some((a) => a.status === "not_yet" && f.todo.includes(a.key))) &&
-        (!f.warns.length || c.warnings.some((w) => f.warns.includes(w))),
+        (!f.warns.length || c.warnings.some((w) => f.warns.includes(w))) &&
+        (!f.unfinished || unfinished(checklists[c.id])),
     );
-  }, [customers, f]);
+  }, [customers, checklists, f]);
 
   const count = (pred: (c: Customer) => boolean) => current.filter(pred).length;
   const ownerOptions: PickOption[] = [
@@ -93,18 +112,20 @@ export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: 
   const stageOptions: PickOption[] = stages.map((s) => ({ value: s.id, label: s.label, count: customers.filter((c) => c.stageId === s.id).length }));
   const todoOptions: PickOption[] = ASKS.map((a) => ({ value: a.key, label: `${a.label} not asked yet`, count: count((c) => c.asks.some((x) => x.key === a.key && x.status === "not_yet")) }));
   const warnOptions: PickOption[] = (Object.keys(WARNING_LABELS) as Warning[]).map((w) => ({ value: w, label: WARNING_LABELS[w], count: count((c) => c.warnings.includes(w)) }));
-  const filtersSet = f.owners.length + f.stages.length + f.todo.length + f.warns.length + (f.churned ? 1 : 0);
-  const clear = () => set({ q: "", owners: [], stages: [], todo: [], warns: [], churned: false });
+  const filtersSet = f.owners.length + f.stages.length + f.todo.length + f.warns.length + (f.unfinished ? 1 : 0) + (f.churned ? 1 : 0);
+  const clear = () => set({ q: "", owners: [], stages: [], todo: [], warns: [], unfinished: false, churned: false });
   const attention = current.filter((c) => c.warnings.length).length;
 
   const summary =
-    f.view === "waiting"
+    f.view === "checklist"
+      ? null
+      : f.view === "waiting"
       ? waiting.length
         ? `${plural(waiting.length, "onboarding deal")} handed to CS with no CS deal yet, longest waiting first.`
         : "Every onboarding deal handed to CS has a CS deal."
-      : customers.length === 0
-        ? null
-        : `${plural(current.length, "customer")}${attention ? `, ${attention} needing attention` : ""}${churnedCount ? `. ${churnedCount} churned` : ""}.`;
+        : customers.length === 0
+          ? null
+          : `${plural(current.length, "customer")}${attention ? `, ${attention} needing attention` : ""}${churnedCount ? `. ${churnedCount} churned` : ""}.`;
 
   return (
     <section className="section" style={{ gap: 16 }}>
@@ -116,6 +137,7 @@ export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: 
             <span>
               Customer Success works through a checklist of asks: review, testimonial and upsell. Each has a status (Not yet, Asked, Done or Declined) and the date it was asked, set on the CS deal in HubSpot. A blank status counts as Not yet.
             </span>
+            <span>Each customer also has a quarterly checklist: the tasks on the Checklist tab, done every quarter. A customer&apos;s quarters start on the day its CS deal was created, and the checklist starts again empty each quarter.</span>
             <span>A customer needs attention when it&apos;s At risk, an ask has been waiting for an answer for over {FOLLOW_UP_DAYS} days, or it has no owner. Churned customers are never flagged. Days count on Pacific time.</span>
           </InfoTip>
         </div>
@@ -126,6 +148,7 @@ export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: 
           [
             ["list", "Customers", current.length],
             ["waiting", "Waiting", waiting.length],
+            ["checklist", "Checklist", tasks.length],
           ] as [View, string, number][]
         ).map(([v, label, n]) => (
           <button key={v} type="button" role="tab" aria-selected={f.view === v} className={delivery.tab} onClick={() => set({ view: v })}>
@@ -143,7 +166,9 @@ export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: 
         </div>
       )}
 
-      {f.view === "waiting" ? (
+      {f.view === "checklist" ? (
+        <TaskEditor tasks={tasks} />
+      ) : f.view === "waiting" ? (
         <WaitingList waiting={waiting} canSeeDelivery={canSeeDelivery} />
       ) : customers.length === 0 ? (
         <EmptyPipeline waiting={waiting.length} onWaiting={() => set({ view: "waiting" })} />
@@ -155,9 +180,10 @@ export function CustomersScreen({ customers, waiting, stages, canSeeDelivery }: 
             <MultiPick label="Still to ask" options={todoOptions} chosen={f.todo} onChange={(todo) => set({ todo })} />
             <MultiPick label="Warning" options={warnOptions} chosen={f.warns} onChange={(warns) => set({ warns })} />
             <FilterSelect label="Sort by" value={f.sort} options={SORTS} onChange={(sort) => set({ sort })} />
+            {tasks.length > 0 && <FilterToggle label="Checklist not finished" checked={f.unfinished} onChange={(unfinished) => set({ unfinished })} />}
             {churnedCount > 0 && <FilterToggle label="Show churned" checked={f.churned} onChange={(churned) => set({ churned })} />}
           </FilterBar>
-          <List customers={sorted(shown, f.sort)} canSeeDelivery={canSeeDelivery} onClear={clear} />
+          <List customers={sorted(shown, f.sort)} checklists={checklists} canSeeDelivery={canSeeDelivery} onClear={clear} onEditTasks={() => set({ view: "checklist" })} />
         </>
       )}
     </section>
@@ -174,7 +200,30 @@ function AskCell({ ask }: { ask: Ask }) {
   );
 }
 
-function List({ customers, canSeeDelivery, onClear }: { customers: Customer[]; canSeeDelivery: boolean; onClear: () => void }) {
+/** Some of this quarter's tasks still to do. */
+const unfinished = (c: Checklist | undefined) => !!c && c.done < c.total;
+
+function List({
+  customers,
+  checklists,
+  canSeeDelivery,
+  onClear,
+  onEditTasks,
+}: {
+  customers: Customer[];
+  checklists: Record<number, Checklist>;
+  canSeeDelivery: boolean;
+  onClear: () => void;
+  onEditTasks: () => void;
+}) {
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const toggle = (id: number) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   if (!customers.length) {
     return (
       <p className="muted" style={{ padding: "16px 4px" }}>
@@ -195,6 +244,7 @@ function List({ customers, canSeeDelivery, onClear }: { customers: Customer[]; c
             <th>Stage</th>
             <th>Owner</th>
             <th>Live since</th>
+            <th>This quarter</th>
             {ASKS.map((a) => (
               <th key={a.key}>{a.label}</th>
             ))}
@@ -205,41 +255,51 @@ function List({ customers, canSeeDelivery, onClear }: { customers: Customer[]; c
         </thead>
         <tbody>
           {customers.map((c) => (
-            <tr key={c.id}>
-              <td>
-                <div className={delivery.nameCell}>
-                  {c.companyId ? (
-                    <Link href={`/account?company=${c.companyId}`} className={delivery.nameLink}>
-                      {c.name}
-                    </Link>
-                  ) : (
-                    <span className={delivery.nameLink}>{c.name}</span>
-                  )}
-                  {c.onboardingDeal && (
-                    <span className="muted small">
-                      {/* The project's page is in Onboarding; without it, the name alone. */}
-                      Onboarding: {canSeeDelivery ? <Link href={`/onboarding?project=${c.onboardingDeal.id}`}>{c.onboardingDeal.name}</Link> : c.onboardingDeal.name}
-                    </span>
-                  )}
-                  {c.warnings.length > 0 && <span className="warn small">{c.warnings.map((w) => WARNING_LABELS[w]).join(", ")}</span>}
-                </div>
-              </td>
-              <td>
-                <span className={c.churned ? `${delivery.stage} ${delivery.stageDone}` : c.warnings.includes("at_risk") ? `${delivery.stage} ${styles.stageRisk}` : delivery.stage}>{c.stageLabel}</span>
-              </td>
-              <td className={c.owner ? undefined : "warn"}>{c.owner ?? (c.churned ? "" : "None")}</td>
-              <td>{c.liveSince ? shortDate(c.liveSince) : <span className="muted">Not set</span>}</td>
-              {ASKS.map((a) => (
-                <td key={a.key}>
-                  <AskCell ask={ask(c, a.key)} />
+            <Fragment key={c.id}>
+              <tr>
+                <td>
+                  <div className={delivery.nameCell}>
+                    {c.companyId ? (
+                      <Link href={`/account?company=${c.companyId}`} className={delivery.nameLink}>
+                        {c.name}
+                      </Link>
+                    ) : (
+                      <span className={delivery.nameLink}>{c.name}</span>
+                    )}
+                    {c.onboardingDeal && (
+                      <span className="muted small">
+                        {/* The project's page is in Onboarding; without it, the name alone. */}
+                        Onboarding: {canSeeDelivery ? <Link href={`/onboarding?project=${c.onboardingDeal.id}`}>{c.onboardingDeal.name}</Link> : c.onboardingDeal.name}
+                      </span>
+                    )}
+                    {c.warnings.length > 0 && <span className="warn small">{c.warnings.map((w) => WARNING_LABELS[w]).join(", ")}</span>}
+                  </div>
                 </td>
-              ))}
-              <td style={{ textAlign: "right" }}>
-                <a href={hubspotDealUrl(c.id)} target="_blank" rel="noreferrer" className="btn-link">
-                  Open in HubSpot
-                </a>
-              </td>
-            </tr>
+                <td>
+                  <span className={c.churned ? `${delivery.stage} ${delivery.stageDone}` : c.warnings.includes("at_risk") ? `${delivery.stage} ${styles.stageRisk}` : delivery.stage}>{c.stageLabel}</span>
+                </td>
+                <td className={c.owner ? undefined : "warn"}>{c.owner ?? (c.churned ? "" : "None")}</td>
+                <td>{c.liveSince ? shortDate(c.liveSince) : <span className="muted">Not set</span>}</td>
+                <td>{checklists[c.id] && <ChecklistCount checklist={checklists[c.id]} open={open.has(c.id)} onToggle={() => toggle(c.id)} />}</td>
+                {ASKS.map((a) => (
+                  <td key={a.key}>
+                    <AskCell ask={ask(c, a.key)} />
+                  </td>
+                ))}
+                <td style={{ textAlign: "right" }}>
+                  <a href={hubspotDealUrl(c.id)} target="_blank" rel="noreferrer" className="btn-link">
+                    Open in HubSpot
+                  </a>
+                </td>
+              </tr>
+              {open.has(c.id) && checklists[c.id] && (
+                <tr>
+                  <td colSpan={6 + ASKS.length} className={styles.checklistCell}>
+                    <CustomerChecklist dealId={c.id} checklist={checklists[c.id]} onEdit={onEditTasks} />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { requireProfile } from "@/lib/auth";
+import type { DoneRow, TaskRow } from "@/lib/customers/checklist";
 import type { Role } from "@/lib/forecast/engine";
 import { cachedRows, SETTINGS, SYNCED } from "./cached";
 
@@ -108,6 +109,17 @@ export const readCsDeals = cache(async () => {
     ["id"],
     [["archived", false], ["pipeline_id", CS_PIPELINE]],
   );
+});
+
+/** Customer Success's quarterly checklist: its tasks (removed ones too) and every tick. */
+export const readChecklistTasks = cache(async () => {
+  await requireMember();
+  return cachedRows<TaskRow>(SETTINGS, "cs_checklist_tasks", "id, label, position, archived_at", ["position", "id"]);
+});
+
+export const readChecklistDone = cache(async () => {
+  await requireMember();
+  return cachedRows<DoneRow>(SETTINGS, "cs_checklist_done", "deal_id, task_id, quarter_start, done_by_name, done_at", ["deal_id", "task_id", "quarter_start"]);
 });
 
 export type StageRow = { id: string; pipeline_id: string; label: string; display_order: number; is_closed: boolean };

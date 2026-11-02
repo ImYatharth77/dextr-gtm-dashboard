@@ -11,12 +11,13 @@ export const metadata: Metadata = { title: "Customer Success" };
 
 type Search = Promise<{ company?: string }>;
 
-// Customer Success: every deal in the CS Pipeline with its checklist of asks.
+// Customer Success: every deal in the CS Pipeline with its checklist of asks
+// and its quarterly checklist.
 async function AllCustomers() {
   // Per-request data: render at request time, never at build.
   await connection();
-  const [{ customers, waiting, stages }, sections] = await Promise.all([loadCustomers(), mySections()]);
-  return <CustomersScreen customers={customers} waiting={waiting} stages={stages} canSeeDelivery={sections.includes("delivery")} />;
+  const [{ customers, waiting, stages, tasks, checklists }, sections] = await Promise.all([loadCustomers(), mySections()]);
+  return <CustomersScreen customers={customers} waiting={waiting} stages={stages} tasks={tasks} checklists={checklists} canSeeDelivery={sections.includes("delivery")} />;
 }
 
 async function Content({ searchParams }: { searchParams: Search }) {

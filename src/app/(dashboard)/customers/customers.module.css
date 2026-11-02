@@ -45,3 +45,94 @@
   background: var(--level-1-bg);
   color: var(--level-1-ink);
 }
+
+/* The quarterly checklist: a customer's tick boxes, opened under its row,
+   and the editor for the list of tasks. */
+.countButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.countButton:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.checklistCell {
+  background: var(--surface-tint);
+}
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+}
+.checkItems {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checkItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.checkItem input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.checkDone {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+}
+.taskList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.taskRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.taskRow .input {
+  flex: 1;
+  min-width: 0;
+}
+.taskNumber {
+  width: 20px;
+  flex: none;
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .taskRow {
+    flex-wrap: wrap;
+  }
+  .taskRow .input {
+    flex-basis: calc(100% - 28px);
+  }
+}

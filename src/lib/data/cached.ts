@@ -17,7 +17,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /** HubSpot and Aircall data, refreshed by each sync. */
 export const SYNCED = "gtm-synced";
-/** Settings, the team roster and Pushed / inactive marks, changed in the dashboard. */
+/** Settings, the team roster, Pushed / inactive marks and the CS checklist, changed in the dashboard. */
 export const SETTINGS = "gtm-settings";
 
 // Fresh for 15 minutes (a sync's interval); never kept past an hour.
