@@ -22,7 +22,7 @@ type Search = Promise<{ q?: string }>;
 function dealHref(kind: DealKind, id: number, sections: Section[]): string | null {
   if (kind === "sales" && sections.includes("sales")) return `/deals?deal=${id}`;
   if (kind === "onboarding" && sections.includes("delivery")) return `/onboarding?project=${id}`;
-  if (kind === "cs" && sections.includes("customers")) return "/customers";
+  if (kind === "cs" && sections.includes("customers")) return `/customers?customer=${id}`;
   return null;
 }
 

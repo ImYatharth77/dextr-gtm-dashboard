@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { Checklist, ChecklistTask } from "@/lib/customers/checklist";
 import { shortDate } from "@/lib/format";
@@ -19,7 +20,8 @@ export function quarterLabel(c: Checklist): string {
 }
 
 /** One customer's tasks for this quarter, with a tick box each. */
-export function CustomerChecklist({ dealId, checklist, onEdit }: { dealId: number; checklist: Checklist; onEdit: () => void }) {
+/** On the list, onEdit switches to the Checklist tab; elsewhere it links there. */
+export function CustomerChecklist({ dealId, checklist, onEdit }: { dealId: number; checklist: Checklist; onEdit?: () => void }) {
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,9 +30,13 @@ export function CustomerChecklist({ dealId, checklist, onEdit }: { dealId: numbe
     return (
       <p className="muted small" style={{ margin: 0 }}>
         The checklist has no tasks yet.{" "}
-        <button type="button" className="btn-link" onClick={onEdit}>
-          Add the tasks
-        </button>
+        {onEdit ? (
+          <button type="button" className="btn-link" onClick={onEdit}>
+            Add the tasks
+          </button>
+        ) : (
+          <Link href="/customers?view=checklist">Add the tasks</Link>
+        )}
       </p>
     );
   }

@@ -30,6 +30,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 function dealHref(d: LifecycleDeal, sections: Section[]): string | null {
   if (d.kind === "sales" && sections.includes("sales")) return `/deals?deal=${d.id}`;
   if (d.kind === "onboarding" && sections.includes("delivery")) return `/onboarding?project=${d.id}`;
+  if (d.kind === "cs" && sections.includes("customers")) return `/customers?customer=${d.id}`;
   return null;
 }
 

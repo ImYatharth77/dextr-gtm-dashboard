@@ -10,6 +10,7 @@ import type { Checklist, ChecklistTask } from "@/lib/customers/checklist";
 import { shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
 import delivery from "../onboarding/delivery.module.css";
+import { LIST_KEY } from "./back-link";
 import { ChecklistCount, CustomerChecklist, TaskEditor } from "./checklist";
 import styles from "./customers.module.css";
 
@@ -85,6 +86,11 @@ export function CustomersScreen({
   useEffect(() => {
     const next = `/customers${writeFilters(f)}`;
     if (next !== window.location.pathname + window.location.search) window.history.replaceState(null, "", next);
+    try {
+      sessionStorage.setItem(LIST_KEY, next);
+    } catch {
+      // Storage blocked: "Back to Customer Success" goes to the list.
+    }
   }, [f]);
 
   const current = customers.filter((c) => !c.churned);
@@ -190,7 +196,7 @@ export function CustomersScreen({
   );
 }
 
-function AskCell({ ask }: { ask: Ask }) {
+export function AskCell({ ask }: { ask: Ask }) {
   const cls = ask.overdue ? styles.status_overdue : (styles[`status_${ask.status}`] ?? "");
   return (
     <div className={styles.ask}>
@@ -259,13 +265,9 @@ function List({
               <tr>
                 <td>
                   <div className={delivery.nameCell}>
-                    {c.companyId ? (
-                      <Link href={`/account?company=${c.companyId}`} className={delivery.nameLink}>
-                        {c.name}
-                      </Link>
-                    ) : (
-                      <span className={delivery.nameLink}>{c.name}</span>
-                    )}
+                    <Link href={`/customers?customer=${c.id}`} className={delivery.nameLink}>
+                      {c.name}
+                    </Link>
                     {c.onboardingDeal && (
                       <span className="muted small">
                         {/* The project's page is in Onboarding; without it, the name alone. */}
