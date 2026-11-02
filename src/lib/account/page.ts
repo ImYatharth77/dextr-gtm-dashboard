@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { activityItems, stageItems, TIMELINE_LIMIT, type ActivityRow, type TimelineItem } from "@/lib/activity/account";
 import { sectionsFor, type Section } from "@/lib/access";
+import { activityCounts, contactFacts, contractLabel, productList, propertyFacts, type ActivityCounts, type ContactFacts, type PropertyFacts, type Purchase } from "./details";
 import { requireSection } from "@/lib/auth";
 import { CS_PIPELINE, must, ONBOARDING_PIPELINE, readStages, SALES_PIPELINE } from "@/lib/data/base";
 import { loadOwnerDirectory } from "@/lib/owners";
@@ -17,7 +18,11 @@ const KIND_SECTION: Record<DealKind, Section> = { sales: "sales", onboarding: "d
 
 export type AccountPage = {
   company: { id: number; name: string; city: string | null; state: string | null; domain: string | null };
-  contacts: { name: string; jobTitle: string | null; email: string | null }[];
+  contacts: ContactFacts[];
+  property: PropertyFacts;
+  /** The latest won sales deal's products and price (GTM and admins). */
+  purchase: Purchase | null;
+  counts: ActivityCounts;
   deals: LifecycleDeal[];
   status: ReturnType<typeof currentStatus>;
   /** The company's CS deals as on Customer Success, with their asks and warnings (empty without that section). */
@@ -40,29 +45,29 @@ export async function loadAccountPage(db: SupabaseClient, companyId: number, now
   const sections = sectionsFor(await requireSection("sales", "delivery", "customers"));
   const sees = (kind: DealKind) => sections.includes(KIND_SECTION[kind]);
   const [companyRes, dealLinksRes, contactLinksRes] = await Promise.all([
-    db.from("hubspot_companies").select("id, name, city, state, domain").eq("id", companyId).eq("archived", false).maybeSingle(),
+    db.from("hubspot_companies").select("id, name, city, state, domain, phone, pms, property_type, rooms").eq("id", companyId).eq("archived", false).maybeSingle(),
     db.from("hubspot_associations").select("from_id").eq("from_type", "deal").eq("to_type", "company").eq("to_id", companyId),
     db.from("hubspot_associations").select("from_id").eq("from_type", "contact").eq("to_type", "company").eq("to_id", companyId),
   ]);
-  const company = must(companyRes, "the company") as { id: number; name: string | null; city: string | null; state: string | null; domain: string | null } | null;
+  const company = must(companyRes, "the company") as { id: number; name: string | null; city: string | null; state: string | null; domain: string | null; phone: string | null; pms: string | null; property_type: string | null; rooms: number | null } | null;
   if (!company) return null;
   const dealIds = [...new Set((must(dealLinksRes, "the company's deals") as { from_id: number }[]).map((l) => l.from_id))];
   const contactIds = [...new Set((must(contactLinksRes, "the company's contacts") as { from_id: number }[]).map((l) => l.from_id))];
 
   const [dealsRes, histRes, contactsRes, stages, directory, cs] = await Promise.all([
     dealIds.length
-      ? db.from("hubspot_deals").select("id, name, pipeline_id, stage_id, owner_id, delivery_owner_id, closed_by_id, amount, created_at, target_date, cs_live_since").in("id", dealIds).eq("archived", false)
+      ? db.from("hubspot_deals").select("id, name, pipeline_id, stage_id, owner_id, delivery_owner_id, closed_by_id, amount, created_at, target_date, cs_live_since, dextr_products, contract_duration").in("id", dealIds).eq("archived", false)
       : Promise.resolve({ data: [], error: null }),
     dealIds.length ? db.from("hubspot_deal_stage_history").select("deal_id, stage_id, entered_at, updated_by_user_id").in("deal_id", dealIds).order("entered_at") : Promise.resolve({ data: [], error: null }),
-    contactIds.length ? db.from("hubspot_contacts").select("first_name, last_name, email, job_title").in("id", contactIds.slice(0, 50)).eq("archived", false) : Promise.resolve({ data: [], error: null }),
+    contactIds.length ? db.from("hubspot_contacts").select("first_name, last_name, email, job_title, phone, mobile_phone").in("id", contactIds.slice(0, 50)).eq("archived", false) : Promise.resolve({ data: [], error: null }),
     readStages(),
     loadOwnerDirectory(),
     sections.includes("customers") ? loadCustomers(now) : Promise.resolve(null),
   ]);
-  type Row = { id: number; name: string | null; pipeline_id: string | null; stage_id: string | null; owner_id: number | null; delivery_owner_id: number | null; closed_by_id: number | null; amount: number | null; created_at: string | null; target_date: string | null; cs_live_since: string | null };
+  type Row = { id: number; name: string | null; pipeline_id: string | null; stage_id: string | null; owner_id: number | null; delivery_owner_id: number | null; closed_by_id: number | null; amount: number | null; created_at: string | null; target_date: string | null; cs_live_since: string | null; dextr_products: string | null; contract_duration: string | null };
   const rows = must(dealsRes as { data: Row[] | null; error: { message: string } | null }, "the deals");
   const hist = must(histRes as { data: HistRow[] | null; error: { message: string } | null }, "stage history");
-  const contacts = must(contactsRes as { data: { first_name: string | null; last_name: string | null; email: string | null; job_title: string | null }[] | null; error: { message: string } | null }, "contacts");
+  const contacts = must(contactsRes as { data: { first_name: string | null; last_name: string | null; email: string | null; job_title: string | null; phone: string | null; mobile_phone: string | null }[] | null; error: { message: string } | null }, "contacts");
 
   const nameByOwner = new Map([...directory.values()].map((o) => [o.id, o.name]));
   const nameByUser = new Map([...directory.values()].filter((o) => o.userId).map((o) => [o.userId!, o.name]));
@@ -92,10 +97,20 @@ export async function loadAccountPage(db: SupabaseClient, companyId: number, now
     })),
   );
 
+  // What they bought: the most recently won sales deal this person can see.
+  const lastWon = deals.filter((d) => d.won).sort((a, b) => (b.wonAt ?? "").localeCompare(a.wonAt ?? ""))[0];
+  const wonRow = lastWon ? rows.find((r) => r.id === lastWon.id) : undefined;
+
   return {
     company: { id: company.id, name: company.name ?? `Company ${company.id}`, city: company.city, state: company.state, domain: company.domain },
     // Contacts only alongside deals this person can see.
-    contacts: (deals.length ? contacts : []).map((c) => ({ name: [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email || "Unnamed contact", jobTitle: c.job_title, email: c.email })).sort((a, b) => a.name.localeCompare(b.name)),
+    contacts: (deals.length ? contacts : []).map(contactFacts).sort((a, b) => a.name.localeCompare(b.name)),
+    property: propertyFacts(company),
+    purchase:
+      lastWon && wonRow
+        ? { products: productList(wonRow.dextr_products), monthly: wonRow.amount, contract: contractLabel(wonRow.contract_duration), soldBy: lastWon.owner, closedBy: lastWon.closedBy, wonAt: lastWon.wonAt }
+        : null,
+    counts: activityCounts(timeline),
     deals,
     status: currentStatus(deals),
     cs: (cs?.customers ?? []).filter((c) => deals.some((d) => d.id === c.id)),

@@ -12,6 +12,7 @@ import { money, shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
 import { createClient } from "@/lib/supabase/server";
 import { Timeline } from "../(gtm)/deals/timeline";
+import { AccountDetails } from "./account-details";
 import styles from "../customers/customers.module.css";
 import delivery from "../onboarding/delivery.module.css";
 
@@ -142,17 +143,8 @@ async function AccountView({ id }: { id: number }) {
           <p className="notice">None of this account&apos;s deals are in the parts of the dashboard you can see.</p>
         )}
 
-        {contacts.length > 0 && (
-          <div className="small">
-            <span className="muted">{plural(contacts.length, "contact")}: </span>
-            {contacts
-              .slice(0, 8)
-              .map((c) => (c.jobTitle ? `${c.name} (${c.jobTitle})` : c.name))
-              .join(", ")}
-            {contacts.length > 8 ? `, and ${contacts.length - 8} more` : ""}
-          </div>
-        )}
       </section>
+      {deals.length > 0 && <AccountDetails property={page.property} purchase={page.purchase} contacts={contacts} counts={page.counts} />}
       {deals.length > 0 && <Timeline items={page.timeline} />}
       {page.timelineCapped && <p className="muted small">Showing the latest 200 activities for each deal.</p>}
       {page.dealsCapped && <p className="muted small">The timeline covers the 10 newest deals.</p>}

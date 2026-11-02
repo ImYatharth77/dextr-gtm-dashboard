@@ -15,6 +15,7 @@ import { money, shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
 import { createClient } from "@/lib/supabase/server";
 import { Timeline } from "../(gtm)/deals/timeline";
+import { AccountDetails } from "../account/account-details";
 import { BackLink } from "./back-link";
 import { DeliveryScreen } from "./delivery-screen";
 import styles from "./delivery.module.css";
@@ -142,6 +143,7 @@ async function ProjectView({ id }: { id: number }) {
           </div>
         )}
       </section>
+      <AccountDetails property={page.property} purchase={page.purchase} contacts={page.contacts} counts={page.counts} />
       <Timeline items={page.timeline} />
       {page.timelineCapped && <p className="muted small">Showing the latest 200 activities for each deal.</p>}
       <p className="muted small">

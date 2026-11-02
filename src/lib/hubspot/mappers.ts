@@ -24,7 +24,7 @@ export const ACTIVITY_TYPES: ActivityType[] = ["call", "email", "meeting", "note
 const MAX_BODY = 20_000;
 
 export const PROPERTIES: Record<SyncedObject, string[]> = {
-  company: ["name", "domain", "city", "state", "phone", "hubspot_owner_id", "hs_merged_object_ids"],
+  company: ["name", "domain", "city", "state", "phone", "hubspot_owner_id", "hs_merged_object_ids", "property_pms", "property_type", "number_of_rooms"],
   contact: ["firstname", "lastname", "email", "jobtitle", "phone", "mobilephone", "company", "hubspot_owner_id", "hs_merged_object_ids"],
   deal: [
     "hs_merged_object_ids",
@@ -56,6 +56,9 @@ export const PROPERTIES: Record<SyncedObject, string[]> = {
     "dealtype",
     // Ours: the HubSpot user who closed the deal (the owner brought it in).
     "closed_by",
+    // What they bought: Dextr's products (several, separated by ";") and the contract length.
+    "dextr_products",
+    "contract_duration",
     // CS deals (the Customers tab): the Customer Success group.
     "cs_live_since",
     "cs_review_status",
@@ -208,6 +211,9 @@ export function mapCompany(o: HubSpotObject) {
     city: text(p.city),
     state: text(p.state),
     phone: text(p.phone),
+    pms: text(p.property_pms),
+    property_type: text(p.property_type),
+    rooms: int(p.number_of_rooms),
     owner_id: int(p.hubspot_owner_id),
     hs_modified_at: timestamp(p.hs_lastmodifieddate),
     archived: false,
@@ -259,6 +265,8 @@ export function mapDeal(o: HubSpotObject) {
     links: text(p.links),
     deal_type: text(p.dealtype),
     closed_by_id: int(p.closed_by),
+    dextr_products: text(p.dextr_products),
+    contract_duration: text(p.contract_duration),
     cs_live_since: dateOnly(p.cs_live_since),
     cs_review_status: text(p.cs_review_status),
     cs_review_asked_on: dateOnly(p.cs_review_asked_on),
