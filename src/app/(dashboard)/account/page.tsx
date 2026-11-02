@@ -96,6 +96,7 @@ async function AccountView({ id }: { id: number }) {
                     <th>Deal</th>
                     <th>Stage</th>
                     <th>Owner</th>
+                    <th>Closed by</th>
                     <th>When</th>
                     <th style={{ textAlign: "right" }}>ACV</th>
                     <th>
@@ -122,6 +123,7 @@ async function AccountView({ id }: { id: number }) {
                           <span className={d.closed && !d.won ? `${delivery.stage} ${delivery.stageDone}` : delivery.stage}>{d.stageLabel}</span>
                         </td>
                         <td>{d.kind === "onboarding" ? (d.deliveryOwner ?? <span className="muted">No delivery owner</span>) : (d.owner ?? "")}</td>
+                        <td>{d.closedBy ?? ""}</td>
                         <td>{keyDate(d)}</td>
                         <td style={{ textAlign: "right" }}>{d.acv === null ? "" : money(d.acv)}</td>
                         <td style={{ textAlign: "right" }}>

@@ -17,7 +17,7 @@ const NAMES = new Map([
   [9, "Sydnie Suskind"],
 ]);
 
-const deal = (over: Partial<DealInput>): DealInput => ({ id: 1, name: "Harbor Inn", pipelineId: "default", stageId: "closedwon", ownerId: 3, deliveryOwnerId: null, amount: 500, createdAt: "2026-08-01T17:00:00Z", targetDate: null, liveSince: null, ...over });
+const deal = (over: Partial<DealInput>): DealInput => ({ id: 1, name: "Harbor Inn", pipelineId: "default", stageId: "closedwon", ownerId: 3, deliveryOwnerId: null, closedById: null, amount: 500, createdAt: "2026-08-01T17:00:00Z", targetDate: null, liveSince: null, ...over });
 
 describe("lifecycleDeals", () => {
   it("orders deals Sales, Onboarding, CS and fills in each pipeline's details", () => {
@@ -46,13 +46,28 @@ describe("lifecycleDeals", () => {
     expect(out[2]).toMatchObject({ owner: "Sydnie Suskind", liveSince: "2026-10-01", acv: null });
   });
 
+  it("names who closed a won sales deal, and leaves it empty when Closed by isn't set", () => {
+    const out = lifecycleDeals(
+      [deal({ id: 1, closedById: 7 }), deal({ id: 2, createdAt: "2026-07-01T00:00:00Z" }), deal({ id: 3, stageId: "contractsent", closedById: 7, createdAt: "2026-06-01T00:00:00Z" })],
+      PIPELINES,
+      STAGES,
+      [],
+      NAMES,
+    );
+    expect(out.map((d) => [d.id, d.owner, d.closedBy])).toEqual([
+      [1, "Raghu Ramdas", "Nihal Maharaj"],
+      [2, "Raghu Ramdas", null],
+      [3, "Raghu Ramdas", null],
+    ]);
+  });
+
   it("puts the newest deal first within a pipeline", () => {
     const out = lifecycleDeals([deal({ id: 1, createdAt: "2026-01-01T00:00:00Z" }), deal({ id: 2, createdAt: "2026-06-01T00:00:00Z" })], PIPELINES, STAGES, [], NAMES);
     expect(out.map((d) => d.id)).toEqual([2, 1]);
   });
 });
 
-const life = (over: Partial<LifecycleDeal>): LifecycleDeal => ({ id: 1, name: "Harbor Inn", kind: "sales", stageLabel: "Closed Won", closed: true, won: true, owner: null, deliveryOwner: null, acv: null, wonAt: null, targetDate: null, liveSince: null, createdAt: null, ...over });
+const life = (over: Partial<LifecycleDeal>): LifecycleDeal => ({ id: 1, name: "Harbor Inn", kind: "sales", stageLabel: "Closed Won", closed: true, won: true, owner: null, deliveryOwner: null, closedBy: null, acv: null, wonAt: null, targetDate: null, liveSince: null, createdAt: null, ...over });
 
 describe("currentStatus", () => {
   it("is the furthest pipeline reached", () => {

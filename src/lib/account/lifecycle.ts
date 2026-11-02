@@ -17,6 +17,7 @@ export type DealInput = {
   stageId: string | null;
   ownerId: number | null;
   deliveryOwnerId: number | null;
+  closedById: number | null;
   amount: number | null;
   createdAt: string | null;
   targetDate: string | null;
@@ -35,6 +36,8 @@ export type LifecycleDeal = {
   owner: string | null;
   /** Onboarding deals: who delivers it. */
   deliveryOwner: string | null;
+  /** Won sales deals: who closed it (HubSpot's Closed by), which may not be the owner. */
+  closedBy: string | null;
   /** ACV: Amount (monthly) times 12, as everywhere else. */
   acv: number | null;
   /** Sales deals: when it last entered Closed Won. */
@@ -73,6 +76,7 @@ export function lifecycleDeals(
       won,
       owner: name(d.ownerId),
       deliveryOwner: kind === "onboarding" ? name(d.deliveryOwnerId) : null,
+      closedBy: won ? name(d.closedById) : null,
       acv: d.amount !== null ? d.amount * 12 : null,
       wonAt,
       targetDate: kind === "onboarding" ? d.targetDate : null,

@@ -80,9 +80,9 @@ describe("mapDeal", () => {
   it("maps a CS deal's live date and asks", () => {
     const row = mapDeal({
       id: "501",
-      properties: { dealname: "Harbor Inn", pipeline: "2660655830", dealstage: "4520909503", cs_live_since: "2026-09-01", cs_review_status: "asked", cs_review_asked_on: "2026-10-20", cs_testimonial_status: "", cs_upsell_status: "not_yet", dealtype: "existingbusiness" },
+      properties: { dealname: "Harbor Inn", pipeline: "2660655830", dealstage: "4520909503", cs_live_since: "2026-09-01", cs_review_status: "asked", cs_review_asked_on: "2026-10-20", cs_testimonial_status: "", cs_upsell_status: "not_yet", dealtype: "existingbusiness", closed_by: "166889552" },
     });
-    expect(row).toMatchObject({ cs_live_since: "2026-09-01", cs_review_status: "asked", cs_review_asked_on: "2026-10-20", cs_testimonial_status: null, cs_testimonial_asked_on: null, cs_upsell_status: "not_yet", cs_upsell_asked_on: null, deal_type: "existingbusiness" });
+    expect(row).toMatchObject({ cs_live_since: "2026-09-01", cs_review_status: "asked", cs_review_asked_on: "2026-10-20", cs_testimonial_status: null, cs_testimonial_asked_on: null, cs_upsell_status: "not_yet", cs_upsell_asked_on: null, deal_type: "existingbusiness", closed_by_id: 166889552 });
   });
 });
 

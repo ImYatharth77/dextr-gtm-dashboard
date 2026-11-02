@@ -51,7 +51,7 @@ export async function loadAccountPage(db: SupabaseClient, companyId: number, now
 
   const [dealsRes, histRes, contactsRes, stages, directory, cs] = await Promise.all([
     dealIds.length
-      ? db.from("hubspot_deals").select("id, name, pipeline_id, stage_id, owner_id, delivery_owner_id, amount, created_at, target_date, cs_live_since").in("id", dealIds).eq("archived", false)
+      ? db.from("hubspot_deals").select("id, name, pipeline_id, stage_id, owner_id, delivery_owner_id, closed_by_id, amount, created_at, target_date, cs_live_since").in("id", dealIds).eq("archived", false)
       : Promise.resolve({ data: [], error: null }),
     dealIds.length ? db.from("hubspot_deal_stage_history").select("deal_id, stage_id, entered_at, updated_by_user_id").in("deal_id", dealIds).order("entered_at") : Promise.resolve({ data: [], error: null }),
     contactIds.length ? db.from("hubspot_contacts").select("first_name, last_name, email, job_title").in("id", contactIds.slice(0, 50)).eq("archived", false) : Promise.resolve({ data: [], error: null }),
@@ -59,7 +59,7 @@ export async function loadAccountPage(db: SupabaseClient, companyId: number, now
     loadOwnerDirectory(),
     sections.includes("customers") ? loadCustomers(now) : Promise.resolve(null),
   ]);
-  type Row = { id: number; name: string | null; pipeline_id: string | null; stage_id: string | null; owner_id: number | null; delivery_owner_id: number | null; amount: number | null; created_at: string | null; target_date: string | null; cs_live_since: string | null };
+  type Row = { id: number; name: string | null; pipeline_id: string | null; stage_id: string | null; owner_id: number | null; delivery_owner_id: number | null; closed_by_id: number | null; amount: number | null; created_at: string | null; target_date: string | null; cs_live_since: string | null };
   const rows = must(dealsRes as { data: Row[] | null; error: { message: string } | null }, "the deals");
   const hist = must(histRes as { data: HistRow[] | null; error: { message: string } | null }, "stage history");
   const contacts = must(contactsRes as { data: { first_name: string | null; last_name: string | null; email: string | null; job_title: string | null }[] | null; error: { message: string } | null }, "contacts");
@@ -67,7 +67,7 @@ export async function loadAccountPage(db: SupabaseClient, companyId: number, now
   const nameByOwner = new Map([...directory.values()].map((o) => [o.id, o.name]));
   const nameByUser = new Map([...directory.values()].filter((o) => o.userId).map((o) => [o.userId!, o.name]));
   const deals = lifecycleDeals(
-    rows.map((r) => ({ id: r.id, name: r.name, pipelineId: r.pipeline_id, stageId: r.stage_id, ownerId: r.owner_id, deliveryOwnerId: r.delivery_owner_id, amount: r.amount, createdAt: r.created_at, targetDate: r.target_date, liveSince: r.cs_live_since })),
+    rows.map((r) => ({ id: r.id, name: r.name, pipelineId: r.pipeline_id, stageId: r.stage_id, ownerId: r.owner_id, deliveryOwnerId: r.delivery_owner_id, closedById: r.closed_by_id, amount: r.amount, createdAt: r.created_at, targetDate: r.target_date, liveSince: r.cs_live_since })),
     PIPELINES,
     stages,
     hist,
