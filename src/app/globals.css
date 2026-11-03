@@ -1086,3 +1086,21 @@ th.sortable button:hover .sort-arrow {
 main section[id] {
   scroll-margin-top: 120px;
 }
+
+/* A timeline row: when, what kind, then the details. On a phone the details go below. */
+.timeline-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 150px) minmax(80px, 120px) minmax(0, 1fr);
+  gap: 4px 20px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+@media (max-width: 640px) {
+  .timeline-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+  .timeline-row > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
