@@ -152,6 +152,32 @@ end;
 $$;
 revoke all on function public.trigger_aircall_sync() from public, anon, authenticated;
 
+-- Call coaching, every 15 minutes: the app checks whether today's feedback is
+-- due and collects finished batches (20261105000000_coaching.sql schedules it).
+create or replace function public.trigger_coaching_run()
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  app_url text := (select decrypted_secret from vault.decrypted_secrets where name = 'app_url');
+  cron_secret text := (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret');
+begin
+  if app_url is null or cron_secret is null then
+    raise exception 'Missing vault secret(s):%. Store them with vault.create_secret (see the top of supabase/migrations/20261016020000_sync_schedule.sql).',
+      concat_ws(',', case when app_url is null then ' app_url' end, case when cron_secret is null then ' cron_secret' end);
+  end if;
+  return net.http_post(
+    url := rtrim(app_url, '/') || '/api/coaching/run',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || cron_secret),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 15000
+  );
+end;
+$$;
+revoke all on function public.trigger_coaching_run() from public, anon, authenticated;
+
 -- The deal's owner or an admin may set or clear an override.
 create or replace function public.can_override_deal(p_deal_id bigint)
 returns boolean
