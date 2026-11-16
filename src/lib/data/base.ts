@@ -37,6 +37,7 @@ export type DealRow = {
   resurface_after_days: number | null;
   /** HubSpot Deal type: "newbusiness", "existingbusiness" (an upsell to a live customer) or blank. */
   deal_type: string | null;
+  deal_source: string | null;
 };
 export type HistoryRow = { deal_id: number; stage_id: string; entered_at: string };
 export type ReconnectRow = { deal_id: number; lost_at: string; reconnected_by_name: string | null; reconnected_at: string };
@@ -55,7 +56,7 @@ export const ONBOARDING_PIPELINE = "2643252954";
 /** Every live (not deleted) sales deal. Onboarding deals are read by readOnboardingDeals. */
 export const readDeals = cache(async () => {
   await requireMember();
-  return cachedRows<DealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at, closed_lost_reason, resurface_after_days, deal_type", ["id"], [["archived", false], ["pipeline_id", SALES_PIPELINE]]);
+  return cachedRows<DealRow>(SYNCED, "hubspot_deals", "id, name, stage_id, owner_id, amount, created_at, next_step, next_step_date, next_activity_at, next_meeting_at, closed_lost_reason, resurface_after_days, deal_type, deal_source", ["id"], [["archived", false], ["pipeline_id", SALES_PIPELINE]]);
 });
 
 export type OnboardingDealRow = {

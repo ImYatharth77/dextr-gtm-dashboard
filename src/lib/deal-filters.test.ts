@@ -31,6 +31,7 @@ const deal = (d: Partial<DealRow>): DealRow => ({
   ownerId: 1,
   owner: "Rep One",
   acv: 3600,
+  source: null,
   createdAt: "2026-10-05",
   lastTouchAt: "2026-10-15",
   lastTouchTime: "2026-10-15T17:00:00Z",
@@ -57,7 +58,7 @@ const f = (patch: Partial<Filters>): Filters => ({ ...DEFAULT_FILTERS, view: "al
 describe("address bar round trip", () => {
   it("defaults write nothing, and anything set comes back the same", () => {
     expect(writeFilters(DEFAULT_FILTERS)).toBe("");
-    const set = f({ q: "inn", owners: ["Rep One", "Rep Two"], stages: ["demo_held"], status: "open", touch: "7", last: "email", amount: "missing", warns: ["any", "stuck"], from: "2026-10-01", to: "2026-10-10", rstates: ["due"], sort: "acv", dir: "desc", flat: true });
+    const set = f({ q: "inn", owners: ["Rep One", "Rep Two"], stages: ["demo_held"], sources: ["VRMA", "none"], status: "open", touch: "7", last: "email", amount: "missing", warns: ["any", "stuck"], from: "2026-10-01", to: "2026-10-10", rstates: ["due"], sort: "acv", dir: "desc", flat: true });
     expect(readFilters(new URLSearchParams(writeFilters(set)))).toEqual(set);
   });
 
@@ -123,6 +124,14 @@ describe("matches", () => {
     expect(matches(deal({ daysSinceTouch: null }), f({ touch: "7" }))).toBe(true);
     expect(matches(deal({ daysSinceTouch: 30 }), f({ touch: "never" }))).toBe(false);
     expect(matches(deal({ daysSinceTouch: null }), f({ touch: "never" }))).toBe(true);
+  });
+
+  it("deal source: any one chosen, and 'none' for deals with no source", () => {
+    expect(matches(deal({ source: "VRMA" }), f({ sources: ["VRMA", "DAI"] }))).toBe(true);
+    expect(matches(deal({ source: "Glamping Show" }), f({ sources: ["VRMA"] }))).toBe(false);
+    expect(matches(deal({ source: null }), f({ sources: ["none"] }))).toBe(true);
+    expect(matches(deal({ source: "DAI" }), f({ sources: ["none"] }))).toBe(false);
+    expect(matches(deal({ source: "DAI" }), { ...DEFAULT_FILTERS, view: "reconnect", sources: ["VRMA"] })).toBe(false);
   });
 
   it("last activity type, or none logged", () => {
@@ -237,6 +246,14 @@ describe("picker counts and the filter badge", () => {
     ]);
     expect(o.stages.find((s) => s.value === "demo_held")?.count).toBe(1); // Rep Two's only
   });
+  it("lists each deal source here, A to Z, then 'No source'", () => {
+    const deals = [deal({ source: "VRMA" }), deal({ source: "Glamping Show" }), deal({ source: "VRMA", owner: "Rep Two" }), deal({ source: null })];
+    expect(pickerOptions(deals, f({ owners: ["Rep One"] })).sources).toEqual([
+      { value: "Glamping Show", label: "Glamping Show", count: 1 },
+      { value: "VRMA", label: "VRMA", count: 1 },
+      { value: "none", label: "No source", count: 1 },
+    ]);
+  });
   it("Needs attention offers no 'No warnings'; the other views do", () => {
     const deals = [deal({ fixes: [fix("stuck")], flags: ["stuck"] })];
     expect(pickerOptions(deals, DEFAULT_FILTERS).warns.map((w) => w.value)).toEqual(["any", "stuck"]);
@@ -288,7 +305,8 @@ describe("rows from the activity data", () => {
 describe("CSV", () => {
   it("quotes commas, quotes and line breaks, and defuses formulas", () => {
     const out = dealsCsv([deal({ name: 'Inn, "The"', lastTouchText: "Line 1\nLine 2", nextStep: "=HYPERLINK(1)" })]).split("\n");
-    expect(out[0]).toContain("Deal,Company,Stage");
+    expect(out[0]).toContain("Deal,Company,Stage,Owner,Deal source,ACV");
+    expect(dealsCsv([deal({ source: "Glamping Show" })]).split("\n")[1]).toContain(",Rep One,Glamping Show,3600,");
     expect(dealsCsv([deal({ name: 'Inn, "The"' })])).toContain('"Inn, ""The"""');
     expect(dealsCsv([deal({ nextStep: "=HYPERLINK(1)" })])).toContain("'=HYPERLINK(1)");
   });

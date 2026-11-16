@@ -243,6 +243,7 @@ export function DealsScreen({ deals, companies, rigor, myOwnerId, isAdmin }: Pro
         <FilterBar search={f.q} onSearch={(q) => set({ q })} searchLabel="Search deal or company" count={filtersSet} onClear={filtersSet || f.q ? clear : null}>
           {has("owners") && <MultiPick label="Owner" options={options.owners} chosen={f.owners} onChange={(owners) => set({ owners })} />}
           {has("stages") && <MultiPick label="Stage" options={options.stages} chosen={f.stages} onChange={(stages) => set({ stages })} />}
+          {has("sources") && <MultiPick label="Deal source" options={options.sources} chosen={f.sources} onChange={(sources) => set({ sources })} />}
           {has("status") && <FilterSelect label="Status" value={f.status} onChange={(status) => set({ status })} options={[["all", "All"], ["open", "Open"], ["won", "Won"], ["lost", "Lost"]]} />}
           {has("rstates") && <MultiPick label="Status" options={options.rstates} chosen={f.rstates} onChange={(rstates) => set({ rstates })} />}
           {has("warns") && <MultiPick label="Warning" options={options.warns} chosen={f.warns} onChange={(warns) => set({ warns })} />}

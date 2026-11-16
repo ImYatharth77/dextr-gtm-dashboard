@@ -20,6 +20,8 @@ export type ActivityDeal = {
   owner: string;
   acv: number | null; // null when no Amount
   createdAt: string | null;
+  /** HubSpot's Deal Source: Glamping Show, VRMA, DAI, or null when not set. */
+  source: string | null;
   timing: TimingStatus | null;
   timingLabel: string | null;
   pushed: { by: string | null; at: string } | null;
@@ -117,6 +119,7 @@ export const loadActivity = cache(async (now: Date = new Date()): Promise<{ deal
       owner: nameOf(directory, d.owner_id),
       acv: d.amount === null ? null : d.amount * 12,
       createdAt: d.created_at,
+      source: d.deal_source,
       timing: f?.timing ?? null,
       timingLabel: f ? TIMING_LABELS[f.timing] : stage === "closed_lost" ? "Lost" : null,
       pushed: override ? { by: override.setByName, at: override.setAt } : null,

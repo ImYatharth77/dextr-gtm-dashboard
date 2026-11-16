@@ -22,6 +22,8 @@ export type DealRow = {
   ownerId: number | null;
   owner: string;
   acv: number | null;
+  /** HubSpot's Deal Source (Glamping Show, VRMA, DAI), or null. */
+  source: string | null;
   createdAt: string | null; // YYYY-MM-DD, Pacific
   lastTouchAt: string | null; // YYYY-MM-DD, Pacific
   /** The last touch's exact time, for "Oct 21, 3:05 PM". */
@@ -59,6 +61,7 @@ export function toRows(deals: ActivityDeal[], companyOf: Map<number, string>, ri
       ownerId: d.ownerId,
       owner: d.owner,
       acv: d.acv,
+      source: d.source,
       createdAt: d.createdAt ? pacificDateKey(d.createdAt) : null,
       lastTouchAt: d.lastTouch ? pacificDateKey(d.lastTouch.at) : null,
       lastTouchTime: d.lastTouch?.at ?? null,
@@ -90,6 +93,8 @@ export type Filters = {
   q: string;
   owners: string[];
   stages: string[];
+  /** Deal Sources, plus "none" (no source set). A deal matches any one chosen. */
+  sources: string[];
   status: "all" | "open" | "won" | "lost";
   /** "Over N days ago" (counting never-touched deals), or never touched. */
   touch: "any" | "3" | "7" | "10" | "never";
@@ -117,9 +122,9 @@ export const VIEW_SORT: Record<View, Pick<Filters, "sort" | "dir">> = {
 
 /** The filters each view shows; the others are kept but don't apply there. */
 export const VIEW_FILTERS: Record<View, (keyof Filters)[]> = {
-  attention: ["owners", "stages", "warns", "touch", "last", "amount", "from"],
-  all: ["owners", "stages", "status", "warns", "touch", "last", "amount", "from"],
-  reconnect: ["owners", "rstates", "touch", "last", "amount", "from"],
+  attention: ["owners", "stages", "sources", "warns", "touch", "last", "amount", "from"],
+  all: ["owners", "stages", "sources", "status", "warns", "touch", "last", "amount", "from"],
+  reconnect: ["owners", "sources", "rstates", "touch", "last", "amount", "from"],
 };
 
 export const DEFAULT_FILTERS: Filters = {
@@ -127,6 +132,7 @@ export const DEFAULT_FILTERS: Filters = {
   q: "",
   owners: [],
   stages: [],
+  sources: [],
   status: "all",
   touch: "any",
   last: "any",
@@ -158,6 +164,7 @@ export function readFilters(p: URLSearchParams, fallbackView: View = "attention"
     q: p.get("q") ?? "",
     owners: list("owner"),
     stages: list("stage"),
+    sources: list("source"),
     status: pick("status", ["all", "open", "won", "lost"] as const, "all"),
     touch: pick("touch", ["any", "3", "7", "10", "never"] as const, "any"),
     last: pick("last", ["any", "call", "email", "meeting", "none"] as const, "any"),
@@ -179,6 +186,7 @@ export function writeFilters(f: Filters): string {
   if (f.q) p.set("q", f.q);
   if (f.owners.length) p.set("owner", f.owners.join(","));
   if (f.stages.length) p.set("stage", f.stages.join(","));
+  if (f.sources.length) p.set("source", f.sources.join(","));
   for (const k of ["status", "touch", "last", "amount"] as const) if (f[k] !== DEFAULT_FILTERS[k]) p.set(k, f[k]);
   if (f.warns.length) p.set("warn", f.warns.join(","));
   if (f.from) p.set("from", f.from);
@@ -239,6 +247,7 @@ export function matches(d: DealRow, f: Filters, skip?: keyof Filters): boolean {
   if (q && !d.name.toLowerCase().includes(q) && !(d.company ?? "").toLowerCase().includes(q)) return false;
   if (on("owners") && f.owners.length && !f.owners.includes(d.owner)) return false;
   if (on("stages") && f.stages.length && !f.stages.includes(d.stage)) return false;
+  if (on("sources") && f.sources.length && !f.sources.includes(d.source ?? "none")) return false;
   if (on("status")) {
     if (f.status === "open" && !d.open) return false;
     if (f.status === "won" && d.stage !== "closed_won") return false;
@@ -345,6 +354,7 @@ export function pickerOptions(deals: DealRow[], f: Filters) {
   const without = (k: keyof Filters) => base.filter((d) => matches(d, f, k));
   const forOwners = without("owners");
   const forStages = without("stages");
+  const forSources = without("sources");
   const forWarns = without("warns");
   const forStates = without("rstates");
   const flagsHere = (Object.keys(FLAG_LABELS) as Flag[]).filter((fl) => base.some((d) => warningsIn(d, f.view).includes(fl)));
@@ -363,6 +373,10 @@ export function pickerOptions(deals: DealRow[], f: Filters) {
   return {
     owners: [...new Set(base.map((d) => d.owner))].sort().map((o) => ({ value: o, label: o, count: forOwners.filter((d) => d.owner === o).length })),
     stages: ALL_STAGES.filter((s) => base.some((d) => d.stage === s)).map((s) => ({ value: s, label: base.find((d) => d.stage === s)!.stageLabel, count: forStages.filter((d) => d.stage === s).length })),
+    sources: [
+      ...[...new Set(base.map((d) => d.source).filter((s): s is string => s !== null))].sort().map((s) => ({ value: s, label: s, count: forSources.filter((d) => d.source === s).length })),
+      { value: "none", label: "No source", count: forSources.filter((d) => d.source === null).length },
+    ],
     warns,
     rstates: states.map(([value, label]) => ({ value, label, count: forStates.filter((d) => d.reconnect?.state === value).length })),
   };
@@ -375,13 +389,14 @@ export function dealsCsv(rows: DealRow[]): string {
     const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const head = ["Deal", "Company", "Stage", "Owner", "ACV", "Created", "Last touch", "Days since touch", "Last activity", "Days in stage", "Next step", "Warnings", "What to do", "Lost reason", "Resurfaces"];
+  const head = ["Deal", "Company", "Stage", "Owner", "Deal source", "ACV", "Created", "Last touch", "Days since touch", "Last activity", "Days in stage", "Next step", "Warnings", "What to do", "Lost reason", "Resurfaces"];
   const body = rows.map((d) =>
     [
       d.name,
       d.company,
       d.stageLabel,
       d.owner,
+      d.source,
       d.acv,
       d.createdAt,
       d.lastTouchAt,

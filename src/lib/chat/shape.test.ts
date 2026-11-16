@@ -12,6 +12,7 @@ const deal = (d: Partial<ActivityDeal>): ActivityDeal => ({
   ownerId: 1,
   owner: "Divya Arora",
   acv: 3600,
+  source: null,
   createdAt: null,
   timing: null,
   timingLabel: null,
