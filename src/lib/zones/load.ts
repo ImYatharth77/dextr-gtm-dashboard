@@ -1,5 +1,5 @@
 import "server-only";
-import { loadForecastDeals, loadMembers, loadSettings } from "@/lib/forecast/load";
+import { loadForecastDeals, loadMembers, loadPlan, loadSettings } from "@/lib/forecast/load";
 import { pacificDateKey } from "@/lib/time/pacific";
 import { firstQuarter, quarterOf, repQuarter, type Quarter, type RepQuarter, type WonDeal } from "./engine";
 
@@ -16,7 +16,7 @@ export type ZoneBounds = { today: string; first: Quarter; current: Quarter };
  * `pick` returns comes back with the result.
  */
 export async function loadZones<T extends { quarters: Quarter[] }>(now: Date, pick: (bounds: ZoneBounds) => T): Promise<ZoneBounds & T & { reps: RepZones[] }> {
-  const [deals, members, settings] = await Promise.all([loadForecastDeals(), loadMembers(), loadSettings()]);
+  const [deals, members, settings, plan] = await Promise.all([loadForecastDeals(), loadMembers(), loadSettings(), loadPlan()]);
   // Same won ACV as the forecast: Amount x 12, the assumed fee when blank.
   const won: WonDeal[] = deals
     .filter((d) => d.stage === "closed_won")
@@ -27,7 +27,7 @@ export async function loadZones<T extends { quarters: Quarter[] }>(now: Date, pi
   const picked = pick(bounds);
   const { quarters } = picked;
   const reps = sellers
-    .map((m) => ({ ownerId: m.ownerId, name: m.name, role: m.role, rampStartMonth: m.rampStartMonth, quarters: quarters.map((q) => repQuarter(m, won, q, settings)) }))
+    .map((m) => ({ ownerId: m.ownerId, name: m.name, role: m.role, rampStartMonth: m.rampStartMonth, quarters: quarters.map((q) => repQuarter(m, won, q, plan)) }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return { ...bounds, ...picked, reps };
 }

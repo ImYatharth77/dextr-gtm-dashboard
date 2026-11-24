@@ -71,7 +71,10 @@ function Money({ m, month }: { m: CompanyData["money"]; month: string }) {
         <div className="stat-value">
           {money(m.forecast.expected)} <span className="muted small">of {money(m.forecast.target)}</span>
         </div>
-        <div className="muted small">{money(m.forecast.closed)} closed (ACV)</div>
+        <div className="muted small">
+          {money(m.forecast.closed)} closed (ACV)
+          {m.forecast.target > m.forecast.closed && <span className="warn">, {money(m.forecast.target - m.forecast.closed)} short</span>}
+        </div>
       </div>
     </div>
   );

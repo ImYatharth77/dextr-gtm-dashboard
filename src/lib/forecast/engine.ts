@@ -3,6 +3,9 @@
 // be checked against the sheet exactly (see engine.test.ts).
 //
 // Dates are Pacific calendar dates as "YYYY-MM-DD"; months are "YYYY-MM".
+// Targets come from the sales plan (lib/targets/plan.ts).
+
+import { companyTarget, EMPTY_PLAN, lineTarget, sellerTarget, type SalesPlan } from "@/lib/targets/plan";
 
 export type StageKey =
   | "qualified_opp"
@@ -71,7 +74,6 @@ export const TIMING_LABELS: Record<TimingStatus, string> = {
 export type ForecastSettings = {
   stages: Record<"qualified_opp" | "demo_scheduled" | "demo_held" | "negotiations" | "contract_sent", { probability: number; typicalDays?: number }>;
   timing: Record<Exclude<TimingStatus, "closed">, number>;
-  rampTargets: { rep: number[]; enterprise: number[] };
   /** Monthly fee assumed for a deal with no Amount (0 reproduces the sheet). */
   missingAmountMonthly: number;
 };
@@ -93,10 +95,6 @@ export const DEFAULT_FORECAST_SETTINGS: ForecastSettings = {
     pushed_inactive: 0,
     early_qualified_opp: 0.1,
     early_demo_scheduled: 0.25,
-  },
-  rampTargets: {
-    rep: [36000, 40000, 44000, 48000, 52000, 55000],
-    enterprise: [180000, 200000, 220000, 240000, 260000, 275000],
   },
   missingAmountMonthly: 300,
 };
@@ -215,11 +213,6 @@ export function rampMonth(rampStartMonth: string | null, month: string): number 
 // "removed" is the same, and also hidden from Settings → Team.
 export type Role = "rep" | "enterprise" | "leadership" | "onboarding" | "cs" | "excluded" | "removed";
 
-export function monthlyTarget(role: Role, ramp: number | null, settings: ForecastSettings = DEFAULT_FORECAST_SETTINGS): number | null {
-  if (ramp === null || (role !== "rep" && role !== "enterprise")) return null;
-  const table = settings.rampTargets[role];
-  return table[Math.min(ramp, table.length) - 1];
-}
 
 // ---------- rollups ----------
 
@@ -235,6 +228,9 @@ export type MemberForecast = Totals & {
   target: number | null;
 };
 
+/** A line of the sales plan this month: a seller, a shared channel, or an unhired seat. */
+export type LineForecast = Totals & { key: string; name: string; ownerIds: number[]; target: number; avgArr: number | null; demoToClose: number | null };
+
 export type StageRollup = { stage: StageKey; deals: number; pipelineAcv: number; weighted: number; expected: number; ceiling: number };
 
 export type ForecastSummary = {
@@ -246,6 +242,8 @@ export type ForecastSummary = {
   /** Deals owned by excluded or unknown owners. Counted in the company total. */
   other: Totals;
   company: Totals & { target: number };
+  /** Each line of the sales plan with a target this month, its owners' deals added up. */
+  lines: LineForecast[];
   byStage: StageRollup[];
   /** Weighted open pipeline divided by what's still needed to hit target. Null once target is met. */
   coverage: number | null;
@@ -269,6 +267,7 @@ export function forecastMonth(
   members: Member[],
   ctx: { asOf: string; month: string },
   settings: ForecastSettings = DEFAULT_FORECAST_SETTINGS,
+  plan: SalesPlan = EMPTY_PLAN,
 ): ForecastSummary {
   const results = deals.filter((d) => d.stage !== "closed_lost").map((d) => forecastDeal(d, ctx, settings));
   const memberById = new Map(members.map((m) => [m.ownerId, m]));
@@ -277,7 +276,7 @@ export function forecastMonth(
   for (const m of members) {
     if (m.role !== "rep" && m.role !== "enterprise") continue;
     const ramp = rampMonth(m.rampStartMonth, ctx.month);
-    perMember.set(m.ownerId, { ownerId: m.ownerId, name: m.name, role: m.role, rampMonth: ramp, target: monthlyTarget(m.role, ramp, settings), ...zero() });
+    perMember.set(m.ownerId, { ownerId: m.ownerId, name: m.name, role: m.role, rampMonth: ramp, target: sellerTarget(plan, m.ownerId, ctx.month), ...zero() });
   }
   const leadership = zero();
   const other = zero();
@@ -292,7 +291,15 @@ export function forecastMonth(
     add(company, d);
   }
   const memberRows = [...perMember.values()];
-  company.target = memberRows.reduce((s, m) => s + (m.target ?? 0), 0);
+  // The plan's lines: unhired seats and shared channels count toward the company target too.
+  company.target = companyTarget(plan, ctx.month);
+  const lines: LineForecast[] = plan.lines
+    .filter((l) => lineTarget(l, ctx.month) !== null)
+    .map((l) => {
+      const t: LineForecast = { key: l.key, name: l.name, ownerIds: l.ownerIds, target: lineTarget(l, ctx.month)!, avgArr: l.avgArr, demoToClose: l.demoToClose, ...zero() };
+      for (const d of results) if (d.ownerId !== null && l.ownerIds.includes(d.ownerId)) add(t, d);
+      return t;
+    });
 
   const byStage: StageRollup[] = OPEN_STAGES.map((stage) => {
     const ds = results.filter((d) => d.stage === stage);
@@ -316,6 +323,7 @@ export function forecastMonth(
     leadership,
     other,
     company,
+    lines,
     byStage,
     coverage: stillNeeded > 0 ? weighted / stillNeeded : null,
   };

@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FORECAST_SETTINGS, type Member } from "@/lib/forecast/engine";
+import { type Member } from "@/lib/forecast/engine";
+import { EMPTY_PLAN, type PlanLine, type SalesPlan } from "@/lib/targets/plan";
 import { daysLeft, firstQuarter, nextQuarter, parseQuarter, previousQuarter, quartersOfYear, quarterOf, repQuarter, zoneFor, type WonDeal } from "./engine";
 
-const s = DEFAULT_FORECAST_SETTINGS; // rep ramp: 36k, 40k, 44k, 48k, 52k, 55k
+const line = (key: string, ownerIds: number[], months: Record<string, number>): PlanLine => ({ key, name: key, segment: null, ownerIds, startDate: null, avgArr: null, demoToClose: null, months });
+// Owner 1 has targets all quarter; owner 3 starts in November ("-" in October
+// is a zero target, a month before the plan is none); 1 and 2 share a channel.
+const s: SalesPlan = {
+  ...EMPTY_PLAN,
+  lines: [
+    line("rep", [1], { "2026-09": 50000, "2026-10": 55000, "2026-11": 55000, "2026-12": 55000 }),
+    line("late", [3], { "2026-11": 36000, "2026-12": 40000 }),
+    line("channel", [1, 2], { "2026-10": 99000, "2026-11": 99000, "2026-12": 99000 }),
+    line("enterprise", [4], { "2026-10": 0, "2026-11": 20000, "2026-12": 30000 }),
+  ],
+};
 const rep: Member = { ownerId: 1, name: "Rep", role: "rep", rampStartMonth: "2026-04-01" };
 
 describe("quarterOf", () => {
@@ -34,7 +46,7 @@ describe("repQuarter", () => {
   ];
 
   it("adds the three monthly targets and the quarter's won ACV", () => {
-    // Ramp starts April: Oct, Nov, Dec are months 7, 8, 9 -> 55k each.
+    // The plan's own line only, not the channel the rep shares.
     const r = repQuarter(rep, won, quarterOf("2026-10-23"), s);
     expect(r.monthTargets).toEqual([55000, 55000, 55000]);
     expect(r.monthActuals).toEqual([30000, 12000, 0]);
@@ -46,26 +58,27 @@ describe("repQuarter", () => {
     expect(r.targetMissing).toBe(false);
   });
 
-  it("gives a partial target to a rep whose ramp starts mid-quarter, counting only those months", () => {
-    const late: Member = { ...rep, rampStartMonth: "2026-11-01" };
-    const r = repQuarter(late, won, quarterOf("2026-10-23"), s);
+  it("gives a partial target to a seller whose plan starts mid-quarter, counting only those months", () => {
+    const late = won.map((d) => (d.ownerId === 1 ? { ...d, ownerId: 3 } : d));
+    const r = repQuarter({ ...rep, ownerId: 3 }, late, quarterOf("2026-10-23"), s);
     expect(r.monthTargets).toEqual([null, 36000, 40000]);
     expect(r.target).toBe(76000);
-    expect(r.actual).toBe(12000); // the October deal is before the ramp
+    expect(r.actual).toBe(12000); // the October deal is before the plan
     expect(r.monthActuals).toEqual([30000, 12000, 0]); // still shown in its month
   });
 
-  it("leaves the zone blank when no month has a target", () => {
-    for (const m of [{ ...rep, rampStartMonth: null }, { ...rep, rampStartMonth: "2027-01-01" }, { ...rep, role: "leadership" as const }]) {
-      const r = repQuarter(m, won, quarterOf("2026-10-23"), s);
+  it("leaves the zone blank when the plan gives no target", () => {
+    for (const [m, plan] of [[{ ...rep, ownerId: 2 }, s], [rep, EMPTY_PLAN], [rep, { ...s, lines: [line("rep", [1], { "2027-01": 50000 })] }]] as [Member, SalesPlan][]) {
+      const r = repQuarter(m, won, quarterOf("2026-10-23"), plan);
       expect(r).toMatchObject({ target: null, attainment: null, zone: null, targetMissing: true });
     }
   });
 
-  it("uses the enterprise ramp for enterprise reps", () => {
-    const r = repQuarter({ ...rep, role: "enterprise", rampStartMonth: "2026-10-01" }, [], quarterOf("2026-10-23"), s);
-    expect(r.target).toBe(180000 + 200000 + 220000);
-    expect(r.zone).toBe(1);
+  it("a zero month (the model's \"-\") counts as a target month", () => {
+    const r = repQuarter({ ...rep, ownerId: 4, role: "enterprise" }, [{ id: 9, ownerId: 4, acv: 50000, closedOn: "2026-10-10" }], quarterOf("2026-10-23"), s);
+    expect(r.monthTargets).toEqual([0, 20000, 30000]);
+    expect(r.target).toBe(50000);
+    expect(r.zone).toBe(4);
   });
 });
 

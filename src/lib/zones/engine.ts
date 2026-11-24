@@ -2,16 +2,17 @@
 // quarterly target. Pure functions, unit-tested in engine.test.ts.
 //
 // - Quarters are calendar quarters (Q4 = Oct to Dec), dates in US Pacific.
-// - A month's target is the rep's ramp target for that month (Settings).
-//   The quarterly target adds up the months that have one, so a rep whose
-//   ramp starts mid-quarter gets a partial target, and only deals won in
-//   those months count.
+// - A month's target is the rep's own target in the sales plan (Settings →
+//   Targets, from the financial model). The quarterly target adds up the
+//   months that have one, so a rep who starts mid-quarter gets a partial
+//   target, and only deals won in those months count.
 // - Won ACV follows the forecast: Closed Won deals by the date they last
 //   entered Closed Won, ACV = Amount x 12 (the assumed fee when blank).
 // - The current quarter compares quarter-to-date won ACV with the full
 //   quarter's target, so everyone starts low and climbs.
 
-import { daysBetween, monthlyTarget, rampMonth, type ForecastSettings, type Member } from "@/lib/forecast/engine";
+import { daysBetween, type Member } from "@/lib/forecast/engine";
+import { sellerTarget, type SalesPlan } from "@/lib/targets/plan";
 import { ZONE_STARTS } from "./config";
 
 export type Quarter = {
@@ -68,8 +69,8 @@ export type RepQuarter = {
   targetMissing: boolean;
 };
 
-export function repQuarter(member: Member, won: WonDeal[], quarter: Quarter, settings: ForecastSettings): RepQuarter {
-  const monthTargets = quarter.months.map((m) => monthlyTarget(member.role, rampMonth(member.rampStartMonth, m), settings));
+export function repQuarter(member: Member, won: WonDeal[], quarter: Quarter, plan: SalesPlan): RepQuarter {
+  const monthTargets = quarter.months.map((m) => sellerTarget(plan, member.ownerId, m));
   const counted = new Set(quarter.months.filter((_, i) => monthTargets[i] !== null));
   const owned = won.filter((d) => d.ownerId === member.ownerId && d.closedOn);
   const monthActuals = quarter.months.map((m) => owned.filter((d) => d.closedOn!.startsWith(m)).reduce((s, d) => s + d.acv, 0));

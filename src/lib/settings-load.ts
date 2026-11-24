@@ -17,7 +17,7 @@ export const loadRigorSettings = cache(() => read("rigor", DEFAULT_RIGOR));
 
 /** Who last changed any setting, and when. */
 export async function lastSettingsChange(db: SupabaseClient): Promise<{ at: string; by: string | null } | null> {
-  const { data, error } = await db.from("app_settings").select("updated_at, updated_by").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await db.from("app_settings").select("updated_at, updated_by").neq("key", "sales_targets").order("updated_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(`Couldn't read when settings last changed: ${error.message}`);
   if (!data) return null;
   let by: string | null = null;

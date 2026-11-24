@@ -8,6 +8,7 @@ import { pipelineHealth, SINGLE_PROPERTY_MAX_MONTHLY } from "@/lib/metrics/pipel
 import { stageEvents } from "@/lib/metrics/stage-entries";
 import { requireSection } from "@/lib/auth";
 import { readDeals, readStageHistory } from "@/lib/data/base";
+import { AgainstPlan } from "./against-plan";
 import { ForecastChart } from "./forecast-chart";
 import { OpenDeals, type DealRow } from "./open-deals";
 import { InfoTip } from "@/components/info-tip";
@@ -97,11 +98,15 @@ async function Forecast() {
             <div className="stat-label">{percentOf(f.company.ceiling, target)} of target</div>
           </div>
           <div>
-            <div className="stat-label">Team target</div>
+            <div className="stat-label">Plan target</div>
             <div className="headline-value">{money(target)}</div>
           </div>
         </div>
       </section>
+
+      <Suspense fallback={<Loading label="Loading the plan" lines={4} />}>
+        <AgainstPlan />
+      </Suspense>
 
       <section className="section">
         <h2>Forecast by rep</h2>
@@ -229,7 +234,9 @@ async function Forecast() {
           </table>
         </div>
         <p className="muted small">
-          {f.coverage === null
+          {!target
+            ? "No plan target this month, so there's no coverage to show."
+            : f.coverage === null
             ? "This month's target is already met."
             : `Coverage: weighted pipeline is ${f.coverage.toFixed(2)}× the ${money(target - f.company.closed)} still needed this month.`}
         </p>

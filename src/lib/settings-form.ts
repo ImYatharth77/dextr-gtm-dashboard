@@ -119,12 +119,6 @@ function parseRules(fields: Fields, errors: string[]): Omit<ParsedSettings, "tea
     TIMING_FIELDS.map((t) => [t.key, percent(`timing.${t.key}`, `${t.label} (lands this month)`)]),
   ) as ForecastSettings["timing"];
 
-  const ramp = (role: "rep" | "enterprise", label: string) => {
-    const values = [1, 2, 3, 4, 5, 6].map((m) => dollars(`ramp.${role}.${m}`, `${label} month ${m === 6 ? "6 onward" : m} target`));
-    if (values.some((v, i) => i > 0 && v < values[i - 1])) errors.push(`${label} ramp targets shouldn't go down from one month to the next.`);
-    return values;
-  };
-  const rampTargets = { rep: ramp("rep", "Sales rep"), enterprise: ramp("enterprise", "Enterprise") };
   const missingAmountMonthly = dollars("missingAmountMonthly", "Monthly fee for a deal with no Amount");
 
   const funnel = Object.fromEntries(
@@ -139,7 +133,7 @@ function parseRules(fields: Fields, errors: string[]): Omit<ParsedSettings, "tea
     pastDueDaysAfterDemoHeld: wholeAtLeast("rigor.pastDueDays", "Days after Demo Held before a deal is past due", 1),
   };
 
-  return { forecast: { stages, timing, rampTargets, missingAmountMonthly }, funnel, rigor };
+  return { forecast: { stages, timing, missingAmountMonthly }, funnel, rigor };
 }
 
 function parseTeam(fields: Fields, errors: string[]): TeamChange[] {

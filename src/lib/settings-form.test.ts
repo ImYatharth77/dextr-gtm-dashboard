@@ -14,8 +14,6 @@ function defaultFields(): Record<string, string> {
     if (s.hasDays) f[`stage.${s.key}.typicalDays`] = String(st.typicalDays);
   }
   for (const t of TIMING_FIELDS) f[`timing.${t.key}`] = String(DEFAULT_FORECAST_SETTINGS.timing[t.key] * 100);
-  DEFAULT_FORECAST_SETTINGS.rampTargets.rep.forEach((v, i) => (f[`ramp.rep.${i + 1}`] = String(v)));
-  DEFAULT_FORECAST_SETTINGS.rampTargets.enterprise.forEach((v, i) => (f[`ramp.enterprise.${i + 1}`] = String(v)));
   f.missingAmountMonthly = "300";
   for (const [k, v] of Object.entries(DEFAULT_FUNNEL)) f[`funnel.${k}`] = String(Math.round(v * 100));
   DEFAULT_RIGOR.touchWarningDays.forEach((v, i) => (f[`rigor.touch.${i + 1}`] = String(v)));
@@ -80,10 +78,10 @@ describe("parseSettingsScope, whole form", () => {
   it("accepts a % sign, dollar signs and commas", () => {
     const f = defaultFields();
     f["stage.demo_held.probability"] = "45%";
-    f["ramp.rep.1"] = "$36,500";
+    f.missingAmountMonthly = "$1,300";
     const r = parseAll(f);
     expect(r.ok && r.value.forecast!.stages.demo_held.probability).toBe(0.45);
-    expect(r.ok && r.value.forecast!.rampTargets.rep[0]).toBe(36_500);
+    expect(r.ok && r.value.forecast!.missingAmountMonthly).toBe(1_300);
   });
 
   it("explains every invalid value and saves nothing", () => {
@@ -91,7 +89,6 @@ describe("parseSettingsScope, whole form", () => {
     f["stage.demo_held.probability"] = "140";
     f["stage.negotiations.typicalDays"] = "0";
     f["timing.on_pace"] = "";
-    f["ramp.rep.3"] = "1000";
     f["rigor.touch.2"] = "2";
     f["team.167992833.rampStart"] = "October";
     const r = parseAll(f);
@@ -101,7 +98,6 @@ describe("parseSettingsScope, whole form", () => {
       "Demo Held chance of closing must be a percentage from 0 to 100.",
       "Negotiations typical days to close must be a whole number of at least 1.",
       "On pace (lands this month) must be a percentage from 0 to 100.",
-      "Sales rep ramp targets shouldn't go down from one month to the next.",
       "Last touch warning levels must go up, for example 3, 7, 10.",
       "Raghu Ramdas's ramp start must be a month like 2026-10.",
       "Raghu Ramdas is a sales rep, so they need a ramp start month.",

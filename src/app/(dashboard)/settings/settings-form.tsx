@@ -2,7 +2,6 @@
 
 import { startTransition, useActionState, useState, useTransition } from "react";
 import type { ForecastSettings, Role } from "@/lib/forecast/engine";
-import { money } from "@/lib/format";
 import { FUNNEL_LABELS, type FunnelBaselines, type RigorSettings } from "@/lib/settings";
 import { ROLES, SELLER_ROLES, STAGE_FIELDS, TIMING_FIELDS } from "@/lib/settings-form";
 import { saveSettings, setTeamRemoved, type InviteState, type SaveState } from "./actions";
@@ -256,11 +255,9 @@ export function TeamForm(props: { canEdit: boolean; month: string; team: TeamRow
   );
 }
 
-/** Stage chances, timing, ramp targets, funnel baselines and the warning rules. */
+/** Stage chances, timing, funnel baselines and the warning rules. Targets come from the sales plan (Settings → Targets). */
 export function RulesForm(props: { canEdit: boolean; forecast: ForecastSettings; funnel: FunnelBaselines; rigor: RigorSettings }) {
   const { canEdit, forecast, funnel, rigor } = props;
-  const year = (role: "rep" | "enterprise") =>
-    Array.from({ length: 12 }, (_, i) => forecast.rampTargets[role][Math.min(i, 5)]).reduce((a, b) => a + b, 0);
   return (
     <ScopedForm scope="rules" canEdit={canEdit} label="rules">
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(460px, 100%), 1fr))", gap: 20 }}>
@@ -350,44 +347,6 @@ export function RulesForm(props: { canEdit: boolean; forecast: ForecastSettings;
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="section card" style={{ overflowX: "auto" }}>
-          <h2>Ramp targets</h2>
-          <p className="muted">Monthly ACV target by how many months someone has been on the team.</p>
-          <table className="num-table">
-            <thead>
-              <tr>
-                <th>Ramp month</th>
-                <th>Sales rep</th>
-                <th>Enterprise</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[1, 2, 3, 4, 5, 6].map((m) => (
-                <tr key={m}>
-                  <td>{m === 6 ? "Month 6 onward" : `Month ${m}`}</td>
-                  {(["rep", "enterprise"] as const).map((role) => (
-                    <td key={role}>
-                      <NumberInput
-                        name={`ramp.${role}.${m}`}
-                        label={`${role === "rep" ? "Sales rep" : "Enterprise"} month ${m} target, dollars`}
-                        defaultValue={forecast.rampTargets[role][m - 1]}
-                        disabled={!canEdit}
-                        prefix="$"
-                        width={110}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              <tr className="total-row">
-                <td>First 12 months</td>
-                <td>{money(year("rep"))}</td>
-                <td>{money(year("enterprise"))}</td>
-              </tr>
             </tbody>
           </table>
         </div>

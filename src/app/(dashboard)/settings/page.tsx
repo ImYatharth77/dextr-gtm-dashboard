@@ -4,7 +4,7 @@ import { cache, Suspense } from "react";
 import { sectionNames, sectionsFor } from "@/lib/access";
 import { requireProfile, type Profile } from "@/lib/auth";
 import { rampMonth, type Role } from "@/lib/forecast/engine";
-import { loadMembers, loadSettings } from "@/lib/forecast/load";
+import { loadMembers, loadPlan, loadSettings } from "@/lib/forecast/load";
 import { monthName } from "@/lib/format";
 import { lastSettingsChange, loadFunnelBaselines, loadRigorSettings } from "@/lib/settings-load";
 import { createClient } from "@/lib/supabase/server";
@@ -14,6 +14,7 @@ import { canViewLogs } from "@/lib/logs";
 import { lastSyncedAt } from "@/lib/sync/status";
 import { AddPersonForm, DeleteLoginButton, ResetPasswordButton, RoleForm, SectionsForm } from "./person-forms";
 import { RulesForm, TeamForm, type TeamRow } from "./settings-form";
+import { TargetsPanel } from "./targets-panel";
 import { SELLER_ROLES } from "@/lib/settings-form";
 import { Loading } from "@/components/loading";
 import { Tabs } from "@/components/tabs";
@@ -34,7 +35,7 @@ async function SettingsTabs() {
   const month = pacificMonthKey(now);
   const since = workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString();
 
-  const [members, forecast, funnel, rigor, owners, emails, changed] = await Promise.all([
+  const [members, forecast, funnel, rigor, owners, emails, changed, plan] = await Promise.all([
     loadMembers(),
     loadSettings(),
     loadFunnelBaselines(),
@@ -43,6 +44,7 @@ async function SettingsTabs() {
     // Counted in the database: a plain select would stop at Supabase's 1,000-row limit.
     db.rpc("emails_logged_since", { p_since: since }),
     lastSettingsChange(db),
+    loadPlan(),
   ]);
   if (owners.error) throw new Error(`Couldn't read HubSpot owners: ${owners.error.message}`);
   if (emails.error) throw new Error(`Couldn't count logged emails: ${emails.error.message}`);
@@ -96,6 +98,18 @@ async function SettingsTabs() {
       label="Settings"
       tabs={[
         { id: "team", label: "Team", content: <TeamForm canEdit={canEdit} month={monthName(month)} team={team} removed={removed} /> },
+        {
+          id: "targets",
+          label: "Targets",
+          content: (
+            <TargetsPanel
+              plan={plan}
+              team={members.filter((m) => SELLER_ROLES.includes(m.role)).map((m) => ({ ownerId: m.ownerId, fullName: m.name }))}
+              canEdit={canEdit}
+              month={month}
+            />
+          ),
+        },
         {
           id: "rules",
           label: "Forecast rules",

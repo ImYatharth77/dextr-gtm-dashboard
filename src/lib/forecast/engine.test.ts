@@ -7,12 +7,12 @@ import {
   forecastDeal,
   forecastMonth,
   lastDayOfMonth,
-  monthlyTarget,
   rampMonth,
   type ForecastDeal,
   type Member,
   type StageKey,
 } from "./engine";
+import { EMPTY_PLAN, type PlanLine, type SalesPlan } from "@/lib/targets/plan";
 
 // The answer key is the GTM Status sheet (docs/Dextr GTM Status.xlsx), as of
 // Oct 14, 2026. The sheet counts a deal with no Amount as $0, so these checks
@@ -42,6 +42,21 @@ const MEMBERS: (Member & { sheetName: string })[] = [
   { ownerId: 7, name: "Sajid Shariff", sheetName: "Sajid Shariff", role: "leadership", rampStartMonth: null },
 ];
 const ownerIdOf = (sheetName: string) => MEMBERS.find((m) => m.sheetName === sheetName)!.ownerId;
+
+// The sheet's October targets, as plan lines (the sheet's names map to the IDs above).
+const line = (name: string, ownerIds: number[], target: number): PlanLine => ({ key: name.toLowerCase(), name, segment: null, ownerIds, startDate: null, avgArr: null, demoToClose: null, months: { [fixture.month]: target } });
+const PLAN: SalesPlan = {
+  ...EMPTY_PLAN,
+  lines: [
+    line("Alex Ramirez", [1], 40_000),
+    line("Raghu Ramdas", [2], 40_000),
+    line("Divya Arora", [3], 36_000),
+    line("Mubarak", [4], 36_000),
+    line("Alex Woolsey", [5], 180_000),
+    line("Angel / Sajid", [6, 7], 0),
+    line("Offshore AE 3", [], 25_000),
+  ],
+};
 
 const deals: (ForecastDeal & { sheet: (typeof fixture.deals)[number]["sheet"] })[] = fixture.deals.map((d, i) => ({
   id: i + 1,
@@ -93,7 +108,7 @@ describe("every deal matches the GTM Status sheet", () => {
 });
 
 describe("rep and company totals match the sheet", () => {
-  const summary = forecastMonth(deals, MEMBERS, CTX, SHEET);
+  const summary = forecastMonth(deals, MEMBERS, CTX, SHEET, PLAN);
   const sheet = fixture.summary as Record<string, { rampMonth: number | null; target: number | null; closed: number; expected: number; ceiling: number }>;
 
   it.each(["Raghu Ramdas", "Alex Ramirez", "Divya Arora", "Mubarak"])("%s", (sheetName) => {
@@ -131,8 +146,25 @@ describe("rep and company totals match the sheet", () => {
     expect(summary.members.filter((m) => m.role === "rep").reduce((s, m) => s + m.target!, 0)).toBe(want.target);
   });
 
-  it("the dashboard's company target also includes Alex Woolsey ($152,000 + $180,000)", () => {
-    expect(summary.company.target).toBe(332_000);
+  it("the company target is every plan line: Alex Woolsey and an unhired seat too ($152,000 + $180,000 + $25,000)", () => {
+    expect(summary.company.target).toBe(357_000);
+  });
+
+  it("a shared line counts for the line, not for either seller, and an unhired seat has no deals", () => {
+    const shared = summary.lines.find((l) => l.key === "angel / sajid")!;
+    expect(shared.target).toBe(0); // the model's "-": in the plan, nothing due
+    expect(shared.closed).toBe(summary.leadership.closed);
+    const seat = summary.lines.find((l) => l.key === "offshore ae 3")!;
+    expect(seat).toMatchObject({ target: 25_000, closed: 0, expected: 0, ownerIds: [] });
+    const raghu = summary.lines.find((l) => l.key === "raghu ramdas")!;
+    expect(raghu.closed).toBe(summary.members.find((m) => m.ownerId === 2)!.closed);
+  });
+
+  it("no plan, no targets", () => {
+    const none = forecastMonth(deals, MEMBERS, CTX, SHEET);
+    expect(none.company.target).toBe(0);
+    expect(none.members.every((m) => m.target === null)).toBe(true);
+    expect(none.lines).toEqual([]);
   });
 });
 
@@ -220,27 +252,13 @@ describe("timing rules, edge by edge", () => {
   });
 });
 
-describe("ramp targets", () => {
+describe("ramp months", () => {
   it("counts ramp months from the ramp start month", () => {
     expect(rampMonth("2026-09-01", "2026-10")).toBe(2);
     expect(rampMonth("2026-10-01", "2026-10")).toBe(1);
     expect(rampMonth("2026-10-01", "2026-09")).toBeNull();
     expect(rampMonth(null, "2026-10")).toBeNull();
     expect(rampMonth("2026-09-01", "2027-03")).toBe(7);
-  });
-  it("uses the ramp table, month 6 onward at the top rate", () => {
-    expect(monthlyTarget("rep", 1)).toBe(36_000);
-    expect(monthlyTarget("rep", 2)).toBe(40_000);
-    expect(monthlyTarget("rep", 6)).toBe(55_000);
-    expect(monthlyTarget("rep", 14)).toBe(55_000);
-    expect(monthlyTarget("enterprise", 1)).toBe(180_000);
-    expect(monthlyTarget("enterprise", 9)).toBe(275_000);
-    expect(monthlyTarget("leadership", 1)).toBeNull();
-  });
-  it("adds up to the sheet's first-year totals ($605,000 rep, $3,025,000 enterprise)", () => {
-    const year = (role: "rep" | "enterprise") => Array.from({ length: 12 }, (_, i) => monthlyTarget(role, i + 1)!).reduce((a, b) => a + b, 0);
-    expect(year("rep")).toBe(605_000);
-    expect(year("enterprise")).toBe(3_025_000);
   });
 });
 

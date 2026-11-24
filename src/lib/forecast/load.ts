@@ -2,6 +2,7 @@ import { cache } from "react";
 import { requireSection } from "@/lib/auth";
 import { EXPANSION, readDeals, readOverrides, readStageHistory, readTeam, requireMember } from "@/lib/data/base";
 import { cachedSetting } from "@/lib/data/cached";
+import { EMPTY_PLAN, type SalesPlan } from "@/lib/targets/plan";
 import { pacificDateKey, pacificMonthKey } from "@/lib/time/pacific";
 import {
   DEFAULT_FORECAST_SETTINGS,
@@ -24,9 +25,15 @@ export const loadSettings = cache(async (): Promise<ForecastSettings> => {
   return {
     stages: { ...DEFAULT_FORECAST_SETTINGS.stages, ...saved.stages },
     timing: { ...DEFAULT_FORECAST_SETTINGS.timing, ...saved.timing },
-    rampTargets: { ...DEFAULT_FORECAST_SETTINGS.rampTargets, ...saved.rampTargets },
     missingAmountMonthly: saved.missingAmountMonthly ?? DEFAULT_FORECAST_SETTINGS.missingAmountMonthly,
   };
+});
+
+/** The sales plan from the financial model (Settings → Targets): each seller's target per month. Empty until imported. */
+export const loadPlan = cache(async (): Promise<SalesPlan> => {
+  await requireMember();
+  const saved = (await cachedSetting("sales_targets")) as Partial<SalesPlan> | null;
+  return { ...EMPTY_PLAN, ...saved, lines: Array.isArray(saved?.lines) ? saved.lines : [] };
 });
 
 export const loadMembers = cache(async (): Promise<(Member & { displayName: string; email: string | null; emailCheck: boolean })[]> => {
@@ -86,16 +93,18 @@ export type ForecastView = {
   /** Who marked each Pushed / inactive deal, and when. */
   overrides: Map<number, OverrideInfo>;
   settings: ForecastSettings;
+  plan: SalesPlan;
 };
 
 /** The forecast plus the names a screen needs to show it. */
 export const loadForecastView = cache(async (now: Date = new Date()): Promise<ForecastView> => {
   await requireSection("sales", "company");
-  const [deals, members, settings, overrideRows] = await Promise.all([loadForecastDeals(), loadMembers(), loadSettings(), readOverrides()]);
+  const [deals, members, settings, overrideRows, plan] = await Promise.all([loadForecastDeals(), loadMembers(), loadSettings(), readOverrides(), loadPlan()]);
   return {
-    forecast: forecastMonth(deals, members, { asOf: pacificDateKey(now), month: pacificMonthKey(now) }, settings),
+    forecast: forecastMonth(deals, members, { asOf: pacificDateKey(now), month: pacificMonthKey(now) }, settings, plan),
     owners: new Map(members.map((m) => [m.ownerId, { name: m.name, displayName: m.displayName, role: m.role }])),
     overrides: new Map(overrideRows.map((o) => [o.deal_id, { setByName: o.set_by_name, setAt: o.set_at }])),
     settings,
+    plan,
   };
 });

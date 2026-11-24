@@ -359,16 +359,23 @@ export function HomeView({ dataChecks, ...props }: HomeData & { dataChecks?: Rea
 
       <section className="section">
         <div className="card-head">
-          <h2>Revenue vs ramp target, {props.monthName}</h2>
+          <h2>Revenue vs plan target, {props.monthName}</h2>
           <InfoTip>
             <span>ACV is Annual Contract Value, the HubSpot Amount (monthly fee) times 12. Expected and Ceiling count deals from Demo Scheduled onwards, following the timing rules set in Settings.</span>
+            <span>Targets come from the financial model (Settings → Targets). The company target is every plan line, seats with no seller yet included.</span>
             <span>Leadership-owned deals count in the company total only.</span>
           </InfoTip>
         </div>
         <div className="muted">
             Company: <strong style={{ color: "var(--ink)" }}>{money(props.company.closed)}</strong> closed,{" "}
-            <strong style={{ color: "var(--ink)" }}>{money(props.company.expected)}</strong> expected, of {money(props.company.target)} target.{" "}
-            <Link href="/pipeline">See the full forecast</Link>
+            <strong style={{ color: "var(--ink)" }}>{money(props.company.expected)}</strong> expected, of {money(props.company.target)} target
+            {props.company.target > props.company.closed ? (
+              <>
+                ; <strong className="warn">{money(props.company.target - props.company.closed)} short</strong>
+              </>
+            ) : null}
+            .{" "}
+            <Link href="/pipeline">What closes the gap</Link>
         </div>
         <div className="table-scroll">
           <table className="num-table phone-cards">

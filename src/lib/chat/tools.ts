@@ -74,7 +74,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "forecast",
     description:
-      "This month's revenue forecast, as on Pipeline: company closed, expected and ceiling against target, each person against their ramp target, open pipeline by stage and coverage. With rep, also that person's open deals and what each adds to expected and ceiling.",
+      "This month's revenue forecast, as on Pipeline: company closed, expected and ceiling against target, each person against their target from the sales plan (the financial model), open pipeline by stage and coverage. With rep, also that person's open deals and what each adds to expected and ceiling.",
     input_schema: {
       type: "object",
       properties: { rep: { type: "string", description: "A person's name or first name, to include their deals." } },
@@ -313,7 +313,7 @@ async function forecast(input: Input, now: Date) {
     people: f.members.map((m) => ({ name: m.name, role: m.role, ramp_month: m.rampMonth, target: m.target, closed: Math.round(m.closed), expected: Math.round(m.expected), ceiling: Math.round(m.ceiling), expected_vs_target: m.target ? pct(m.expected / m.target) : null })),
     leadership: { closed: Math.round(f.leadership.closed), expected: Math.round(f.leadership.expected), ceiling: Math.round(f.leadership.ceiling) },
     by_stage: f.byStage.map((s) => ({ stage: STAGE_LABELS[s.stage], deals: s.deals, pipeline_acv: Math.round(s.pipelineAcv), weighted: Math.round(s.weighted), expected: Math.round(s.expected), ceiling: Math.round(s.ceiling) })),
-    coverage: f.coverage === null ? "target already met" : `${f.coverage.toFixed(2)}x`,
+    coverage: !f.company.target ? "no plan target this month" : f.coverage === null ? "target already met" : `${f.coverage.toFixed(2)}x`,
     missing_amount_counted_at_monthly: view.settings.missingAmountMonthly,
   };
   if (rep) {
