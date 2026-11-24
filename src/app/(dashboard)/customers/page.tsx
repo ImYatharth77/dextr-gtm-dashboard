@@ -17,6 +17,7 @@ import delivery from "../onboarding/delivery.module.css";
 import { BackLink } from "./back-link";
 import { CustomerChecklist } from "./checklist";
 import { AskCell, CustomersScreen } from "./customers-screen";
+import { CustomerIssues } from "./issues";
 
 export const metadata: Metadata = { title: "Customer Success" };
 
@@ -27,8 +28,8 @@ type Search = Promise<{ company?: string; customer?: string }>;
 async function AllCustomers() {
   // Per-request data: render at request time, never at build.
   await connection();
-  const [{ customers, waiting, stages, tasks, checklists }, sections] = await Promise.all([loadCustomers(), mySections()]);
-  return <CustomersScreen customers={customers} waiting={waiting} stages={stages} tasks={tasks} checklists={checklists} canSeeDelivery={sections.includes("delivery")} />;
+  const [{ customers, waiting, stages, tasks, checklists, issues }, sections] = await Promise.all([loadCustomers(), mySections()]);
+  return <CustomersScreen customers={customers} waiting={waiting} stages={stages} tasks={tasks} checklists={checklists} issues={issues} canSeeDelivery={sections.includes("delivery")} />;
 }
 
 async function CustomerView({ id }: { id: number }) {
@@ -98,6 +99,8 @@ async function CustomerView({ id }: { id: number }) {
           </a>
         </div>
       </section>
+
+      <CustomerIssues dealId={c.id} issues={page.issues} />
 
       <div className="section" style={{ gap: 8 }}>
         <h2>Quarterly checklist</h2>

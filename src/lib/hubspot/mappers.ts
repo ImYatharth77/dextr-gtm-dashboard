@@ -10,6 +10,8 @@ export const OBJECTS = {
   company: { hubspot: "companies", modified: "hs_lastmodifieddate" },
   contact: { hubspot: "contacts", modified: "lastmodifieddate" },
   deal: { hubspot: "deals", modified: "hs_lastmodifieddate" },
+  // Customer issues, on the CS deal's Tickets card (the Support Pipeline).
+  ticket: { hubspot: "tickets", modified: "hs_lastmodifieddate" },
   call: { hubspot: "calls", modified: "hs_lastmodifieddate" },
   email: { hubspot: "emails", modified: "hs_lastmodifieddate" },
   meeting: { hubspot: "meetings", modified: "hs_lastmodifieddate" },
@@ -26,6 +28,7 @@ const MAX_BODY = 20_000;
 export const PROPERTIES: Record<SyncedObject, string[]> = {
   company: ["name", "domain", "city", "state", "phone", "hubspot_owner_id", "hs_merged_object_ids", "property_pms", "property_type", "number_of_rooms"],
   contact: ["firstname", "lastname", "email", "jobtitle", "phone", "mobilephone", "company", "hubspot_owner_id", "hs_merged_object_ids"],
+  ticket: ["subject", "content", "hs_pipeline", "hs_pipeline_stage", "hs_ticket_priority", "hubspot_owner_id", "createdate", "closed_date", "hs_lastmodifieddate"],
   deal: [
     "hs_merged_object_ids",
     "dealname",
@@ -235,6 +238,23 @@ export function mapContact(o: HubSpotObject) {
     company_name: text(p.company),
     owner_id: int(p.hubspot_owner_id),
     hs_modified_at: timestamp(p.lastmodifieddate),
+    archived: false,
+  };
+}
+
+export function mapTicket(o: HubSpotObject) {
+  const p = o.properties;
+  return {
+    id: Number(o.id),
+    subject: text(p.subject),
+    content: longText(p.content),
+    pipeline_id: text(p.hs_pipeline),
+    stage_id: text(p.hs_pipeline_stage),
+    priority: text(p.hs_ticket_priority),
+    owner_id: int(p.hubspot_owner_id),
+    created_at: timestamp(p.createdate),
+    closed_at: timestamp(p.closed_date),
+    hs_modified_at: timestamp(p.hs_lastmodifieddate),
     archived: false,
   };
 }

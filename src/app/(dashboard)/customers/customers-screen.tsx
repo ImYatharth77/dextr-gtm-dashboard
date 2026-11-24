@@ -7,6 +7,7 @@ import { FilterBar, FilterSelect, FilterToggle, MultiPick, type PickOption } fro
 import { InfoTip } from "@/components/info-tip";
 import { ASK_STATUS_LABELS, ASKS, FOLLOW_UP_DAYS, WARNING_LABELS, type Ask, type AskKey, type Customer, type Stage, type Waiting, type Warning } from "@/lib/customers/build";
 import type { Checklist, ChecklistTask } from "@/lib/customers/checklist";
+import type { IssueCount } from "@/lib/customers/issues";
 import { shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
 import delivery from "../onboarding/delivery.module.css";
@@ -70,6 +71,7 @@ export function CustomersScreen({
   stages,
   tasks,
   checklists,
+  issues,
   canSeeDelivery,
 }: {
   customers: Customer[];
@@ -77,6 +79,7 @@ export function CustomersScreen({
   stages: Stage[];
   tasks: ChecklistTask[];
   checklists: Record<number, Checklist>;
+  issues: Record<number, IssueCount>;
   canSeeDelivery: boolean;
 }) {
   const params = useSearchParams();
@@ -189,7 +192,7 @@ export function CustomersScreen({
             {tasks.length > 0 && <FilterToggle label="Checklist not finished" checked={f.unfinished} onChange={(unfinished) => set({ unfinished })} />}
             {churnedCount > 0 && <FilterToggle label="Show churned" checked={f.churned} onChange={(churned) => set({ churned })} />}
           </FilterBar>
-          <List customers={sorted(shown, f.sort)} checklists={checklists} canSeeDelivery={canSeeDelivery} onClear={clear} onEditTasks={() => set({ view: "checklist" })} />
+          <List customers={sorted(shown, f.sort)} checklists={checklists} issues={issues} canSeeDelivery={canSeeDelivery} onClear={clear} onEditTasks={() => set({ view: "checklist" })} />
         </>
       )}
     </section>
@@ -209,15 +212,20 @@ export function AskCell({ ask }: { ask: Ask }) {
 /** Some of this quarter's tasks still to do. */
 const unfinished = (c: Checklist | undefined) => !!c && c.done < c.total;
 
+// An open issue this old is flagged on the list.
+const OLD_ISSUE_DAYS = 7;
+
 function List({
   customers,
   checklists,
+  issues,
   canSeeDelivery,
   onClear,
   onEditTasks,
 }: {
   customers: Customer[];
   checklists: Record<number, Checklist>;
+  issues: Record<number, IssueCount>;
   canSeeDelivery: boolean;
   onClear: () => void;
   onEditTasks: () => void;
@@ -251,6 +259,7 @@ function List({
             <th>Owner</th>
             <th>Live since</th>
             <th>This quarter</th>
+            <th>Issues</th>
             {ASKS.map((a) => (
               <th key={a.key}>{a.label}</th>
             ))}
@@ -283,6 +292,15 @@ function List({
                 <td className={c.owner ? undefined : "warn"}>{c.owner ?? (c.churned ? "" : "None")}</td>
                 <td>{c.liveSince ? shortDate(c.liveSince) : <span className="muted">Not set</span>}</td>
                 <td>{checklists[c.id] && <ChecklistCount checklist={checklists[c.id]} open={open.has(c.id)} onToggle={() => toggle(c.id)} />}</td>
+                <td>
+                  {issues[c.id] ? (
+                    <Link href={`/customers?customer=${c.id}`} className={`${styles.status} ${(issues[c.id].oldestDays ?? 0) >= OLD_ISSUE_DAYS ? styles.status_overdue : styles.status_declined}`}>
+                      {issues[c.id].open} open{issues[c.id].oldestDays ? `, oldest ${issues[c.id].oldestDays}d` : ""}
+                    </Link>
+                  ) : (
+                    <span className="muted">None</span>
+                  )}
+                </td>
                 {ASKS.map((a) => (
                   <td key={a.key}>
                     <AskCell ask={ask(c, a.key)} />
@@ -296,7 +314,7 @@ function List({
               </tr>
               {open.has(c.id) && checklists[c.id] && (
                 <tr>
-                  <td colSpan={6 + ASKS.length} className={styles.checklistCell}>
+                  <td colSpan={7 + ASKS.length} className={styles.checklistCell}>
                     <CustomerChecklist dealId={c.id} checklist={checklists[c.id]} onEdit={onEditTasks} />
                   </td>
                 </tr>

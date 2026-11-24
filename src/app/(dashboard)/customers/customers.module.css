@@ -136,3 +136,24 @@
     flex-basis: calc(100% - 28px);
   }
 }
+
+/* A customer's issues: one row per HubSpot ticket, its status picker on the right. */
+.issueList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.issueRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: start;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+@media (max-width: 640px) {
+  .issueRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

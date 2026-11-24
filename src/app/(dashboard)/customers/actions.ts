@@ -4,7 +4,10 @@ import { refresh, updateTag } from "next/cache";
 import { requireSection, shortName } from "@/lib/auth";
 import { quarterFor } from "@/lib/customers/checklist";
 import { CS_PIPELINE } from "@/lib/data/base";
-import { SETTINGS } from "@/lib/data/cached";
+import { SETTINGS, SYNCED } from "@/lib/data/cached";
+import { HubSpotClient, HubSpotError } from "@/lib/hubspot/client";
+import { mapTicket, PROPERTIES } from "@/lib/hubspot/mappers";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { pacificDateKey } from "@/lib/time/pacific";
 
@@ -12,6 +15,9 @@ import { pacificDateKey } from "@/lib/time/pacific";
 // list of tasks. Anyone who sees Customer Success can do both (admins see
 // every section). Writes run as the logged-in user, so the database applies
 // the same rule (supabase/migrations/20261102020000_cs_checklist.sql).
+//
+// And a customer issue's status: saved to the ticket in HubSpot, then copied
+// into the dashboard.
 
 export type ChecklistResult = { error?: string; ok?: boolean };
 
@@ -115,5 +121,53 @@ async function update(taskId: number, patch: { label?: string; archived_at?: str
 /** The Customer Success page reads the checklist from the cache: clear it so the change shows now. */
 function saved(): ChecklistResult {
   updateTag(SETTINGS);
+  return { ok: true };
+}
+
+/** Moves a customer's ticket to another status in HubSpot, then copies it into the dashboard so it shows now. */
+export async function setIssueStatus(ticketId: number, statusId: string): Promise<ChecklistResult> {
+  await requireSection("customers");
+  refresh(); // see setChecklistItem
+  if (!Number.isSafeInteger(ticketId) || !statusId) return { error: "Unknown ticket." };
+  const token = process.env.HUBSPOT_ACCESS_TOKEN?.trim();
+  if (!token) return { error: "HUBSPOT_ACCESS_TOKEN is not set." };
+
+  // Read as this person: it must be a ticket on a CS deal they can see.
+  const db = await createClient();
+  const [ticketRes, linksRes] = await Promise.all([
+    db.from("hubspot_tickets").select("id, pipeline_id, stage_id").eq("id", ticketId).eq("archived", false).maybeSingle(),
+    db.from("hubspot_associations").select("to_id").eq("from_type", "ticket").eq("from_id", ticketId).eq("to_type", "deal"),
+  ]);
+  if (ticketRes.error || linksRes.error) return { error: `Couldn't read the ticket: ${(ticketRes.error ?? linksRes.error)!.message}` };
+  const ticket = ticketRes.data;
+  if (!ticket) return { error: "That ticket isn't in the dashboard any more. It may have been deleted in HubSpot." };
+  const dealIds = (linksRes.data ?? []).map((l) => l.to_id as number);
+  const { data: csDeals, error: dealError } = dealIds.length ? await db.from("hubspot_deals").select("id").in("id", dealIds).eq("pipeline_id", CS_PIPELINE).eq("archived", false) : { data: [], error: null };
+  if (dealError) return { error: `Couldn't read the ticket's deal: ${dealError.message}` };
+  if (!csDeals?.length) return { error: "That ticket isn't on a customer's CS deal any more." };
+  if (ticket.stage_id === statusId) return { ok: true };
+  const { data: status, error: statusError } = await db.from("hubspot_ticket_stages").select("id").eq("id", statusId).eq("pipeline_id", ticket.pipeline_id ?? "").maybeSingle();
+  if (statusError) return { error: `Couldn't read the statuses: ${statusError.message}` };
+  if (!status) return { error: "That status isn't in the ticket's pipeline. Refresh the page." };
+
+  const hs = new HubSpotClient(token);
+  try {
+    await hs.update("tickets", String(ticketId), { hs_pipeline_stage: statusId });
+  } catch (err) {
+    if (err instanceof HubSpotError && err.status === 403) return { error: "The dashboard's HubSpot key can't change tickets. Tick the tickets write permission on its private app in HubSpot." };
+    if (err instanceof HubSpotError && err.status === 404) return { error: "That ticket was deleted in HubSpot." };
+    return { error: `HubSpot didn't take it: ${err instanceof Error ? err.message : String(err)}` };
+  }
+
+  // HubSpot sets the closed date itself: read the ticket back and save it.
+  try {
+    const [full] = await hs.batchRead("tickets", [String(ticketId)], PROPERTIES.ticket);
+    const row = full ? mapTicket(full) : { id: ticketId, stage_id: statusId };
+    const { error } = await createAdminClient().from("hubspot_tickets").update({ ...row, synced_at: new Date().toISOString() }).eq("id", ticketId);
+    if (error) throw new Error(error.message);
+  } catch (err) {
+    return { error: `Saved in HubSpot, but the dashboard shows it after the next sync (${err instanceof Error ? err.message : String(err)}).` };
+  }
+  updateTag(SYNCED);
   return { ok: true };
 }

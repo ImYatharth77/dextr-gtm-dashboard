@@ -87,7 +87,7 @@ export class HubSpotClient {
   }
 
   /** Retries rate limits and HubSpot-side errors, unless retry is false (for creates, which mustn't run twice). */
-  async request<T>(method: "GET" | "POST", path: string, body?: unknown, kind: "general" | "search" = "general", retry = true): Promise<T> {
+  async request<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown, kind: "general" | "search" = "general", retry = true): Promise<T> {
     for (let attempt = 1; ; attempt++) {
       await this.pace(kind);
       this.requestCount++;
@@ -268,6 +268,11 @@ export class HubSpotClient {
     return this.request<HubSpotObject>("POST", `/crm/objects/${API_VERSION}/${objectType}`, { properties }, "general", false);
   }
 
+  /** Changes some of one record's properties and returns it. Never retried, like create. */
+  async update(objectType: string, id: string, properties: Record<string, string>): Promise<HubSpotObject> {
+    return this.request<HubSpotObject>("PATCH", `/crm/objects/${API_VERSION}/${objectType}/${id}`, { properties }, "general", false);
+  }
+
   /** Links each pair with HubSpot's default (unlabelled) association. Safe to repeat. */
   async associate(fromType: string, toType: string, pairs: [string, string][]): Promise<void> {
     for (const chunk of chunks(pairs, 100)) {
@@ -303,13 +308,22 @@ export class HubSpotClient {
   }
 
   async dealPipelines() {
+    return this.pipelines("deals");
+  }
+
+  /** Ticket pipelines and their statuses (New, Waiting on contact, Waiting on us, Closed). */
+  async ticketPipelines() {
+    return this.pipelines("tickets");
+  }
+
+  private async pipelines(objectType: "deals" | "tickets") {
     const res = await this.request<{
       results: {
         id: string;
         label: string;
         stages: { id: string; label: string; displayOrder: number; metadata?: Record<string, string> }[];
       }[];
-    }>("GET", `/crm/pipelines/${API_VERSION}/deals`);
+    }>("GET", `/crm/pipelines/${API_VERSION}/${objectType}`);
     return res.results;
   }
 }

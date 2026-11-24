@@ -67,7 +67,8 @@ In HubSpot: **Settings (gear) > Integrations > Legacy apps** (called **Private A
 - `crm.objects.contacts.read` (also covers calls, meetings, notes and tasks)
 - `crm.objects.owners.read`
 - `sales-email-read` (logged emails)
-- `crm.objects.deals.write`: the one write scope, for **Start onboarding** (it creates the onboarding deal and links it to the won deal, company and contacts). Nothing else in the dashboard writes to HubSpot.
+- `tickets` (read and write; listed as `crm.objects.tickets.read` and `.write` in some accounts): customer issues. The dashboard reads the tickets on each CS deal and saves a ticket's status when it's changed on the customer page.
+- `crm.objects.deals.write`: for **Start onboarding** (it creates the onboarding deal and links it to the won deal, company and contacts). Apart from ticket statuses, nothing else in the dashboard writes to HubSpot.
 
 Create the app, copy its access token (`pat-…`) and add it to `.env.local` as `HUBSPOT_ACCESS_TOKEN=`.
 

@@ -6,6 +6,7 @@ import { must, readStages, SALES_PIPELINE } from "@/lib/data/base";
 import { loadOwnerDirectory } from "@/lib/owners";
 import type { Customer } from "./build";
 import type { Checklist } from "./checklist";
+import { toIssues, type Issue, type TicketRow, type TicketStageRow } from "./issues";
 import { loadCustomers } from "./load";
 
 // One customer's page (/customers?customer=ID): the CS deal with its
@@ -24,6 +25,8 @@ export type CustomerPage = {
   property: PropertyFacts | null;
   purchase: Purchase;
   contacts: ContactFacts[];
+  /** The HubSpot tickets on the CS deal: open ones first. */
+  issues: Issue[];
   counts: ActivityCounts;
   /** Every deal's activity and stage changes, newest first. */
   timeline: TimelineItem[];
@@ -61,13 +64,21 @@ export async function loadCustomerPage(db: SupabaseClient, id: number, now: Date
   const companyContacts = companyId ? (must(await db.from("hubspot_associations").select("from_id").eq("from_type", "contact").eq("to_type", "company").eq("to_id", companyId), "the company's contacts") as { from_id: number }[]) : [];
   const contactIds = [...new Set([...linked("contact"), ...companyContacts.map((l) => l.from_id)])].slice(0, 50);
 
-  const [csRes, contactsRes, companyRes, histRes, stages, directory, ...activityRes] = await Promise.all([
+  // Tickets added on the CS deal's Tickets card in HubSpot.
+  const ticketLinks = must(await db.from("hubspot_associations").select("from_id").eq("from_type", "ticket").eq("to_type", "deal").eq("to_id", id), "the deal's tickets") as { from_id: number }[];
+  const ticketIds = ticketLinks.map((l) => l.from_id);
+
+  const [csRes, contactsRes, companyRes, histRes, stages, directory, ticketsRes, ticketStagesRes, ...activityRes] = await Promise.all([
     db.from("hubspot_deals").select(DEAL_COLUMNS).eq("id", id).maybeSingle(),
     contactIds.length ? db.from("hubspot_contacts").select("first_name, last_name, email, job_title, phone, mobile_phone").in("id", contactIds).eq("archived", false) : Promise.resolve(empty),
     companyId ? db.from("hubspot_companies").select("id, name, city, state, domain, phone, pms, property_type, rooms").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     db.from("hubspot_deal_stage_history").select("deal_id, stage_id, entered_at, updated_by_user_id").in("deal_id", dealIds).order("entered_at"),
     readStages(),
     loadOwnerDirectory(),
+    ticketIds.length
+      ? db.from("hubspot_tickets").select("id, subject, content, pipeline_id, stage_id, priority, owner_id, created_at, closed_at").in("id", ticketIds).eq("archived", false)
+      : Promise.resolve(empty),
+    ticketIds.length ? db.from("hubspot_ticket_stages").select("id, pipeline_id, label, display_order, is_closed") : Promise.resolve(empty),
     ...dealIds.map((d) => db.rpc("deal_activities", { p_deal_id: d, p_limit: TIMELINE_LIMIT })),
   ]);
   const cs = must(csRes, "the CS deal") as DealRow | null;
@@ -115,6 +126,12 @@ export async function loadCustomerPage(db: SupabaseClient, id: number, now: Date
       wonAt,
     },
     contacts: contacts.map(contactFacts),
+    issues: toIssues(
+      must(ticketsRes as { data: TicketRow[] | null; error: { message: string } | null }, "tickets"),
+      must(ticketStagesRes as { data: TicketStageRow[] | null; error: { message: string } | null }, "ticket statuses"),
+      (oid) => nameByOwner.get(oid) ?? null,
+      now,
+    ),
     counts: activityCounts(timeline),
     timeline,
     timelineCapped: activities.some((a) => a.length >= TIMELINE_LIMIT),

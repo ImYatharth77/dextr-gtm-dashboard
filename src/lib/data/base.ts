@@ -168,3 +168,19 @@ export const readDealLinks = cache(async () => {
   await requireMember();
   return cachedRows<DealLinkRow>(SYNCED, "hubspot_associations", "from_id, to_type, to_id", ["from_id", "to_type", "to_id"], [["from_type", "deal"]]);
 });
+
+/** Customer issues: HubSpot tickets, their statuses, and the deals they're on. */
+export const readTickets = cache(async () => {
+  await requireMember();
+  return cachedRows<{ id: number; pipeline_id: string | null; stage_id: string | null; created_at: string | null }>(SYNCED, "hubspot_tickets", "id, pipeline_id, stage_id, created_at", ["id"], [["archived", false]]);
+});
+
+export const readTicketStages = cache(async () => {
+  await requireMember();
+  return cachedRows<{ id: string; pipeline_id: string; label: string; display_order: number; is_closed: boolean }>(SYNCED, "hubspot_ticket_stages", "id, pipeline_id, label, display_order, is_closed", ["pipeline_id", "display_order", "id"]);
+});
+
+export const readTicketLinks = cache(async () => {
+  await requireMember();
+  return cachedRows<{ from_id: number; to_id: number }>(SYNCED, "hubspot_associations", "from_id, to_id", ["from_id", "to_id"], [["from_type", "ticket"], ["to_type", "deal"]]);
+});

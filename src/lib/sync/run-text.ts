@@ -19,6 +19,7 @@ const COUNT_LABELS: [string, string, string][] = [
   ["deal", "deal", "deals"],
   ["company", "company", "companies"],
   ["contact", "contact", "contacts"],
+  ["ticket", "ticket", "tickets"],
   ["call", "call", "calls"],
   ["email", "email", "emails"],
   ["meeting", "meeting", "meetings"],

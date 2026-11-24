@@ -9,6 +9,7 @@ import {
   mapCompany,
   mapContact,
   mapDeal,
+  mapTicket,
   mergedIds,
   stageEntries,
   type ActivityType,
@@ -28,14 +29,16 @@ export type SyncResult =
 // save progress; the next run carries on from there.
 const DEFAULT_BUDGET_MS = 240_000;
 
-// Order matters: companies and contacts first, so deals and activities can
-// link to them.
-const SYNC_ORDER: SyncedObject[] = ["company", "contact", "deal", ...ACTIVITY_TYPES];
+// Order matters: companies and contacts first, so deals, tickets and
+// activities can link to them.
+const SYNC_ORDER: SyncedObject[] = ["company", "contact", "deal", "ticket", ...ACTIVITY_TYPES];
 
 const ASSOCIATIONS: Partial<Record<SyncedObject, SyncedObject[]>> = {
   contact: ["company"],
   // Deal to deal: an onboarding deal is linked to the sales deal it came from.
   deal: ["company", "contact", "deal"],
+  // A ticket is added on the CS deal's Tickets card; it may also name the company and contact.
+  ticket: ["deal", "company", "contact"],
   call: ["deal", "contact", "company"],
   email: ["deal", "contact", "company"],
   meeting: ["deal", "contact", "company"],
@@ -47,6 +50,7 @@ const TABLE: Record<SyncedObject, string> = {
   company: "hubspot_companies",
   contact: "hubspot_contacts",
   deal: "hubspot_deals",
+  ticket: "hubspot_tickets",
   call: "hubspot_activities",
   email: "hubspot_activities",
   meeting: "hubspot_activities",
@@ -76,6 +80,7 @@ export async function runHubSpotSync(opts: {
   try {
     counts.owners = await syncOwners(hs, db);
     counts.stages = await syncStages(hs, db);
+    counts.ticket_stages = await syncTicketStages(hs, db);
 
     for (const object of SYNC_ORDER) {
       if (Date.now() > deadline) {
@@ -154,6 +159,27 @@ async function syncStages(hs: HubSpotClient, db: SupabaseClient) {
   return rows.length;
 }
 
+async function syncTicketStages(hs: HubSpotClient, db: SupabaseClient) {
+  const pipelines = await hs.ticketPipelines();
+  const rows = pipelines.flatMap((p) =>
+    p.stages.map((s) => ({
+      id: s.id,
+      pipeline_id: p.id,
+      label: s.label,
+      display_order: s.displayOrder,
+      // HubSpot calls a closed ticket status "CLOSED"; every other state is open.
+      is_closed: s.metadata?.ticketState === "CLOSED",
+      synced_at: new Date().toISOString(),
+    })),
+  );
+  await upsert(db, "hubspot_ticket_stages", rows, "id");
+  if (rows.length) {
+    const { error } = await db.from("hubspot_ticket_stages").delete().not("id", "in", `(${rows.map((r) => `"${r.id}"`).join(",")})`);
+    if (error) throw new Error(`Couldn't remove old statuses from hubspot_ticket_stages: ${error.message}`);
+  }
+  return rows.length;
+}
+
 /** Returns false if it stopped early because time ran out. */
 async function syncObject(
   hs: HubSpotClient,
@@ -194,6 +220,8 @@ async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObj
     await upsert(db, TABLE.company, page.map((r) => ({ ...mapCompany(r), synced_at: now })), "id");
   } else if (object === "contact") {
     await upsert(db, TABLE.contact, page.map((r) => ({ ...mapContact(r), synced_at: now })), "id");
+  } else if (object === "ticket") {
+    await upsert(db, TABLE.ticket, page.map((r) => ({ ...mapTicket(r), synced_at: now })), "id");
   } else if (object === "deal") {
     await upsert(db, TABLE.deal, page.map((r) => ({ ...mapDeal(r), synced_at: now })), "id");
     // Stage history isn't available from search, so read it separately.

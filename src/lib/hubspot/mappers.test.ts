@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateOnly, int, mapActivity, mapContact, mapDeal, mergedIds, num, resurfaceDays, stageEntries, stripHtml, text, timestamp } from "./mappers";
+import { dateOnly, int, mapActivity, mapContact, mapDeal, mapTicket, mergedIds, num, resurfaceDays, stageEntries, stripHtml, text, timestamp } from "./mappers";
 
 describe("value parsing", () => {
   it("treats HubSpot's blanks as empty", () => {
@@ -83,6 +83,28 @@ describe("mapDeal", () => {
       properties: { dealname: "Harbor Inn", pipeline: "2660655830", dealstage: "4520909503", cs_live_since: "2026-09-01", cs_review_status: "asked", cs_review_asked_on: "2026-10-20", cs_testimonial_status: "", cs_upsell_status: "not_yet", dealtype: "existingbusiness", closed_by: "166889552" },
     });
     expect(row).toMatchObject({ cs_live_since: "2026-09-01", cs_review_status: "asked", cs_review_asked_on: "2026-10-20", cs_testimonial_status: null, cs_testimonial_asked_on: null, cs_upsell_status: "not_yet", cs_upsell_asked_on: null, deal_type: "existingbusiness", closed_by_id: 166889552 });
+  });
+});
+
+describe("mapTicket", () => {
+  it("maps a ticket's status, priority, owner and dates", () => {
+    const row = mapTicket({
+      id: "362579008231",
+      properties: { subject: " The Henderson Payment Issue ", content: "", hs_pipeline: "0", hs_pipeline_stage: "4", hs_ticket_priority: "HIGH", hubspot_owner_id: "166608417", createdate: "2026-11-24T12:50:26.337Z", closed_date: "1764000000000", hs_lastmodifieddate: "2026-11-24T12:50:28.652Z" },
+    });
+    expect(row).toEqual({
+      id: 362579008231,
+      subject: "The Henderson Payment Issue",
+      content: null,
+      pipeline_id: "0",
+      stage_id: "4",
+      priority: "HIGH",
+      owner_id: 166608417,
+      created_at: "2026-11-24T12:50:26.337Z",
+      closed_at: new Date(1764000000000).toISOString(),
+      hs_modified_at: "2026-11-24T12:50:28.652Z",
+      archived: false,
+    });
   });
 });
 
