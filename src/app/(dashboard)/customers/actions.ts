@@ -4,6 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { requireSection, shortName } from "@/lib/auth";
 import { quarterFor } from "@/lib/customers/checklist";
 import { STUCK_MINUTES } from "@/lib/customers/suggestions";
+import { startCustomerSuccess } from "@/lib/customers/start";
 import { createCustomerTicket, settleStuck, type StuckRow } from "@/lib/customers/ticket-create";
 import type { NewTicket } from "@/lib/customers/tickets";
 import { CS_PIPELINE } from "@/lib/data/base";
@@ -243,3 +244,18 @@ export async function settleStuckSuggestion(suggestionId: number, how: "check" |
 }
 
 export type SettleResult = { ok?: boolean; message?: string; error?: string; gone?: boolean };
+
+export type StartCsState = { error?: string; message?: string };
+
+// Customer Success team or admins: create the CS deal for an onboarding deal handed to CS.
+export async function startCustomerSuccessAction(_prev: StartCsState, formData: FormData): Promise<StartCsState> {
+  await requireSection("customers");
+  const field = (k: string) => (typeof formData.get(k) === "string" ? (formData.get(k) as string) : "");
+  const result = await startCustomerSuccess({ onboardingId: Number(field("onboarding_id")), ownerId: Number(field("owner_id")), name: field("name"), liveSince: field("live_since") });
+  // Every return refreshes: Next.js 16.4 (dev) crashes on cookies() otherwise (see settings/actions.ts).
+  refresh();
+  if ("error" in result) return { error: result.error };
+  // The new CS deal is in the dashboard's copy already: show it in this response, not on the next visit.
+  updateTag(SYNCED);
+  return { message: "Customer Success started. They're on the customer list now." };
+}

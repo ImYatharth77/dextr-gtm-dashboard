@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useActionState, useEffect, useMemo, useState } from "react";
 import { FilterBar, FilterSelect, FilterToggle, MultiPick, type PickOption } from "@/components/filter-bar";
 import { InfoTip } from "@/components/info-tip";
 import { ASK_STATUS_LABELS, ASKS, FOLLOW_UP_DAYS, WARNING_LABELS, type Ask, type AskKey, type Customer, type Stage, type Waiting, type Warning } from "@/lib/customers/build";
@@ -10,7 +10,9 @@ import type { Checklist, ChecklistTask } from "@/lib/customers/checklist";
 import type { Suggestion } from "@/lib/customers/suggestions";
 import type { TicketCount } from "@/lib/customers/tickets";
 import { shortDate } from "@/lib/format";
+import { suggestedCsName } from "@/lib/customers/cs-name";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
+import { startCustomerSuccessAction, type StartCsState } from "./actions";
 import delivery from "../onboarding/delivery.module.css";
 import { LIST_KEY } from "./back-link";
 import { ChecklistCount, CustomerChecklist, TaskEditor } from "./checklist";
@@ -146,7 +148,7 @@ export function CustomersScreen({
       : f.view === "waiting"
       ? waiting.length
         ? `${plural(waiting.length, "onboarding deal")} handed to CS with no CS deal yet, longest waiting first.`
-        : "Every onboarding deal handed to CS has a CS deal."
+        : null // the list says so
         : customers.length === 0
           ? null
           : `${plural(current.length, "customer")}${attention ? `, ${attention} needing attention` : ""}${churnedCount ? `. ${churnedCount} churned` : ""}.`;
@@ -197,7 +199,7 @@ export function CustomersScreen({
       ) : f.view === "suggested" ? (
         <SuggestedTickets suggestions={suggestions} customers={customers} owners={ticketOwners} />
       ) : f.view === "waiting" ? (
-        <WaitingList waiting={waiting} canSeeDelivery={canSeeDelivery} />
+        <WaitingList waiting={waiting} canSeeDelivery={canSeeDelivery} owners={ticketOwners} />
       ) : customers.length === 0 ? (
         <EmptyPipeline waiting={waiting.length} onWaiting={() => set({ view: "waiting" })} />
       ) : (
@@ -346,12 +348,73 @@ function List({
   );
 }
 
-function WaitingList({ waiting, canSeeDelivery }: { waiting: Waiting[]; canSeeDelivery: boolean }) {
-  if (!waiting.length) return <p className="notice notice-good">Every onboarding deal handed to CS has a CS deal.</p>;
+/** Today, or an instant's day, as a Pacific "YYYY-MM-DD". */
+const pacificDay = (at?: string | null) => new Date(at ?? Date.now()).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
+/** Start Customer Success: pick who owns the customer and when they went live, and the dashboard creates the CS deal in HubSpot. */
+function StartCsForm({ w, owners, onDone, onStarted }: { w: Waiting; owners: OwnerOption[]; onDone: () => void; onStarted: () => void }) {
+  const [state, action, pending] = useActionState<StartCsState, FormData>(async (prev, formData) => {
+    const result = await startCustomerSuccessAction(prev, formData);
+    if (result.message) {
+      onStarted();
+      onDone();
+    }
+    return result;
+  }, {});
+  const today = pacificDay();
+  return (
+    <form action={action} noValidate className={delivery.startForm} aria-label={`Start Customer Success for ${w.name}`}>
+      <input type="hidden" name="onboarding_id" value={w.id} />
+      <div className="field" style={{ flex: "1 1 220px", maxWidth: 280 }}>
+        <label htmlFor={`cs-owner-${w.id}`}>Customer owner</label>
+        <select id={`cs-owner-${w.id}`} name="owner_id" required className="input" defaultValue="">
+          <option value="" disabled>
+            Choose a HubSpot user
+          </option>
+          {owners.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field" style={{ flex: "2 1 280px", maxWidth: 420 }}>
+        <label htmlFor={`cs-name-${w.id}`}>CS deal name</label>
+        <input id={`cs-name-${w.id}`} name="name" type="text" required maxLength={200} defaultValue={suggestedCsName(w.name)} className="input" />
+      </div>
+      <div className="field" style={{ flex: "0 1 170px" }}>
+        <label htmlFor={`cs-live-${w.id}`}>Live since</label>
+        <input id={`cs-live-${w.id}`} name="live_since" type="date" required max={today} defaultValue={w.handedAt ? pacificDay(w.handedAt) : today} className="input" />
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? "Creating…" : "Create in HubSpot"}
+        </button>
+        <button type="button" className="btn" onClick={onDone} disabled={pending}>
+          Cancel
+        </button>
+      </div>
+      <p className="muted small" style={{ flexBasis: "100%", margin: 0 }}>
+        Creates a deal in the CS Pipeline at Active, with this person as Deal owner and this Live since date, linked to the onboarding deal, its company and contacts. Amount stays blank.
+      </p>
+      {state.error && (
+        <p role="alert" className="error-text" style={{ flexBasis: "100%", margin: 0 }}>
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function WaitingList({ waiting, canSeeDelivery, owners }: { waiting: Waiting[]; canSeeDelivery: boolean; owners: OwnerOption[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [started, setStarted] = useState<string | null>(null);
+  if (!waiting.length) return <p className="notice notice-good">{started ?? "Every onboarding deal handed to CS has a CS deal."}</p>;
   return (
     <>
+      {started && <p className="notice notice-good">{started}</p>}
       <p className={delivery.hint}>
-        To start one: in HubSpot, create a deal in the CS Pipeline for the customer, set its Deal owner and Live since, and link it to the onboarding deal (and the same company and contacts). It moves to Customer Success after the next sync.
+        Start Customer Success to pick who owns the customer: the dashboard creates the CS deal in HubSpot, linked to the onboarding deal, its company and contacts, and it moves to the customer list. Onboarding deals show here once they&apos;re at Handed to CS.
       </p>
       <div className="table-scroll">
         <table>
@@ -362,31 +425,45 @@ function WaitingList({ waiting, canSeeDelivery }: { waiting: Waiting[]; canSeeDe
               <th>Handed to CS</th>
               <th style={{ textAlign: "right" }}>Waiting</th>
               <th>
-                <span className="sr-only">HubSpot</span>
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {waiting.map((w) => (
-              <tr key={w.id}>
-                <td>
-                  {canSeeDelivery ? (
-                    <Link href={`/onboarding?project=${w.id}`} className={delivery.nameLink}>
-                      {w.name}
-                    </Link>
-                  ) : (
-                    w.name
-                  )}
-                </td>
-                <td>{w.deliveryOwner ?? ""}</td>
-                <td>{w.handedAt ? shortDate(w.handedAt) : ""}</td>
-                <td style={{ textAlign: "right" }}>{w.daysSinceHanded === null ? "" : plural(w.daysSinceHanded, "day")}</td>
-                <td style={{ textAlign: "right" }}>
-                  <a href={hubspotDealUrl(w.id)} target="_blank" rel="noreferrer" className="btn-link">
-                    Open in HubSpot
-                  </a>
-                </td>
-              </tr>
+              <Fragment key={w.id}>
+                <tr>
+                  <td>
+                    {canSeeDelivery ? (
+                      <Link href={`/onboarding?project=${w.id}`} className={delivery.nameLink}>
+                        {w.name}
+                      </Link>
+                    ) : (
+                      w.name
+                    )}
+                  </td>
+                  <td>{w.deliveryOwner ?? ""}</td>
+                  <td>{w.handedAt ? shortDate(w.handedAt) : ""}</td>
+                  <td style={{ textAlign: "right" }}>{w.daysSinceHanded === null ? "" : plural(w.daysSinceHanded, "day")}</td>
+                  <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    {open !== w.id && (
+                      <button type="button" className="btn" onClick={() => setOpen(w.id)} style={{ marginRight: 12 }}>
+                        Start Customer Success
+                      </button>
+                    )}
+                    <a href={hubspotDealUrl(w.id)} target="_blank" rel="noreferrer" className="btn-link">
+                      Open in HubSpot
+                    </a>
+                  </td>
+                </tr>
+                {open === w.id && (
+                  <tr>
+                    <td colSpan={5}>
+                      <StartCsForm w={w} owners={owners} onDone={() => setOpen(null)} onStarted={() => setStarted(`Customer Success started for ${w.name}. It's on the customer list now.`)} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
