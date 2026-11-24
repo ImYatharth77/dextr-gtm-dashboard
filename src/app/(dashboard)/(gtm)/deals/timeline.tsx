@@ -120,8 +120,7 @@ export function Timeline({ items, ticketTarget }: { items: TimelineItem[]; ticke
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
               <div>
-                <span style={{ fontWeight: 500 }}>{plural(other.length, "newsletter or automated email", "newsletters and automated emails")}</span>
-                <span className="muted"> that nobody at Dextr replied to</span>
+                <span style={{ fontWeight: 500 }}>{plural(other.length, "newsletter, calendar notice or automated email", "newsletters, calendar notices and automated emails")}</span>
               </div>
               <button type="button" className="btn-link" style={LINK} aria-expanded={otherOpen} onClick={() => setOtherOpen(!otherOpen)}>
                 {otherOpen ? "Hide them" : "Show them"}

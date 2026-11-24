@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { isBulk, ownText, threadSubject } from "@/lib/activity/threads";
+import { isBulk, isCalendarNotice, ownText, threadSubject } from "@/lib/activity/threads";
 import { formatPacificDateTime } from "@/lib/time/pacific";
 import { MAX_DESCRIPTION, MAX_SUBJECT, PRIORITIES, type Priority } from "./tickets";
 
@@ -90,9 +90,9 @@ export function threadState(rows: ThreadRow[], dealId: number, threadKey: string
   return OPEN.has(latest.status) ? { followUpOf: latest.id } : { ticket: latest.subject?.trim() || "(no name)" };
 }
 
-/** Newsletters and automated mail are never tickets: no need to ask Claude. */
+/** Newsletters, automated mail and calendar notices are never tickets: no need to ask Claude. */
 export function obviouslyNotTicket(e: CsEmail): boolean {
-  return isBulk({ fromUs: false, from: e.sender, subject: e.title, body: e.body });
+  return isCalendarNotice(e.title) || isBulk({ fromUs: false, from: e.sender, subject: e.title, body: e.body });
 }
 
 /** Earlier emails in the same thread to the same customer, oldest first, for context. */

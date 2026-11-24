@@ -3,9 +3,10 @@ import type { TimelineItem } from "./account";
 // Emails on a timeline, grouped into conversations. HubSpot logs each email
 // on its own and we don't sync its thread id, so a thread is the emails that
 // share a subject once "Re:" and "Fwd:" are taken off. Each email keeps only
-// what it adds: the earlier messages it quotes are cut. Newsletters and
-// automated mail (DocuSign notices, Substack posts) go in a thread list of
-// their own, so the real conversations come first.
+// what it adds: the earlier messages it quotes are cut. Newsletters,
+// automated mail (DocuSign notices, Substack posts) and calendar notices
+// ("Accepted: …", "Invitation: …") go in a list of their own, so the real
+// conversations come first.
 
 export type EmailMessage = {
   key: string;
@@ -31,7 +32,7 @@ export type EmailThread = {
   lastAt: string;
   /** Everyone who wrote in the thread, in the order they first wrote. */
   senders: string[];
-  /** A newsletter or automated email nobody at Dextr replied to. */
+  /** A newsletter, automated email or calendar notice: not a conversation. */
   other: boolean;
 };
 
@@ -75,6 +76,15 @@ export function ownText(body: string | null): string {
 const AUTOMATED_SENDER = /^(no-?reply|do-?not-?reply|notifications?|newsletters?|news|marketing|mailer|updates|dse_[a-z0-9]+)@|@([a-z0-9-]+\.)*(docusign\.net|substack\.com|mailchimp\.com|constantcontact\.com|hubspotemail\.net|linkedin\.com)$/i;
 const BULK_BODY = /view (this|the|it|this post|this email) (on the web|in (your|a) browser)|view in browser|unsubscribe\s*\|\s*update profile|constant contact data notice|mailchimp|list-manage\.com/i;
 
+// What Google Calendar and Outlook put before an event's name. "Cancellation:"
+// is left out: a hotel may use it for a real booking problem.
+const CALENDAR = /^\s*(accepted|declined|tentative|tentatively accepted|invitation|updated invitation|canceled|cancelled|canceled event|cancelled event)( with note)?\s*:/i;
+
+/** A calendar notice (an invitation, or someone accepting, declining or cancelling), from anyone. */
+export function isCalendarNotice(subject: string | null): boolean {
+  return CALENDAR.test(subject ?? "");
+}
+
 /** A newsletter or automated email: never a reply, never from Dextr, and sent by a mailer or carrying a mailer's footer. */
 export function isBulk(m: { fromUs: boolean; from: string | null; subject: string | null; body: string | null }): boolean {
   if (m.fromUs || isReply(m.subject)) return false;
@@ -95,9 +105,9 @@ export function emailThreads(items: TimelineItem[]): EmailThread[] {
     const fromUs = from ? US.test(from) : e.direction !== "INCOMING_EMAIL";
     const subjectKey = threadSubject(e.title);
     const message: EmailMessage = { key: e.key, id: Number(e.key.split(":")[1]), at: e.at, fromUs, from, to: e.details.to ?? null, text: ownText(e.body), full: (e.body ?? "").trim() };
-    const bulk = isBulk({ fromUs, from, subject: e.title, body: e.body });
+    const bulk = isCalendarNotice(e.title) || isBulk({ fromUs, from, subject: e.title, body: e.body });
 
-    // Newsletters never thread: each issue is its own.
+    // Newsletters and calendar notices never thread: each is its own.
     const current = bulk ? undefined : open.get(subjectKey);
     if (current && !current.other && Date.parse(e.at) - Date.parse(current.lastAt) <= THREAD_GAP_MS) {
       current.messages.push(message);

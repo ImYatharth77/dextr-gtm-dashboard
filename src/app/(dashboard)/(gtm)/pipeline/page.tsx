@@ -30,7 +30,9 @@ function Share({ label, value, target }: { label: string; value: number; target:
 async function Forecast() {
   // Per-request data: render at request time, never at build.
   await connection();
-  const { forecast: f, owners, overrides, settings } = await loadForecastView();
+  const [{ forecast: f, owners, overrides, settings }, deals] = await Promise.all([loadForecastView(), readDeals()]);
+  // HubSpot's Deal Source (Glamping Show, VRMA, DAI), for the open deals' filter.
+  const sourceOf = new Map(deals.map((d) => [d.id, d.deal_source]));
   const month = monthName(f.month);
   const target = f.company.target;
 
@@ -48,6 +50,7 @@ async function Forecast() {
       name: d.name,
       owner: (d.ownerId !== null && owners.get(d.ownerId)?.name) || "Unknown owner",
       stage: STAGE_LABELS[d.stage],
+      source: sourceOf.get(d.id) ?? null,
       acv: money(d.acv),
       noAmount: d.noAmount,
       entered: shortDate(d.enteredStageOn),

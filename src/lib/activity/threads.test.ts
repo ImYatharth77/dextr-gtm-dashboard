@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TimelineItem } from "./account";
-import { emailThreads, isBulk, latestFromCustomer, ownText, threadSubject } from "./threads";
+import { emailThreads, isBulk, isCalendarNotice, latestFromCustomer, ownText, threadSubject } from "./threads";
 
 let n = 0;
 function email(at: string, title: string, from: string, body = "Hi", direction = "INCOMING_EMAIL"): TimelineItem {
@@ -84,5 +84,29 @@ describe("latestFromCustomer", () => {
     expect(latestFromCustomer(t).at).toBe("2026-10-23T16:00:00Z");
     const [ours] = emailThreads([email("2026-10-22T16:00:00Z", "Hello", "sydnie@dextr.ai"), email("2026-10-23T16:00:00Z", "Re: Hello", "sajid@dextr.ai")]);
     expect(latestFromCustomer(ours).at).toBe("2026-10-23T16:00:00Z");
+  });
+});
+
+describe("isCalendarNotice", () => {
+  it("spots Google Calendar and Outlook notices", () => {
+    for (const s of ["Accepted: ORR <> Dextr AI", "Declined: Demo", "Tentatively Accepted: Call", "Tentative: Call", "Invitation: Teams Tech Connect @ Thu", "Updated invitation with note: Session 2", "Canceled event: Demo", "Cancelled: Weekly sync"]) {
+      expect(isCalendarNotice(s)).toBe(true);
+    }
+  });
+  it("leaves real subjects alone, including a booking cancellation", () => {
+    for (const s of ["Re: Accepted the proposal?", "Cancellation: guest card declined", "Payment issue", "", null]) expect(isCalendarNotice(s)).toBe(false);
+  });
+});
+
+describe("emailThreads and calendar notices", () => {
+  it("puts calendar notices in other mail, even Dextr's own invitations, and never threads them", () => {
+    const threads = emailThreads([
+      email("2026-10-29T04:00:00Z", "Invitation: Tech Connect @ Thu", "arshad@dextr.ai"),
+      email("2026-10-29T05:00:00Z", "Accepted: Tech Connect @ Thu", "jason@perkinslive.com"),
+      email("2026-10-29T06:00:00Z", "Accepted: Tech Connect @ Thu", "sajid@dextr.ai"),
+      email("2026-10-29T07:00:00Z", "Payment issue", "jason@perkinslive.com"),
+    ]);
+    expect(threads.filter((t) => t.other)).toHaveLength(3);
+    expect(threads.filter((t) => !t.other).map((t) => t.subject)).toEqual(["Payment issue"]);
   });
 });

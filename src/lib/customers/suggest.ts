@@ -131,7 +131,7 @@ async function suggest(db: SupabaseClient, claude: Anthropic, now: Date, counts:
       continue;
     }
     if (obviouslyNotTicket(email)) {
-      if (await insertOnce(db, { ...base, deal_id: dealId, status: "not_ticket", reason: "A newsletter or automated email.", checked_at: now.toISOString() })) counts.notTickets++;
+      if (await insertOnce(db, { ...base, deal_id: dealId, status: "not_ticket", reason: "A newsletter, automated email or calendar notice.", checked_at: now.toISOString() })) counts.notTickets++;
       continue;
     }
     if (counts.checked >= MAX_CHECKS || Date.now() > deadline) {

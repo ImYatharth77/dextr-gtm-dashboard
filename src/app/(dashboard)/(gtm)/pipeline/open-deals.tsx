@@ -11,6 +11,8 @@ export type DealRow = {
   name: string;
   owner: string;
   stage: string;
+  /** HubSpot's Deal Source, or null when not set. */
+  source: string | null;
   acv: string;
   noAmount: boolean;
   entered: string;
@@ -34,14 +36,18 @@ const TIMINGS: { key: string; label: string; matches: (timing: string) => boolea
   { key: "early", label: "Early stage", matches: (t) => t.startsWith("early_") },
 ];
 
-type Filters = { q: string; owners: string[]; stages: string[]; timings: string[]; amount: "any" | "set" | "missing" };
-const NONE: Filters = { q: "", owners: [], stages: [], timings: [], amount: "any" };
+type Filters = { q: string; owners: string[]; stages: string[]; sources: string[]; timings: string[]; amount: "any" | "set" | "missing" };
+const NONE: Filters = { q: "", owners: [], stages: [], sources: [], timings: [], amount: "any" };
+type Pick = "owners" | "stages" | "sources" | "timings";
+/** The Deal source choice for deals without one. */
+const NO_SOURCE = "none";
 
-function matches(r: DealRow, f: Filters, skip?: "owners" | "stages" | "timings"): boolean {
+function matches(r: DealRow, f: Filters, skip?: Pick): boolean {
   const q = f.q.trim().toLowerCase();
   if (q && !r.name.toLowerCase().includes(q)) return false;
   if (skip !== "owners" && f.owners.length && !f.owners.includes(r.owner)) return false;
   if (skip !== "stages" && f.stages.length && !f.stages.includes(r.stage)) return false;
+  if (skip !== "sources" && f.sources.length && !f.sources.includes(r.source ?? NO_SOURCE)) return false;
   if (skip !== "timings" && f.timings.length && !TIMINGS.some((t) => f.timings.includes(t.key) && t.matches(r.timing))) return false;
   if (f.amount === "set" && r.noAmount) return false;
   if (f.amount === "missing" && !r.noAmount) return false;
@@ -54,15 +60,19 @@ export function OpenDeals({ rows, missingAmount, howCounted }: { rows: DealRow[]
   const shown = useMemo(() => rows.filter((r) => matches(r, f)), [rows, f]);
   const paged = usePages(shown, JSON.stringify(f));
 
-  const options = (skip: "owners" | "stages" | "timings", values: { value: string; label: string; test: (r: DealRow) => boolean }[]): PickOption[] => {
+  const options = (skip: Pick, values: { value: string; label: string; test: (r: DealRow) => boolean }[]): PickOption[] => {
     const base = rows.filter((r) => matches(r, f, skip));
     return values.map((v) => ({ value: v.value, label: v.label, count: base.filter(v.test).length }));
   };
   const unique = (key: "owner" | "stage") => [...new Set(rows.map((r) => r[key]))];
   const ownerOptions = options("owners", unique("owner").sort().map((o) => ({ value: o, label: o, test: (r) => r.owner === o })));
   const stageOptions = options("stages", unique("stage").map((s) => ({ value: s, label: s, test: (r) => r.stage === s })));
+  const sourceOptions = options("sources", [
+    ...[...new Set(rows.map((r) => r.source).filter((s): s is string => s !== null))].sort().map((s) => ({ value: s, label: s, test: (r: DealRow) => r.source === s })),
+    { value: NO_SOURCE, label: "No source", test: (r: DealRow) => r.source === null },
+  ]);
   const timingOptions = options("timings", TIMINGS.filter((t) => rows.some((r) => t.matches(r.timing))).map((t) => ({ value: t.key, label: t.label, test: (r) => t.matches(r.timing) })));
-  const count = (f.owners.length ? 1 : 0) + (f.stages.length ? 1 : 0) + (f.timings.length ? 1 : 0) + (f.amount !== "any" ? 1 : 0);
+  const count = (f.owners.length ? 1 : 0) + (f.stages.length ? 1 : 0) + (f.sources.length ? 1 : 0) + (f.timings.length ? 1 : 0) + (f.amount !== "any" ? 1 : 0);
   const noAmount = rows.filter((r) => r.noAmount).length;
 
   return (
@@ -92,6 +102,7 @@ export function OpenDeals({ rows, missingAmount, howCounted }: { rows: DealRow[]
       <FilterBar search={f.q} onSearch={(q) => set({ q })} searchLabel="Search deals" count={count} onClear={count || f.q ? () => setF(NONE) : null}>
         <MultiPick label="Owner" options={ownerOptions} chosen={f.owners} onChange={(owners) => set({ owners })} />
         <MultiPick label="Stage" options={stageOptions} chosen={f.stages} onChange={(stages) => set({ stages })} />
+        <MultiPick label="Deal source" options={sourceOptions} chosen={f.sources} onChange={(sources) => set({ sources })} />
         <MultiPick label="Timing" options={timingOptions} chosen={f.timings} onChange={(timings) => set({ timings })} />
         <FilterSelect label="Amount" value={f.amount} onChange={(amount) => set({ amount })} options={[["any", "Any"], ["set", "Has amount"], ["missing", "No amount"]]} />
       </FilterBar>

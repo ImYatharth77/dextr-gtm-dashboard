@@ -82,6 +82,7 @@ describe("obviouslyNotTicket", () => {
   it("spots a newsletter without asking Claude", () => {
     expect(obviouslyNotTicket(email({ title: "Fall Colors", body: `${"x ".repeat(300)} Unsubscribe | Update Profile` }))).toBe(true);
     expect(obviouslyNotTicket(email({}))).toBe(false);
+    expect(obviouslyNotTicket(email({ title: "Accepted: Dextr AI + Gather Hospitality: Session 2" }))).toBe(true);
   });
 });
 
