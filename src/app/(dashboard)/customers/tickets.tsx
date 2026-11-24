@@ -8,7 +8,7 @@ import { hubspotTicketUrl } from "@/lib/hubspot/links";
 import { setTicketStatus } from "./actions";
 import styles from "./customers.module.css";
 import { SuggestionCard } from "./suggestions";
-import { CreatedNote, EMPTY_DRAFT, TicketForm, type OwnerOption } from "./ticket-form";
+import { CreatedNote, EMPTY_DRAFT, Notice, TicketForm, type OwnerOption } from "./ticket-form";
 
 // A customer's tickets: the HubSpot tickets on its CS deal, the ones Claude
 // suggested from its emails, and a form for a new one. The status picker on
@@ -37,6 +37,7 @@ export function CustomerTickets({
   const [adding, setAdding] = useState(false);
   // Kept here, not in the form or the suggestion: those disappear once the ticket is in.
   const [created, setCreated] = useState<Created | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const open = tickets.filter((t) => !t.closed);
   const closed = tickets.filter((t) => t.closed);
 
@@ -51,6 +52,7 @@ export function CustomerTickets({
         )}
       </div>
       {created && <CreatedNote ticket={created} onClose={() => setCreated(null)} />}
+      {notice && <Notice text={notice} onClose={() => setNotice(null)} />}
       {adding && (
         <TicketForm
           dealId={dealId}
@@ -69,7 +71,7 @@ export function CustomerTickets({
           <h3 style={{ margin: "4px 0 0" }}>Suggested from emails ({suggestions.length})</h3>
           <ul className={styles.suggestionList}>
             {suggestions.map((s) => (
-              <SuggestionCard key={s.id} suggestion={s} owners={owners} defaultOwnerId={defaultOwnerId} onCreated={setCreated} />
+              <SuggestionCard key={s.id} suggestion={s} owners={owners} defaultOwnerId={defaultOwnerId} onCreated={setCreated} onNotice={setNotice} />
             ))}
           </ul>
         </>

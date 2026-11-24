@@ -22,6 +22,7 @@ export function SuggestionCard({
   owners,
   defaultOwnerId,
   onCreated,
+  onNotice,
 }: {
   suggestion: Suggestion;
   /** Shown on the list of every customer's suggestions; left out on the customer's own page. */
@@ -29,16 +30,20 @@ export function SuggestionCard({
   owners: OwnerOption[];
   defaultOwnerId: number | null;
   onCreated: (ticket: { id: number; subject: string; warning?: string }) => void;
+  /** A message to keep above the list: this card may be gone once it's shown. */
+  onNotice: (text: string) => void;
 }) {
   const [reviewing, setReviewing] = useState(false);
   const [showEmail, setShowEmail] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const act = (fn: () => Promise<{ error?: string }>) => {
+  const act = (fn: () => Promise<{ error?: string; gone?: boolean; message?: string }>) => {
     setError(null);
     start(async () => {
       const r = await fn();
-      if (r.error) setError(r.error);
+      if (r.gone && r.error) onNotice(r.error);
+      else if (r.error) setError(r.error);
+      else if (r.message) onNotice(r.message);
     });
   };
 
@@ -58,13 +63,13 @@ export function SuggestionCard({
           {s.emailAt ? `, ${formatPacificDateTime(s.emailAt)}` : ""}
         </div>
         <div style={{ fontWeight: 500, overflowWrap: "anywhere" }}>{s.subject || s.emailSubject || "(no subject)"}</div>
-        <div className="small warn">HubSpot didn&apos;t answer while this ticket was being created, so it may or may not be there. Check the customer&apos;s Tickets card in HubSpot.</div>
+        <div className="small warn">HubSpot didn&apos;t answer while this ticket was being created, so it may or may not be there. The dashboard checks HubSpot every 15 minutes, or check now.</div>
         <div className={styles.suggestionActions}>
-          <button type="button" className="btn-link small" disabled={pending} onClick={() => act(() => settleStuckSuggestion(s.id, true))}>
-            It&apos;s in HubSpot
+          <button type="button" className="btn-link small" disabled={pending} onClick={() => act(() => settleStuckSuggestion(s.id, "check"))}>
+            {pending ? "Checking HubSpot…" : "Check HubSpot"}
           </button>
-          <button type="button" className="btn-link small" disabled={pending} onClick={() => act(() => settleStuckSuggestion(s.id, false))}>
-            It isn&apos;t, try again
+          <button type="button" className="btn-link small" disabled={pending} onClick={() => act(() => settleStuckSuggestion(s.id, "in_hubspot"))}>
+            It&apos;s in HubSpot
           </button>
         </div>
         {error && (
@@ -108,6 +113,7 @@ export function SuggestionCard({
           draft={{ subject: s.subject, description: s.description, priority: s.priority, ownerId: defaultOwnerId, emailId: s.emailId, suggestionId: s.id }}
           onCancel={() => setReviewing(false)}
           onCreated={onCreated}
+          onGone={onNotice}
         />
       ) : (
         <div className={styles.suggestionActions}>

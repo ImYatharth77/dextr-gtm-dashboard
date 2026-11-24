@@ -15,7 +15,7 @@ import delivery from "../onboarding/delivery.module.css";
 import { LIST_KEY } from "./back-link";
 import { ChecklistCount, CustomerChecklist, TaskEditor } from "./checklist";
 import { SuggestionCard } from "./suggestions";
-import { CreatedNote, type OwnerOption } from "./ticket-form";
+import { CreatedNote, Notice, type OwnerOption } from "./ticket-form";
 import styles from "./customers.module.css";
 
 // Customers: every deal in HubSpot's CS Pipeline, one per live customer, with
@@ -77,6 +77,7 @@ export function CustomersScreen({
   checklists,
   ticketCounts,
   suggestions,
+  suggestionTotal,
   ticketOwners,
   canSeeDelivery,
 }: {
@@ -87,6 +88,8 @@ export function CustomersScreen({
   checklists: Record<number, Checklist>;
   ticketCounts: Record<number, TicketCount>;
   suggestions: Suggestion[];
+  /** How many there are; suggestions holds the newest MAX_LISTED. */
+  suggestionTotal: number;
   ticketOwners: OwnerOption[];
   canSeeDelivery: boolean;
 }) {
@@ -137,8 +140,8 @@ export function CustomersScreen({
     f.view === "checklist"
       ? null
       : f.view === "suggested"
-      ? suggestions.length
-        ? `${plural(suggestions.length, "ticket")} suggested from customers' emails, newest first. Review one to create it in HubSpot, or dismiss it.`
+      ? suggestionTotal
+        ? `${plural(suggestionTotal, "ticket")} suggested from customers' emails, newest first${suggestionTotal > suggestions.length ? ` (the newest ${suggestions.length} are listed)` : ""}. Review one to create it in HubSpot, or dismiss it.`
         : "No suggested tickets. New emails from customers are checked every 15 minutes."
       : f.view === "waiting"
       ? waiting.length
@@ -169,7 +172,7 @@ export function CustomersScreen({
         {(
           [
             ["list", "Customers", current.length],
-            ["suggested", "Suggested tickets", suggestions.length],
+            ["suggested", "Suggested tickets", suggestionTotal],
             ["waiting", "Waiting", waiting.length],
             ["checklist", "Checklist", tasks.length],
           ] as [View, string, number][]
@@ -412,15 +415,17 @@ function EmptyPipeline({ waiting, onWaiting }: { waiting: number; onWaiting: () 
 function SuggestedTickets({ suggestions, customers, owners }: { suggestions: Suggestion[]; customers: Customer[]; owners: OwnerOption[] }) {
   // Kept here: a suggestion disappears from the list once its ticket is created.
   const [created, setCreated] = useState<{ id: number; subject: string; warning?: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const byId = new Map(customers.map((c) => [c.id, c]));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       {created && <CreatedNote ticket={created} onClose={() => setCreated(null)} />}
+      {notice && <Notice text={notice} onClose={() => setNotice(null)} />}
       {suggestions.length > 0 && (
         <ul className={styles.suggestionList}>
           {suggestions.map((s) => {
             const c = byId.get(s.dealId);
-            return <SuggestionCard key={s.id} suggestion={s} customer={{ id: s.dealId, name: c?.name ?? "A deal no longer in the CS Pipeline" }} owners={owners} defaultOwnerId={c?.ownerId ?? null} onCreated={setCreated} />;
+            return <SuggestionCard key={s.id} suggestion={s} customer={{ id: s.dealId, name: c?.name ?? "A deal no longer in the CS Pipeline" }} owners={owners} defaultOwnerId={c?.ownerId ?? null} onCreated={setCreated} onNotice={setNotice} />;
           })}
         </ul>
       )}

@@ -4,7 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { requireSection, shortName } from "@/lib/auth";
 import { quarterFor } from "@/lib/customers/checklist";
 import { STUCK_MINUTES } from "@/lib/customers/suggestions";
-import { createCustomerTicket } from "@/lib/customers/ticket-create";
+import { createCustomerTicket, settleStuck, type StuckRow } from "@/lib/customers/ticket-create";
 import type { NewTicket } from "@/lib/customers/tickets";
 import { CS_PIPELINE } from "@/lib/data/base";
 import { SETTINGS, SYNCED } from "@/lib/data/cached";
@@ -175,20 +175,21 @@ export async function setTicketStatus(ticketId: number, statusId: string): Promi
   return { ok: true };
 }
 
-export type CreateTicketResult = { id?: number; warning?: string; error?: string };
+/** gone: someone else handled the suggestion meanwhile, so its card is no longer shown. */
+export type CreateTicketResult = { id?: number; warning?: string; error?: string; gone?: boolean };
 
 /** Creates a ticket on a customer's CS deal in HubSpot: from the form, an email, or a suggestion. */
 export async function createTicket(input: NewTicket): Promise<CreateTicketResult> {
   const me = await requireSection("customers");
   refresh(); // see setChecklistItem
   const result = await createCustomerTicket(input, { userId: me.id, name: shortName(me) });
-  if ("error" in result) return { error: result.error };
+  if ("error" in result) return { error: result.error, gone: result.gone };
   updateTag(SYNCED);
   return result;
 }
 
 /** Drops a suggested ticket. It isn't suggested again. */
-export async function dismissSuggestion(suggestionId: number): Promise<ChecklistResult> {
+export async function dismissSuggestion(suggestionId: number): Promise<SettleResult> {
   const me = await requireSection("customers");
   refresh(); // see setChecklistItem
   if (!Number.isSafeInteger(suggestionId)) return { error: "Unknown suggestion." };
@@ -199,31 +200,46 @@ export async function dismissSuggestion(suggestionId: number): Promise<Checklist
     .eq("status", "pending")
     .select("id");
   if (error) return { error: `Couldn't save: ${error.message}` };
-  if (!data.length) return { error: "Someone already handled this suggestion. Refresh the page." };
+  if (!data.length) return { error: "Someone else already handled this suggestion.", gone: true };
   return { ok: true };
 }
 
 /**
- * Settles a ticket that got no answer from HubSpot while being created, once
- * someone has looked: it's in HubSpot (done), or it isn't (back to pending,
- * to create again).
+ * Settles a ticket that got no answer from HubSpot while being created:
+ * "check" searches HubSpot for it (found: created; not: back to pending),
+ * "in_hubspot" takes someone's word that it's there. The 15-minute job also
+ * checks on its own.
  */
-export async function settleStuckSuggestion(suggestionId: number, inHubSpot: boolean): Promise<ChecklistResult> {
+export async function settleStuckSuggestion(suggestionId: number, how: "check" | "in_hubspot"): Promise<SettleResult> {
   const me = await requireSection("customers");
   refresh(); // see setChecklistItem
   if (!Number.isSafeInteger(suggestionId)) return { error: "Unknown suggestion." };
-  const now = new Date();
-  const settled = inHubSpot
-    ? { status: "created", decided_at: now.toISOString(), decided_by: me.id, decided_by_name: shortName(me) }
-    : { status: "pending", claimed_at: null };
-  const { data, error } = await createAdminClient()
-    .from("ticket_suggestions")
-    .update(settled)
-    .eq("id", suggestionId)
-    .eq("status", "creating")
-    .lt("claimed_at", new Date(now.getTime() - STUCK_MINUTES * 60_000).toISOString())
-    .select("id");
-  if (error) return { error: `Couldn't save: ${error.message}` };
-  if (!data.length) return { error: "Someone already settled this. Refresh the page." };
-  return { ok: true };
+  const db = createAdminClient();
+  const stuckBefore = new Date(Date.now() - STUCK_MINUTES * 60_000).toISOString();
+  if (how === "in_hubspot") {
+    const { data, error } = await db
+      .from("ticket_suggestions")
+      .update({ status: "created", decided_at: new Date().toISOString(), decided_by: me.id, decided_by_name: shortName(me) })
+      .eq("id", suggestionId)
+      .eq("status", "creating")
+      .lt("claimed_at", stuckBefore)
+      .select("id");
+    if (error) return { error: `Couldn't save: ${error.message}` };
+    if (!data.length) return { error: "Someone else already settled this.", gone: true };
+    return { ok: true, message: "Marked as created." };
+  }
+  const token = process.env.HUBSPOT_ACCESS_TOKEN?.trim();
+  if (!token) return { error: "HUBSPOT_ACCESS_TOKEN is not set." };
+  const { data: row, error } = await db.from("ticket_suggestions").select("id, deal_id, email_id, subject, claimed_at").eq("id", suggestionId).eq("status", "creating").lt("claimed_at", stuckBefore).maybeSingle();
+  if (error) return { error: `Couldn't read the suggestion: ${error.message}` };
+  if (!row) return { error: "Someone else already settled this.", gone: true };
+  try {
+    const { found } = await settleStuck(db, new HubSpotClient(token), row as StuckRow);
+    updateTag(SYNCED);
+    return { ok: true, message: found !== null ? `Found it in HubSpot and marked it created: "${row.subject}".` : "It isn't in HubSpot, so it's back with the suggestions to create again." };
+  } catch (err) {
+    return { error: `Couldn't check HubSpot: ${err instanceof Error ? err.message : String(err)}. Try again.` };
+  }
 }
+
+export type SettleResult = { ok?: boolean; message?: string; error?: string; gone?: boolean };

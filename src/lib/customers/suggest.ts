@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ownText, threadSubject } from "@/lib/activity/threads";
 import { CS_PIPELINE } from "@/lib/data/base";
+import { HubSpotClient } from "@/lib/hubspot/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { beginRun, finishRun } from "@/lib/sync/db";
 import {
@@ -23,6 +24,8 @@ import {
   type CsEmail,
   type ThreadRow,
 } from "./suggest-rules";
+import { STUCK_MINUTES } from "./suggestions";
+import { settleStuck, type StuckRow } from "./ticket-create";
 
 // The suggested-tickets job, called every 15 minutes by Supabase's scheduler
 // (app/api/tickets/suggest). It reads emails from customers in the CS
@@ -45,7 +48,7 @@ const DAY_MS = 86_400_000;
 
 export type SuggestResult =
   | { status: "skipped"; reason: string }
-  | { status: "success" | "partial"; checked: number; suggested: number; notTickets: number; followUps: number; failed: number; unmatched: number; waiting: number };
+  | { status: "success" | "partial"; checked: number; suggested: number; notTickets: number; followUps: number; failed: number; unmatched: number; waiting: number; settled: number };
 
 type Counts = Omit<Extract<SuggestResult, { status: "success" | "partial" }>, "status">;
 
@@ -55,7 +58,7 @@ export async function runTicketSuggestions(opts: { now?: Date } = {}): Promise<S
   const db = createAdminClient();
   const runId = await beginRun(db, "tickets", "cron", null);
   if (runId === null) return { status: "skipped", reason: "A suggested-tickets run is already going." };
-  const counts: Counts = { checked: 0, suggested: 0, notTickets: 0, followUps: 0, failed: 0, unmatched: 0, waiting: 0 };
+  const counts: Counts = { checked: 0, suggested: 0, notTickets: 0, followUps: 0, failed: 0, unmatched: 0, waiting: 0, settled: 0 };
   try {
     await suggest(db, new Anthropic({ apiKey }), opts.now ?? new Date(), counts);
     const status = counts.waiting ? "partial" : "success";
@@ -75,6 +78,9 @@ async function suggest(db: SupabaseClient, claude: Anthropic, now: Date, counts:
   // they're retried. checked_at is when the current attempt started.
   const stale = await db.from("ticket_suggestions").update({ status: "failed", error: "Stopped while checking." }).eq("status", "checking").lt("checked_at", iso(STALE_MS));
   if (stale.error) throw new Error(`Couldn't tidy up old checks: ${stale.error.message}`);
+
+  // Tickets whose creation got no answer from HubSpot: find them there, or free the suggestion.
+  counts.settled = await settleLostTickets(db, iso(STUCK_MINUTES * 60_000));
 
   // The emails to handle, and the suggestions that can say what their thread already has.
   const [emailsRes, dealsRes, threadsRes] = await Promise.all([
@@ -168,6 +174,25 @@ async function suggest(db: SupabaseClient, claude: Anthropic, now: Date, counts:
     else if (update.status === "not_ticket") counts.notTickets++;
     else counts.failed++;
   }
+}
+
+/** Settles up to ten tickets left "creating" before `before`. A HubSpot problem is logged and left for the next run. */
+async function settleLostTickets(db: SupabaseClient, before: string): Promise<number> {
+  const token = process.env.HUBSPOT_ACCESS_TOKEN?.trim();
+  if (!token) return 0;
+  const { data, error } = await db.from("ticket_suggestions").select("id, deal_id, email_id, subject, claimed_at").eq("status", "creating").lt("claimed_at", before).order("claimed_at").limit(10);
+  if (error) throw new Error(`Couldn't read half-made tickets: ${error.message}`);
+  const hs = new HubSpotClient(token);
+  let settled = 0;
+  for (const row of (data ?? []) as StuckRow[]) {
+    try {
+      await settleStuck(db, hs, row);
+      settled++;
+    } catch (err) {
+      console.error(`Couldn't settle suggestion ${row.id}:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return settled;
 }
 
 /** Inserts the row unless the email already has one. Returns the new row's id, or null. */

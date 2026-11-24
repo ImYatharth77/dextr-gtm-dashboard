@@ -184,7 +184,30 @@ export class HubSpotClient {
     }
   }
 
-  /** Reads records by ID, 50 at a time, optionally with property history. */
+  /** Tickets with exactly this subject created at or after `since`, newest first (at most 10). */
+  async findTickets(subject: string, since: Date, properties: string[]): Promise<HubSpotObject[]> {
+    const res = await this.request<{ results: HubSpotObject[] }>(
+      "POST",
+      `/crm/objects/${API_VERSION}/tickets/search`,
+      {
+        filterGroups: [
+          {
+            filters: [
+              { propertyName: "subject", operator: "EQ", value: subject },
+              { propertyName: "createdate", operator: "GTE", value: String(since.getTime()) },
+            ],
+          },
+        ],
+        sorts: [{ propertyName: "createdate", direction: "DESCENDING" }],
+        properties,
+        limit: 10,
+      },
+      "search",
+    );
+    return res.results;
+  }
+
+    /** Reads records by ID, 50 at a time, optionally with property history. */
   async batchRead(objectType: string, ids: string[], properties: string[], propertiesWithHistory: string[] = []) {
     const out: HubSpotObject[] = [];
     for (const chunk of chunks(ids, 50)) {

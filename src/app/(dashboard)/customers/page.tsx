@@ -39,7 +39,8 @@ async function AllCustomers() {
       tasks={tasks}
       checklists={checklists}
       ticketCounts={ticketCounts}
-      suggestions={suggestions}
+      suggestions={suggestions.items}
+      suggestionTotal={suggestions.total}
       ticketOwners={owners}
       canSeeDelivery={sections.includes("delivery")}
     />
@@ -115,7 +116,7 @@ async function CustomerView({ id }: { id: number }) {
         </div>
       </section>
 
-      <CustomerTickets dealId={c.id} tickets={page.tickets} suggestions={suggestions} owners={owners} defaultOwnerId={c.ownerId} />
+      <CustomerTickets dealId={c.id} tickets={page.tickets} suggestions={suggestions.items} owners={owners} defaultOwnerId={c.ownerId} />
 
       <div className="section" style={{ gap: 8 }}>
         <h2>Quarterly checklist</h2>

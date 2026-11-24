@@ -178,3 +178,20 @@ describe("deleted records", () => {
     await expect(client.listArchivedIds("calls")).resolves.toEqual(["1", "2", "3"]);
   });
 });
+
+describe("findTickets", () => {
+  it("asks for tickets with exactly this name made since the attempt, newest first", async () => {
+    const { client, calls } = fakeHubSpot(() => ({ body: { results: [{ id: "9", properties: { subject: "No-show charges fail" } }] } }));
+    const since = new Date("2026-11-24T14:37:10Z");
+    const found = await client.findTickets("No-show charges fail", since, ["subject", "createdate"]);
+    expect(found.map((t) => t.id)).toEqual(["9"]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe("POST");
+    expect(calls[0].path).toMatch(/\/crm\/objects\/[^/]+\/tickets\/search$/);
+    expect(calls[0].body.filterGroups[0].filters).toEqual([
+      { propertyName: "subject", operator: "EQ", value: "No-show charges fail" },
+      { propertyName: "createdate", operator: "GTE", value: String(since.getTime()) },
+    ]);
+    expect(calls[0].body.sorts).toEqual([{ propertyName: "createdate", direction: "DESCENDING" }]);
+  });
+});

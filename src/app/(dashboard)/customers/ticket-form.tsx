@@ -30,6 +30,7 @@ export function TicketForm({
   submitLabel = "Create ticket",
   onCancel,
   onCreated,
+  onGone,
 }: {
   dealId: number;
   owners: OwnerOption[];
@@ -38,6 +39,8 @@ export function TicketForm({
   onCancel: () => void;
   /** After it's created: the ticket, and anything that only partly worked. */
   onCreated: (ticket: { id: number; subject: string; warning?: string }) => void;
+  /** The suggestion it came from was handled by someone else meanwhile (its card goes, so the message can't stay here). */
+  onGone?: (message: string) => void;
 }) {
   const ids = useId();
   const [subject, setSubject] = useState(draft.subject);
@@ -57,7 +60,8 @@ export function TicketForm({
     setError(null);
     start(async () => {
       const r = await createTicket(input);
-      if (r.error || r.id === undefined) setError(r.error ?? "Couldn't create the ticket.");
+      if (r.gone && r.error && onGone) onGone(r.error);
+      else if (r.error || r.id === undefined) setError(r.error ?? "Couldn't create the ticket.");
       else onCreated({ id: r.id, subject: subject.trim(), warning: r.warning });
     });
   };
@@ -142,6 +146,18 @@ export function TicketForm({
         <span className="muted small">It&apos;s created in HubSpot on this customer&apos;s deal, at New.</span>
       </div>
     </form>
+  );
+}
+
+/** A message that outlives the card it came from: a suggestion handled elsewhere, or settled. */
+export function Notice({ text, onClose }: { text: string; onClose: () => void }) {
+  return (
+    <div role="status" className="notice" style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", alignItems: "baseline" }}>
+      <span>{text}</span>
+      <button type="button" className="btn-link small" onClick={onClose}>
+        Close
+      </button>
+    </div>
   );
 }
 

@@ -11,6 +11,8 @@ import type { Priority } from "./tickets";
 
 /** A ticket still being created after this long had no answer from HubSpot. */
 export const STUCK_MINUTES = 5;
+/** Suggestions listed at most; the count still says how many there are. */
+export const MAX_LISTED = 200;
 
 export type Suggestion = {
   id: number;
@@ -46,20 +48,20 @@ type Row = {
   claimed_at: string | null;
 };
 
-/** Pending suggestions, newest email first: every customer's, or one deal's. */
-export async function loadSuggestions(db: SupabaseClient, dealId?: number, now: Date = new Date()): Promise<Suggestion[]> {
+/** Pending suggestions, newest email first (the newest MAX_LISTED), and how many there are: every customer's, or one deal's. */
+export async function loadSuggestions(db: SupabaseClient, dealId?: number, now: Date = new Date()): Promise<{ items: Suggestion[]; total: number }> {
   const stuckBefore = new Date(now.getTime() - STUCK_MINUTES * 60_000).toISOString();
-  let q = db
-    .from("ticket_suggestions")
-    .select("id, deal_id, email_id, email_from, email_subject, email_at, email_text, subject, description, priority, reason, status, claimed_at")
-    .or(`status.eq.pending,and(status.eq.creating,claimed_at.lt.${stuckBefore})`);
+  const waiting = `status.eq.pending,and(status.eq.creating,claimed_at.lt.${stuckBefore})`;
+  let q = db.from("ticket_suggestions").select("id, deal_id, email_id, email_from, email_subject, email_at, email_text, subject, description, priority, reason, status, claimed_at", { count: "exact" }).or(waiting);
   if (dealId !== undefined) q = q.eq("deal_id", dealId);
-  const rows = must(await q.order("email_at", { ascending: false }).limit(200), "suggested tickets") as Row[];
-  if (!rows.length) return [];
+  const res = await q.order("email_at", { ascending: false }).order("id", { ascending: false }).limit(MAX_LISTED);
+  const rows = must(res, "suggested tickets") as Row[];
+  const total = res.count ?? rows.length;
+  if (!rows.length) return { items: [], total };
   const follow = must(await db.from("ticket_suggestions").select("parent_id").eq("status", "follow_up").in("parent_id", rows.map((r) => r.id)), "follow-up emails") as { parent_id: number }[];
   const followUps = new Map<number, number>();
   for (const f of follow) followUps.set(f.parent_id, (followUps.get(f.parent_id) ?? 0) + 1);
-  return rows.map((r) => ({
+  const items = rows.map((r) => ({
     id: r.id,
     dealId: r.deal_id,
     emailId: r.email_id,
@@ -74,4 +76,5 @@ export async function loadSuggestions(db: SupabaseClient, dealId?: number, now: 
     followUps: followUps.get(r.id) ?? 0,
     stuck: r.status === "creating",
   }));
+  return { items, total };
 }
