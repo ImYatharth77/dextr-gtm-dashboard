@@ -7,21 +7,25 @@ import { FilterBar, FilterSelect, FilterToggle, MultiPick, type PickOption } fro
 import { InfoTip } from "@/components/info-tip";
 import { ASK_STATUS_LABELS, ASKS, FOLLOW_UP_DAYS, WARNING_LABELS, type Ask, type AskKey, type Customer, type Stage, type Waiting, type Warning } from "@/lib/customers/build";
 import type { Checklist, ChecklistTask } from "@/lib/customers/checklist";
-import type { IssueCount } from "@/lib/customers/issues";
+import type { Suggestion } from "@/lib/customers/suggestions";
+import type { TicketCount } from "@/lib/customers/tickets";
 import { shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
 import delivery from "../onboarding/delivery.module.css";
 import { LIST_KEY } from "./back-link";
 import { ChecklistCount, CustomerChecklist, TaskEditor } from "./checklist";
+import { SuggestionCard } from "./suggestions";
+import { CreatedNote, type OwnerOption } from "./ticket-form";
 import styles from "./customers.module.css";
 
 // Customers: every deal in HubSpot's CS Pipeline, one per live customer, with
 // its checklist of asks and its quarterly checklist. List is the customers;
-// Waiting is the onboarding deals handed to CS that nobody has made a CS deal
-// for yet; Checklist edits the quarterly tasks. The view and filters live in
-// the address bar, as on Onboarding.
+// Suggested tickets is what Claude found in customers' emails, waiting for a
+// decision; Waiting is the onboarding deals handed to CS that nobody has made
+// a CS deal for yet; Checklist edits the quarterly tasks. The view and
+// filters live in the address bar, as on Onboarding.
 
-type View = "list" | "waiting" | "checklist";
+type View = "list" | "suggested" | "waiting" | "checklist";
 type Sort = "attention" | "name" | "live";
 
 const NONE = "none"; // "No owner" in the owner picker
@@ -35,7 +39,7 @@ type Filters = { view: View; q: string; owners: string[]; stages: string[]; todo
 
 function readFilters(p: URLSearchParams): Filters {
   const list = (k: string) => (p.get(k) ?? "").split(",").filter(Boolean);
-  const view = (["list", "waiting", "checklist"] as const).find((v) => v === p.get("view")) ?? "list";
+  const view = (["list", "suggested", "waiting", "checklist"] as const).find((v) => v === p.get("view")) ?? "list";
   const sort = SORTS.find(([s]) => s === p.get("sort"))?.[0] ?? "attention";
   return { view, q: p.get("q") ?? "", owners: list("owner"), stages: list("stage"), todo: list("todo"), warns: list("warn"), unfinished: p.get("unfinished") === "1", churned: p.get("churned") === "1", sort };
 }
@@ -71,7 +75,9 @@ export function CustomersScreen({
   stages,
   tasks,
   checklists,
-  issues,
+  ticketCounts,
+  suggestions,
+  ticketOwners,
   canSeeDelivery,
 }: {
   customers: Customer[];
@@ -79,7 +85,9 @@ export function CustomersScreen({
   stages: Stage[];
   tasks: ChecklistTask[];
   checklists: Record<number, Checklist>;
-  issues: Record<number, IssueCount>;
+  ticketCounts: Record<number, TicketCount>;
+  suggestions: Suggestion[];
+  ticketOwners: OwnerOption[];
   canSeeDelivery: boolean;
 }) {
   const params = useSearchParams();
@@ -128,6 +136,10 @@ export function CustomersScreen({
   const summary =
     f.view === "checklist"
       ? null
+      : f.view === "suggested"
+      ? suggestions.length
+        ? `${plural(suggestions.length, "ticket")} suggested from customers' emails, newest first. Review one to create it in HubSpot, or dismiss it.`
+        : "No suggested tickets. New emails from customers are checked every 15 minutes."
       : f.view === "waiting"
       ? waiting.length
         ? `${plural(waiting.length, "onboarding deal")} handed to CS with no CS deal yet, longest waiting first.`
@@ -147,6 +159,7 @@ export function CustomersScreen({
               Customer Success works through a checklist of asks: review, testimonial and upsell. Each has a status (Not yet, Asked, Done or Declined) and the date it was asked, set on the CS deal in HubSpot. A blank status counts as Not yet.
             </span>
             <span>Each customer also has a quarterly checklist: the tasks on the Checklist tab, done every quarter. A customer&apos;s quarters start on the day its CS deal was created, and the checklist starts again empty each quarter.</span>
+            <span>Tickets are HubSpot tickets on the customer&apos;s CS deal. Every 15 minutes Claude reads new emails from customers and suggests a ticket when one raises something to act on; nothing is created in HubSpot until someone reviews it and creates it.</span>
             <span>A customer needs attention when it&apos;s At risk, an ask has been waiting for an answer for over {FOLLOW_UP_DAYS} days, or it has no owner. Churned customers are never flagged. Days count on Pacific time.</span>
           </InfoTip>
         </div>
@@ -156,13 +169,14 @@ export function CustomersScreen({
         {(
           [
             ["list", "Customers", current.length],
+            ["suggested", "Suggested tickets", suggestions.length],
             ["waiting", "Waiting", waiting.length],
             ["checklist", "Checklist", tasks.length],
           ] as [View, string, number][]
         ).map(([v, label, n]) => (
           <button key={v} type="button" role="tab" aria-selected={f.view === v} className={delivery.tab} onClick={() => set({ view: v })}>
             {label}
-            <span className={delivery.tabCount} data-due={v === "waiting" && n > 0 ? "" : undefined}>
+            <span className={delivery.tabCount} data-due={(v === "waiting" || v === "suggested") && n > 0 ? "" : undefined}>
               {n}
             </span>
           </button>
@@ -177,6 +191,8 @@ export function CustomersScreen({
 
       {f.view === "checklist" ? (
         <TaskEditor tasks={tasks} />
+      ) : f.view === "suggested" ? (
+        <SuggestedTickets suggestions={suggestions} customers={customers} owners={ticketOwners} />
       ) : f.view === "waiting" ? (
         <WaitingList waiting={waiting} canSeeDelivery={canSeeDelivery} />
       ) : customers.length === 0 ? (
@@ -192,7 +208,7 @@ export function CustomersScreen({
             {tasks.length > 0 && <FilterToggle label="Checklist not finished" checked={f.unfinished} onChange={(unfinished) => set({ unfinished })} />}
             {churnedCount > 0 && <FilterToggle label="Show churned" checked={f.churned} onChange={(churned) => set({ churned })} />}
           </FilterBar>
-          <List customers={sorted(shown, f.sort)} checklists={checklists} issues={issues} canSeeDelivery={canSeeDelivery} onClear={clear} onEditTasks={() => set({ view: "checklist" })} />
+          <List customers={sorted(shown, f.sort)} checklists={checklists} ticketCounts={ticketCounts} canSeeDelivery={canSeeDelivery} onClear={clear} onEditTasks={() => set({ view: "checklist" })} />
         </>
       )}
     </section>
@@ -212,20 +228,20 @@ export function AskCell({ ask }: { ask: Ask }) {
 /** Some of this quarter's tasks still to do. */
 const unfinished = (c: Checklist | undefined) => !!c && c.done < c.total;
 
-// An open issue this old is flagged on the list.
-const OLD_ISSUE_DAYS = 7;
+// An open ticket this old is flagged on the list.
+const OLD_TICKET_DAYS = 7;
 
 function List({
   customers,
   checklists,
-  issues,
+  ticketCounts,
   canSeeDelivery,
   onClear,
   onEditTasks,
 }: {
   customers: Customer[];
   checklists: Record<number, Checklist>;
-  issues: Record<number, IssueCount>;
+  ticketCounts: Record<number, TicketCount>;
   canSeeDelivery: boolean;
   onClear: () => void;
   onEditTasks: () => void;
@@ -259,7 +275,7 @@ function List({
             <th>Owner</th>
             <th>Live since</th>
             <th>This quarter</th>
-            <th>Issues</th>
+            <th>Tickets</th>
             {ASKS.map((a) => (
               <th key={a.key}>{a.label}</th>
             ))}
@@ -293,9 +309,9 @@ function List({
                 <td>{c.liveSince ? shortDate(c.liveSince) : <span className="muted">Not set</span>}</td>
                 <td>{checklists[c.id] && <ChecklistCount checklist={checklists[c.id]} open={open.has(c.id)} onToggle={() => toggle(c.id)} />}</td>
                 <td>
-                  {issues[c.id] ? (
-                    <Link href={`/customers?customer=${c.id}`} className={`${styles.status} ${(issues[c.id].oldestDays ?? 0) >= OLD_ISSUE_DAYS ? styles.status_overdue : styles.status_declined}`}>
-                      {issues[c.id].open} open{issues[c.id].oldestDays ? `, oldest ${issues[c.id].oldestDays}d` : ""}
+                  {ticketCounts[c.id] ? (
+                    <Link href={`/customers?customer=${c.id}`} className={`${styles.status} ${(ticketCounts[c.id].oldestDays ?? 0) >= OLD_TICKET_DAYS ? styles.status_overdue : styles.status_declined}`}>
+                      {ticketCounts[c.id].open} open{ticketCounts[c.id].oldestDays ? `, oldest ${ticketCounts[c.id].oldestDays}d` : ""}
                     </Link>
                   ) : (
                     <span className="muted">None</span>
@@ -387,6 +403,26 @@ function EmptyPipeline({ waiting, onWaiting }: { waiting: number; onWaiting: () 
         <button type="button" className="btn" onClick={onWaiting}>
           See the {plural(waiting, "onboarding deal")} waiting
         </button>
+      )}
+    </div>
+  );
+}
+
+/** Every customer's suggested tickets, newest email first. */
+function SuggestedTickets({ suggestions, customers, owners }: { suggestions: Suggestion[]; customers: Customer[]; owners: OwnerOption[] }) {
+  // Kept here: a suggestion disappears from the list once its ticket is created.
+  const [created, setCreated] = useState<{ id: number; subject: string; warning?: string } | null>(null);
+  const byId = new Map(customers.map((c) => [c.id, c]));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {created && <CreatedNote ticket={created} onClose={() => setCreated(null)} />}
+      {suggestions.length > 0 && (
+        <ul className={styles.suggestionList}>
+          {suggestions.map((s) => {
+            const c = byId.get(s.dealId);
+            return <SuggestionCard key={s.id} suggestion={s} customer={{ id: s.dealId, name: c?.name ?? "A deal no longer in the CS Pipeline" }} owners={owners} defaultOwnerId={c?.ownerId ?? null} onCreated={setCreated} />;
+          })}
+        </ul>
       )}
     </div>
   );

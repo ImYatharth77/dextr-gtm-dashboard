@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TimelineItem } from "./account";
-import { emailThreads, isBulk, ownText, threadSubject } from "./threads";
+import { emailThreads, isBulk, latestFromCustomer, ownText, threadSubject } from "./threads";
 
 let n = 0;
 function email(at: string, title: string, from: string, body = "Hi", direction = "INCOMING_EMAIL"): TimelineItem {
@@ -71,5 +71,18 @@ describe("emailThreads", () => {
   it("never threads newsletters together", () => {
     const threads = emailThreads([email("2026-10-01T00:00:00Z", "Weekly", "news@hotel.com"), email("2026-10-08T00:00:00Z", "Weekly", "news@hotel.com")]);
     expect(threads.map((t) => t.messages.length)).toEqual([1, 1]);
+  });
+});
+
+describe("latestFromCustomer", () => {
+  it("is the customer's latest email, or the latest when Dextr wrote them all", () => {
+    const [t] = emailThreads([
+      email("2026-10-22T16:00:00Z", "Payment", "michael@hotel.com"),
+      email("2026-10-23T16:00:00Z", "Re: Payment", "michael@hotel.com"),
+      email("2026-10-24T16:00:00Z", "Re: Payment", "sydnie@dextr.ai"),
+    ]);
+    expect(latestFromCustomer(t).at).toBe("2026-10-23T16:00:00Z");
+    const [ours] = emailThreads([email("2026-10-22T16:00:00Z", "Hello", "sydnie@dextr.ai"), email("2026-10-23T16:00:00Z", "Re: Hello", "sajid@dextr.ai")]);
+    expect(latestFromCustomer(ours).at).toBe("2026-10-23T16:00:00Z");
   });
 });

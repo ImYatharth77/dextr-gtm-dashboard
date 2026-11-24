@@ -43,7 +43,7 @@ export type HistoryRow = { deal_id: number; stage_id: string; entered_at: string
 export type ReconnectRow = { deal_id: number; lost_at: string; reconnected_by_name: string | null; reconnected_at: string };
 export type OverrideRow = { deal_id: number; set_by_name: string | null; set_at: string };
 export type TeamRow = { hubspot_owner_id: number; full_name: string; display_name: string; email: string | null; role: Role; ramp_start_month: string | null; email_check: boolean };
-export type HubSpotOwnerRow = { id: number; email: string | null; first_name: string | null; last_name: string | null; user_id: number | null };
+export type HubSpotOwnerRow = { id: number; email: string | null; first_name: string | null; last_name: string | null; user_id: number | null; active: boolean };
 
 /** HubSpot's Deal type for an upsell to a live customer: expansion, not new sales. */
 export const EXPANSION = "existingbusiness";
@@ -82,6 +82,8 @@ export const readOnboardingDeals = cache(async () => {
 
 /** The CS Pipeline: one deal per live customer, for Customer Success. */
 export const CS_PIPELINE = "2660655830";
+// HubSpot's built-in Support Pipeline: where customer tickets live (New, Waiting on contact, Waiting on us, Closed).
+export const TICKET_PIPELINE = "0";
 
 export type CsDealRow = {
   id: number;
@@ -158,7 +160,7 @@ export const readTeam = cache(async () => {
 /** Everyone who owns records in HubSpot. */
 export const readHubSpotOwners = cache(async () => {
   await requireMember();
-  return cachedRows<HubSpotOwnerRow>(SYNCED, "hubspot_owners", "id, email, first_name, last_name, user_id", ["id"]);
+  return cachedRows<HubSpotOwnerRow>(SYNCED, "hubspot_owners", "id, email, first_name, last_name, user_id, active", ["id"]);
 });
 
 export type DealLinkRow = { from_id: number; to_type: string; to_id: number };
@@ -169,7 +171,7 @@ export const readDealLinks = cache(async () => {
   return cachedRows<DealLinkRow>(SYNCED, "hubspot_associations", "from_id, to_type, to_id", ["from_id", "to_type", "to_id"], [["from_type", "deal"]]);
 });
 
-/** Customer issues: HubSpot tickets, their statuses, and the deals they're on. */
+/** Customer tickets: HubSpot tickets, their statuses, and the deals they're on. */
 export const readTickets = cache(async () => {
   await requireMember();
   return cachedRows<{ id: number; pipeline_id: string | null; stage_id: string | null; created_at: string | null }>(SYNCED, "hubspot_tickets", "id, pipeline_id, stage_id, created_at", ["id"], [["archived", false]]);

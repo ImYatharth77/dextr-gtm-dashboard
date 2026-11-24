@@ -8,8 +8,10 @@ import { mySections } from "@/lib/auth";
 import { WARNING_LABELS } from "@/lib/customers/build";
 import { loadCustomers } from "@/lib/customers/load";
 import { loadCustomerPage } from "@/lib/customers/page";
+import { loadSuggestions } from "@/lib/customers/suggestions";
 import { money, shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
+import { ownerOptions } from "@/lib/owners";
 import { createClient } from "@/lib/supabase/server";
 import { Timeline } from "../(gtm)/deals/timeline";
 import { AccountDetails } from "../account/account-details";
@@ -17,7 +19,7 @@ import delivery from "../onboarding/delivery.module.css";
 import { BackLink } from "./back-link";
 import { CustomerChecklist } from "./checklist";
 import { AskCell, CustomersScreen } from "./customers-screen";
-import { CustomerIssues } from "./issues";
+import { CustomerTickets } from "./tickets";
 
 export const metadata: Metadata = { title: "Customer Success" };
 
@@ -28,12 +30,25 @@ type Search = Promise<{ company?: string; customer?: string }>;
 async function AllCustomers() {
   // Per-request data: render at request time, never at build.
   await connection();
-  const [{ customers, waiting, stages, tasks, checklists, issues }, sections] = await Promise.all([loadCustomers(), mySections()]);
-  return <CustomersScreen customers={customers} waiting={waiting} stages={stages} tasks={tasks} checklists={checklists} issues={issues} canSeeDelivery={sections.includes("delivery")} />;
+  const [{ customers, waiting, stages, tasks, checklists, ticketCounts }, sections, suggestions, owners] = await Promise.all([loadCustomers(), mySections(), loadSuggestions(await createClient()), ownerOptions()]);
+  return (
+    <CustomersScreen
+      customers={customers}
+      waiting={waiting}
+      stages={stages}
+      tasks={tasks}
+      checklists={checklists}
+      ticketCounts={ticketCounts}
+      suggestions={suggestions}
+      ticketOwners={owners}
+      canSeeDelivery={sections.includes("delivery")}
+    />
+  );
 }
 
 async function CustomerView({ id }: { id: number }) {
-  const [page, sections] = await Promise.all([loadCustomerPage(await createClient(), id), mySections()]);
+  const db = await createClient();
+  const [page, sections, suggestions, owners] = await Promise.all([loadCustomerPage(db, id), mySections(), loadSuggestions(db, id), ownerOptions()]);
   if (!page) {
     return (
       <p className="notice">
@@ -100,7 +115,7 @@ async function CustomerView({ id }: { id: number }) {
         </div>
       </section>
 
-      <CustomerIssues dealId={c.id} issues={page.issues} />
+      <CustomerTickets dealId={c.id} tickets={page.tickets} suggestions={suggestions} owners={owners} defaultOwnerId={c.ownerId} />
 
       <div className="section" style={{ gap: 8 }}>
         <h2>Quarterly checklist</h2>
@@ -123,7 +138,7 @@ async function CustomerView({ id }: { id: number }) {
       </div>
 
       <AccountDetails property={page.property} purchase={page.purchase} contacts={contacts} counts={page.counts} />
-      <Timeline items={page.timeline} />
+      <Timeline items={page.timeline} ticketTarget={{ dealId: c.id, owners, defaultOwnerId: c.ownerId }} />
       {page.timelineCapped && <p className="muted small">Showing the latest 200 activities for each deal.</p>}
       <p className="muted small">
         From the dashboard&apos;s copy of HubSpot, refreshed every 15 minutes. Includes everything logged on this CS deal, the onboarding and sales deals it came from, their contacts and their company. All times Pacific.

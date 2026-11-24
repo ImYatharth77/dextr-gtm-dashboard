@@ -137,14 +137,14 @@
   }
 }
 
-/* A customer's issues: one row per HubSpot ticket, its status picker on the right. */
-.issueList {
+/* A customer's tickets: one row per HubSpot ticket, its status picker on the right. */
+.ticketList {
   list-style: none;
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--line);
 }
-.issueRow {
+.ticketRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px 16px;
@@ -153,7 +153,57 @@
   border-bottom: 1px solid var(--line-soft);
 }
 @media (max-width: 640px) {
-  .issueRow {
+  .ticketRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The New ticket form, and a suggested ticket waiting for a decision. */
+.ticketForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ticketFormRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ticketFormActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.suggestionList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 0;
+  background: var(--surface-tint);
+}
+.suggestionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+@media (max-width: 640px) {
+  .ticketFormRow {
     grid-template-columns: minmax(0, 1fr);
   }
 }

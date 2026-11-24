@@ -6,7 +6,7 @@ import { loadOwnerDirectory } from "@/lib/owners";
 import { pacificDateKey } from "@/lib/time/pacific";
 import { buildCustomers, summarize, type Customer, type CustomersSummary, type Stage, type Waiting } from "./build";
 import { activeTasks, checklistFor, type Checklist, type ChecklistTask } from "./checklist";
-import { issueCounts, type IssueCount } from "./issues";
+import { ticketCounts, type TicketCount } from "./tickets";
 
 // The CS Pipeline's At risk stage, and the Onboarding Pipeline's Handed to CS.
 export const AT_RISK_STAGE = "4520909504";
@@ -21,8 +21,8 @@ export type CustomersData = {
   tasks: ChecklistTask[];
   /** Each customer's checklist for its current quarter, by CS deal id. */
   checklists: Record<number, Checklist>;
-  /** Each customer's open issues (HubSpot tickets on its CS deal), by CS deal id. */
-  issues: Record<number, IssueCount>;
+  /** Each customer's open tickets (on its CS deal in HubSpot), by CS deal id. */
+  ticketCounts: Record<number, TicketCount>;
 };
 
 /** Every customer, the onboarding deals waiting for a CS deal, and the counts. */
@@ -72,6 +72,6 @@ export const loadCustomers = cache(async (now: Date = new Date()): Promise<Custo
     const done = doneRows.filter((r) => r.deal_id === d.id);
     checklists[d.id] = checklistFor(d.created_at ? pacificDateKey(d.created_at) : today, today, tasks, done);
   }
-  const issues = issueCounts(tickets, ticketStages, ticketLinks, new Set(cs.map((d) => d.id)), now);
-  return { customers, waiting, stages, summary: summarize(customers, waiting, stages), tasks, checklists, issues };
+  const counts = ticketCounts(tickets, ticketStages, ticketLinks, new Set(cs.map((d) => d.id)), now);
+  return { customers, waiting, stages, summary: summarize(customers, waiting, stages), tasks, checklists, ticketCounts: counts };
 });

@@ -120,3 +120,8 @@ export function emailThreads(items: TimelineItem[]): EmailThread[] {
   }
   return threads.sort((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
 }
+
+/** The email a ticket should come from: the customer's latest in the thread, or the latest if Dextr wrote them all. */
+export function latestFromCustomer(t: EmailThread): EmailMessage {
+  return t.messages.findLast((m) => !m.fromUs) ?? t.messages.at(-1)!;
+}

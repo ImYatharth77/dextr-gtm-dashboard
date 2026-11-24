@@ -3,6 +3,9 @@
 import { refresh, updateTag } from "next/cache";
 import { requireSection, shortName } from "@/lib/auth";
 import { quarterFor } from "@/lib/customers/checklist";
+import { STUCK_MINUTES } from "@/lib/customers/suggestions";
+import { createCustomerTicket } from "@/lib/customers/ticket-create";
+import type { NewTicket } from "@/lib/customers/tickets";
 import { CS_PIPELINE } from "@/lib/data/base";
 import { SETTINGS, SYNCED } from "@/lib/data/cached";
 import { HubSpotClient, HubSpotError } from "@/lib/hubspot/client";
@@ -16,8 +19,8 @@ import { pacificDateKey } from "@/lib/time/pacific";
 // every section). Writes run as the logged-in user, so the database applies
 // the same rule (supabase/migrations/20261102020000_cs_checklist.sql).
 //
-// And a customer issue's status: saved to the ticket in HubSpot, then copied
-// into the dashboard.
+// And customer tickets: creating one on a customer's CS deal, and changing a
+// ticket's status. Both are saved in HubSpot, then copied into the dashboard.
 
 export type ChecklistResult = { error?: string; ok?: boolean };
 
@@ -125,7 +128,7 @@ function saved(): ChecklistResult {
 }
 
 /** Moves a customer's ticket to another status in HubSpot, then copies it into the dashboard so it shows now. */
-export async function setIssueStatus(ticketId: number, statusId: string): Promise<ChecklistResult> {
+export async function setTicketStatus(ticketId: number, statusId: string): Promise<ChecklistResult> {
   await requireSection("customers");
   refresh(); // see setChecklistItem
   if (!Number.isSafeInteger(ticketId) || !statusId) return { error: "Unknown ticket." };
@@ -169,5 +172,58 @@ export async function setIssueStatus(ticketId: number, statusId: string): Promis
     return { error: `Saved in HubSpot, but the dashboard shows it after the next sync (${err instanceof Error ? err.message : String(err)}).` };
   }
   updateTag(SYNCED);
+  return { ok: true };
+}
+
+export type CreateTicketResult = { id?: number; warning?: string; error?: string };
+
+/** Creates a ticket on a customer's CS deal in HubSpot: from the form, an email, or a suggestion. */
+export async function createTicket(input: NewTicket): Promise<CreateTicketResult> {
+  const me = await requireSection("customers");
+  refresh(); // see setChecklistItem
+  const result = await createCustomerTicket(input, { userId: me.id, name: shortName(me) });
+  if ("error" in result) return { error: result.error };
+  updateTag(SYNCED);
+  return result;
+}
+
+/** Drops a suggested ticket. It isn't suggested again. */
+export async function dismissSuggestion(suggestionId: number): Promise<ChecklistResult> {
+  const me = await requireSection("customers");
+  refresh(); // see setChecklistItem
+  if (!Number.isSafeInteger(suggestionId)) return { error: "Unknown suggestion." };
+  const { data, error } = await createAdminClient()
+    .from("ticket_suggestions")
+    .update({ status: "dismissed", decided_at: new Date().toISOString(), decided_by: me.id, decided_by_name: shortName(me) })
+    .eq("id", suggestionId)
+    .eq("status", "pending")
+    .select("id");
+  if (error) return { error: `Couldn't save: ${error.message}` };
+  if (!data.length) return { error: "Someone already handled this suggestion. Refresh the page." };
+  return { ok: true };
+}
+
+/**
+ * Settles a ticket that got no answer from HubSpot while being created, once
+ * someone has looked: it's in HubSpot (done), or it isn't (back to pending,
+ * to create again).
+ */
+export async function settleStuckSuggestion(suggestionId: number, inHubSpot: boolean): Promise<ChecklistResult> {
+  const me = await requireSection("customers");
+  refresh(); // see setChecklistItem
+  if (!Number.isSafeInteger(suggestionId)) return { error: "Unknown suggestion." };
+  const now = new Date();
+  const settled = inHubSpot
+    ? { status: "created", decided_at: now.toISOString(), decided_by: me.id, decided_by_name: shortName(me) }
+    : { status: "pending", claimed_at: null };
+  const { data, error } = await createAdminClient()
+    .from("ticket_suggestions")
+    .update(settled)
+    .eq("id", suggestionId)
+    .eq("status", "creating")
+    .lt("claimed_at", new Date(now.getTime() - STUCK_MINUTES * 60_000).toISOString())
+    .select("id");
+  if (error) return { error: `Couldn't save: ${error.message}` };
+  if (!data.length) return { error: "Someone already settled this. Refresh the page." };
   return { ok: true };
 }

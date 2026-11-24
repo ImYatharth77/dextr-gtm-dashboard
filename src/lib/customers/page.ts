@@ -6,7 +6,7 @@ import { must, readStages, SALES_PIPELINE } from "@/lib/data/base";
 import { loadOwnerDirectory } from "@/lib/owners";
 import type { Customer } from "./build";
 import type { Checklist } from "./checklist";
-import { toIssues, type Issue, type TicketRow, type TicketStageRow } from "./issues";
+import { toTickets, type CustomerTicket, type TicketRow, type TicketStageRow } from "./tickets";
 import { loadCustomers } from "./load";
 
 // One customer's page (/customers?customer=ID): the CS deal with its
@@ -26,7 +26,7 @@ export type CustomerPage = {
   purchase: Purchase;
   contacts: ContactFacts[];
   /** The HubSpot tickets on the CS deal: open ones first. */
-  issues: Issue[];
+  tickets: CustomerTicket[];
   counts: ActivityCounts;
   /** Every deal's activity and stage changes, newest first. */
   timeline: TimelineItem[];
@@ -126,7 +126,7 @@ export async function loadCustomerPage(db: SupabaseClient, id: number, now: Date
       wonAt,
     },
     contacts: contacts.map(contactFacts),
-    issues: toIssues(
+    tickets: toTickets(
       must(ticketsRes as { data: TicketRow[] | null; error: { message: string } | null }, "tickets"),
       must(ticketStagesRes as { data: TicketStageRow[] | null; error: { message: string } | null }, "ticket statuses"),
       (oid) => nameByOwner.get(oid) ?? null,

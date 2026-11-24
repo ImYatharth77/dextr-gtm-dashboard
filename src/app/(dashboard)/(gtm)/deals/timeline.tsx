@@ -2,11 +2,16 @@
 
 import { useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import type { TimelineItem } from "@/lib/activity/account";
-import { emailThreads, type EmailMessage, type EmailThread } from "@/lib/activity/threads";
+import { emailThreads, latestFromCustomer, type EmailMessage, type EmailThread } from "@/lib/activity/threads";
+import { draftFromEmail } from "@/lib/customers/tickets";
 import { CALL_OUTCOMES, callLength } from "@/lib/hubspot/dispositions";
 import { formatPacificDateTime } from "@/lib/time/pacific";
 import { LinkedText } from "@/components/linked-text";
+import { CreatedNote, TicketForm, type OwnerOption } from "../../customers/ticket-form";
 import { summarizeThread } from "./thread-actions";
+
+/** On a customer's page: emails can be turned into a ticket on its CS deal. */
+export type TicketTarget = { dealId: number; owners: OwnerOption[]; defaultOwnerId: number | null };
 
 const FILTERS: { key: string; label: string; kinds: TimelineItem["kind"][] }[] = [
   { key: "all", label: "All", kinds: ["call", "email", "meeting", "note", "task", "stage"] },
@@ -61,7 +66,7 @@ function span(firstAt: string, lastAt: string): string {
 
 type Entry = { kind: "item"; at: string; item: TimelineItem } | { kind: "thread"; at: string; thread: EmailThread };
 
-export function Timeline({ items }: { items: TimelineItem[] }) {
+export function Timeline({ items, ticketTarget }: { items: TimelineItem[]; ticketTarget?: TicketTarget }) {
   const [filter, setFilter] = useState("all");
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [openThreads, setOpenThreads] = useState<Set<string>>(new Set());
@@ -100,7 +105,7 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
       <ol style={{ listStyle: "none", margin: 0, padding: 0, borderTop: "1px solid var(--line)" }}>
         {entries.map((e) =>
           e.kind === "thread" ? (
-            <ThreadRow key={e.thread.key} thread={e.thread} open={openThreads.has(e.thread.key)} onToggle={() => toggleThread(e.thread.key)} />
+            <ThreadRow key={e.thread.key} thread={e.thread} open={openThreads.has(e.thread.key)} onToggle={() => toggleThread(e.thread.key)} ticketTarget={ticketTarget} />
           ) : (
             <ItemRow key={e.item.key} item={e.item} open={openKey === e.item.key} onToggle={() => setOpenKey(openKey === e.item.key ? null : e.item.key)} />
           ),
@@ -173,10 +178,12 @@ function ItemRow({ item: i, open, onToggle }: { item: TimelineItem; open: boolea
 }
 
 /** One email conversation: its subject, who wrote, who wrote last, and its emails oldest first. */
-function ThreadRow({ thread: t, open, onToggle }: { thread: EmailThread; open: boolean; onToggle: () => void }) {
+function ThreadRow({ thread: t, open, onToggle, ticketTarget }: { thread: EmailThread; open: boolean; onToggle: () => void; ticketTarget?: TicketTarget }) {
   const [pending, start] = useTransition();
   const [summary, setSummary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [makingTicket, setMakingTicket] = useState(false);
+  const [created, setCreated] = useState<{ id: number; subject: string; warning?: string } | null>(null);
   const last = t.messages.at(-1)!;
   const people = [...new Set(t.messages.map((m) => sender(m.from, m.fromUs)))];
 
@@ -214,7 +221,24 @@ function ThreadRow({ thread: t, open, onToggle }: { thread: EmailThread; open: b
               {pending ? "Summarizing…" : "Summarize thread"}
             </button>
           )}
+          {ticketTarget && !makingTicket && !created && (
+            <button type="button" className="btn-link" style={LINK} onClick={() => setMakingTicket(true)}>
+              Create ticket
+            </button>
+          )}
         </div>
+        {created && <CreatedNote ticket={created} onClose={() => setCreated(null)} />}
+        {ticketTarget && makingTicket && (
+          <ThreadTicketForm
+            thread={t}
+            target={ticketTarget}
+            onCancel={() => setMakingTicket(false)}
+            onCreated={(c) => {
+              setMakingTicket(false);
+              setCreated(c);
+            }}
+          />
+        )}
         {error && (
           <span role="alert" className="error-text small">
             {error}
@@ -273,5 +297,21 @@ function Message({ message: m, subject }: { message: EmailMessage; subject?: str
       )}
       {body}
     </li>
+  );
+}
+
+/** A ticket from this thread: drafted from the customer's latest email, linked to it in HubSpot. */
+function ThreadTicketForm({ thread, target, onCancel, onCreated }: { thread: EmailThread; target: TicketTarget; onCancel: () => void; onCreated: (c: { id: number; subject: string; warning?: string }) => void }) {
+  const m = latestFromCustomer(thread);
+  const draft = draftFromEmail({ subject: thread.subject, from: m.from, at: m.at, text: m.text });
+  return (
+    <TicketForm
+      dealId={target.dealId}
+      owners={target.owners}
+      draft={{ ...draft, priority: null, ownerId: target.defaultOwnerId, emailId: m.id, suggestionId: null }}
+      submitLabel="Create ticket from this email"
+      onCancel={onCancel}
+      onCreated={onCreated}
+    />
   );
 }

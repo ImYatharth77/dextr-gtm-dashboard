@@ -178,6 +178,160 @@ end;
 $$;
 revoke all on function public.trigger_coaching_run() from public, anon, authenticated;
 
+-- Suggested tickets, every 15 minutes: the app checks new customer emails for
+-- things to act on (20261124010000_ticket_suggestions.sql schedules it).
+create or replace function public.trigger_ticket_suggestions()
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  app_url text := (select decrypted_secret from vault.decrypted_secrets where name = 'app_url');
+  cron_secret text := (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret');
+begin
+  if app_url is null or cron_secret is null then
+    raise exception 'Missing vault secret(s):%. Store them with vault.create_secret (see the top of supabase/migrations/20261016020000_sync_schedule.sql).',
+      concat_ws(',', case when app_url is null then ' app_url' end, case when cron_secret is null then ' cron_secret' end);
+  end if;
+  return net.http_post(
+    url := rtrim(app_url, '/') || '/api/tickets/suggest',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || cron_secret),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 15000
+  );
+end;
+$$;
+revoke all on function public.trigger_ticket_suggestions() from public, anon, authenticated;
+
+-- Emails since p_since that belong to a customer in the CS Pipeline, with the
+-- CS deals each one reaches: directly, through the deal's company, or through
+-- a contact on the deal or its company.
+-- - p_unchecked_only: only emails from outside Dextr that the job hasn't
+--   handled (or whose check failed fewer than p_max_attempts times), oldest
+--   first. What the job works through.
+-- - p_deal_id: only that customer's emails, both directions, newest first.
+--   The thread around an email, for Claude.
+-- At most p_limit rows (and never over Supabase's 1,000).
+-- Only the server calls it, with the secret key.
+create or replace function public.cs_customer_emails(
+  p_pipeline text,
+  p_since timestamptz,
+  p_deal_id bigint default null,
+  p_unchecked_only boolean default false,
+  p_max_attempts int default 3,
+  p_limit int default 500
+)
+returns table (
+  id bigint,
+  occurred_at timestamptz,
+  title text,
+  body text,
+  sender text,
+  direct_deals bigint[],
+  company_deals bigint[],
+  contact_deals bigint[],
+  suggestion_id bigint,
+  attempts int
+)
+language sql
+stable
+set search_path = ''
+as $$
+  with cs as materialized (
+    select d.id from public.hubspot_deals d
+    where d.pipeline_id = p_pipeline and not d.archived and (p_deal_id is null or d.id = p_deal_id)
+  ),
+  deal_company as materialized (
+    select l.from_id as deal_id, l.to_id as company_id
+    from public.hubspot_associations l join cs on cs.id = l.from_id
+    where l.from_type = 'deal' and l.to_type = 'company'
+  ),
+  deal_contact as materialized (
+    select l.from_id as deal_id, l.to_id as contact_id
+    from public.hubspot_associations l join cs on cs.id = l.from_id
+    where l.from_type = 'deal' and l.to_type = 'contact'
+    union
+    select dc.deal_id, l.from_id
+    from deal_company dc
+    join public.hubspot_associations l on l.from_type = 'contact' and l.to_type = 'company' and l.to_id = dc.company_id
+  ),
+  emails as materialized (
+    select a.id, a.occurred_at, lower(a.details ->> 'from') as sender, s.id as suggestion_id, s.attempts
+    from public.hubspot_activities a
+    left join public.ticket_suggestions s on s.email_id = a.id
+    where a.type = 'email' and not a.archived and a.occurred_at >= p_since and a.occurred_at <= now()
+      and (
+        not p_unchecked_only
+        or (
+          coalesce(a.details ->> 'from', '') <> ''
+          and lower(a.details ->> 'from') not like '%@dextr.ai%'
+          and (s.id is null or (s.status = 'failed' and s.attempts < p_max_attempts))
+        )
+      )
+  ),
+  links as (
+    select l.from_id as email_id, l.to_type, l.to_id
+    from public.hubspot_associations l join emails e on e.id = l.from_id
+    where l.from_type = 'email' and l.to_type in ('deal', 'company', 'contact')
+  ),
+  reach as (
+    select x.email_id, 'deal' as via, cs.id as deal_id from links x join cs on x.to_type = 'deal' and cs.id = x.to_id
+    union
+    select x.email_id, 'company', dc.deal_id from links x join deal_company dc on x.to_type = 'company' and dc.company_id = x.to_id
+    union
+    select x.email_id, 'contact', dct.deal_id from links x join deal_contact dct on x.to_type = 'contact' and dct.contact_id = x.to_id
+  ),
+  picked as (
+    select e.id, e.occurred_at, e.sender, e.suggestion_id, e.attempts,
+      coalesce(array_agg(r.deal_id) filter (where r.via = 'deal'), '{}') as direct_deals,
+      coalesce(array_agg(r.deal_id) filter (where r.via = 'company'), '{}') as company_deals,
+      coalesce(array_agg(r.deal_id) filter (where r.via = 'contact'), '{}') as contact_deals
+    from emails e join reach r on r.email_id = e.id
+    group by e.id, e.occurred_at, e.sender, e.suggestion_id, e.attempts
+    order by
+      case when p_deal_id is null then e.occurred_at end asc,
+      case when p_deal_id is not null then e.occurred_at end desc,
+      e.id
+    limit greatest(1, least(p_limit, 1000))
+  )
+  -- Bodies are read last, only for the rows returned.
+  select p.id, p.occurred_at, a.title, a.body, p.sender, p.direct_deals, p.company_deals, p.contact_deals, p.suggestion_id, p.attempts
+  from picked p join public.hubspot_activities a on a.type = 'email' and a.id = p.id
+  order by
+    case when p_deal_id is null then p.occurred_at end asc,
+    case when p_deal_id is not null then p.occurred_at end desc,
+    p.id
+$$;
+revoke all on function public.cs_customer_emails(text, timestamptz, bigint, boolean, int, int) from public, anon, authenticated;
+grant execute on function public.cs_customer_emails(text, timestamptz, bigint, boolean, int, int) to service_role;
+
+-- Whether an email belongs to a customer's CS deal: linked to the deal, its
+-- company, or a contact on either. Checked before a ticket is made from it.
+create or replace function public.email_reaches_deal(p_email bigint, p_deal bigint)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  with links as (
+    select l.to_type, l.to_id from public.hubspot_associations l where l.from_type = 'email' and l.from_id = p_email
+  ),
+  deal_company as (
+    select l.to_id as company_id from public.hubspot_associations l where l.from_type = 'deal' and l.from_id = p_deal and l.to_type = 'company'
+  ),
+  deal_contact as (
+    select l.to_id as contact_id from public.hubspot_associations l where l.from_type = 'deal' and l.from_id = p_deal and l.to_type = 'contact'
+    union
+    select l.from_id from public.hubspot_associations l join deal_company dc on l.from_type = 'contact' and l.to_type = 'company' and l.to_id = dc.company_id
+  )
+  select exists (select 1 from links where to_type = 'deal' and to_id = p_deal)
+      or exists (select 1 from links x join deal_company dc on x.to_type = 'company' and x.to_id = dc.company_id)
+      or exists (select 1 from links x join deal_contact dc on x.to_type = 'contact' and x.to_id = dc.contact_id)
+$$;
+revoke all on function public.email_reaches_deal(bigint, bigint) from public, anon, authenticated;
+grant execute on function public.email_reaches_deal(bigint, bigint) to service_role;
+
 -- The deal's owner or an admin may set or clear an override.
 create or replace function public.can_override_deal(p_deal_id bigint)
 returns boolean
