@@ -59,6 +59,8 @@ export const PROPERTIES: Record<SyncedObject, string[]> = {
     "dealtype",
     // Where the deal came from (Glamping Show, VRMA, DAI). The Deals screen filters by it.
     "deal_source",
+    // SMB or Enterprise. Customer Success splits its customers by it.
+    "deal_segment",
     // Ours: the HubSpot user who closed the deal (the owner brought it in).
     "closed_by",
     // What they bought: Dextr's products (several, separated by ";") and the contract length.
@@ -287,6 +289,7 @@ export function mapDeal(o: HubSpotObject) {
     links: text(p.links),
     deal_type: text(p.dealtype),
     deal_source: text(p.deal_source),
+    deal_segment: text(p.deal_segment),
     closed_by_id: int(p.closed_by),
     dextr_products: text(p.dextr_products),
     contract_duration: text(p.contract_duration),

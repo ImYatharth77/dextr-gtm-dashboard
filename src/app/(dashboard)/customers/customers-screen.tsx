@@ -12,6 +12,7 @@ import type { TicketCount } from "@/lib/customers/tickets";
 import { shortDate } from "@/lib/format";
 import { suggestedCsName } from "@/lib/customers/cs-name";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
+import { DEFAULT_SEGMENT, SEGMENTS, type SegmentId } from "@/lib/customers/segments";
 import { startCustomerSuccessAction, type StartCsState } from "./actions";
 import delivery from "../onboarding/delivery.module.css";
 import { LIST_KEY } from "./back-link";
@@ -25,7 +26,9 @@ import styles from "./customers.module.css";
 // Suggested tickets is what Claude found in customers' emails, waiting for a
 // decision; Waiting is the onboarding deals handed to CS that nobody has made
 // a CS deal for yet; Checklist edits the quarterly tasks. The view and
-// filters live in the address bar, as on Onboarding.
+// filters live in the address bar, as on Onboarding. The SMB / Enterprise
+// switch reloads the page for that segment (lib/customers/segments.ts): every
+// list and count here is already that segment's.
 
 type View = "list" | "suggested" | "waiting" | "checklist";
 type Sort = "attention" | "name" | "live";
@@ -46,8 +49,9 @@ function readFilters(p: URLSearchParams): Filters {
   return { view, q: p.get("q") ?? "", owners: list("owner"), stages: list("stage"), todo: list("todo"), warns: list("warn"), unfinished: p.get("unfinished") === "1", churned: p.get("churned") === "1", sort };
 }
 
-function writeFilters(f: Filters): string {
+function writeFilters(f: Filters, segment: SegmentId): string {
   const p = new URLSearchParams();
+  if (segment !== DEFAULT_SEGMENT) p.set("segment", segment);
   if (f.view !== "list") p.set("view", f.view);
   if (f.q) p.set("q", f.q);
   if (f.owners.length) p.set("owner", f.owners.join(","));
@@ -72,6 +76,8 @@ function sorted(list: Customer[], sort: Sort): Customer[] {
 }
 
 export function CustomersScreen({
+  segment,
+  noSegment,
   customers,
   waiting,
   stages,
@@ -83,6 +89,9 @@ export function CustomersScreen({
   ticketOwners,
   canSeeDelivery,
 }: {
+  segment: SegmentId;
+  /** CS deals with no segment set: in neither segment. */
+  noSegment: number;
   customers: Customer[];
   waiting: Waiting[];
   stages: Stage[];
@@ -100,14 +109,14 @@ export function CustomersScreen({
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
 
   useEffect(() => {
-    const next = `/customers${writeFilters(f)}`;
+    const next = `/customers${writeFilters(f, segment)}`;
     if (next !== window.location.pathname + window.location.search) window.history.replaceState(null, "", next);
     try {
       sessionStorage.setItem(LIST_KEY, next);
     } catch {
       // Storage blocked: "Back to Customer Success" goes to the list.
     }
-  }, [f]);
+  }, [f, segment]);
 
   const current = customers.filter((c) => !c.churned);
   const churnedCount = customers.length - current.length;
@@ -165,10 +174,19 @@ export function CustomersScreen({
             </span>
             <span>Each customer also has a quarterly checklist: the tasks on the Checklist tab, done every quarter. A customer&apos;s quarters start on the day its CS deal was created, and the checklist starts again empty each quarter.</span>
             <span>Tickets are HubSpot tickets on the customer&apos;s CS deal. Every 15 minutes Claude reads new emails from customers and suggests a ticket when one raises something to act on; nothing is created in HubSpot until someone reviews it and creates it.</span>
+            <span>Customers are split by the CS deal&apos;s Deal segment in HubSpot: SMB or Enterprise. A CS deal with no segment set is in neither; the line under the switch counts them. Waiting and the Checklist tab are the same in both.</span>
             <span>A customer needs attention when it&apos;s At risk, an ask has been waiting for an answer for over {FOLLOW_UP_DAYS} days, or it has no owner. Churned customers are never flagged. Days count on Pacific time.</span>
           </InfoTip>
         </div>
+        <nav aria-label="Customer segment" className={delivery.tabs} style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+          {SEGMENTS.map((s) => (
+            <Link key={s.id} href={s.id === DEFAULT_SEGMENT ? "/customers" : `/customers?segment=${s.id}`} className={delivery.tab} aria-current={s.id === segment ? "page" : undefined}>
+              {s.label}
+            </Link>
+          ))}
+        </nav>
       </div>
+      {noSegment > 0 && <div className="muted small">{noSegment === 1 ? "1 CS deal has no segment set" : `${noSegment} CS deals have no segment set`} in HubSpot.</div>}
 
       <div role="tablist" aria-label="Customer views" className={delivery.tabs}>
         {(

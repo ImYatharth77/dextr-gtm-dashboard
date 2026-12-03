@@ -48,12 +48,14 @@ type Row = {
   claimed_at: string | null;
 };
 
-/** Pending suggestions, newest email first (the newest MAX_LISTED), and how many there are: every customer's, or one deal's. */
-export async function loadSuggestions(db: SupabaseClient, dealId?: number, now: Date = new Date()): Promise<{ items: Suggestion[]; total: number }> {
+/** Pending suggestions, newest email first (the newest MAX_LISTED), and how many there are: every customer's, one deal's, or a set of deals' (a Customer Success segment). */
+export async function loadSuggestions(db: SupabaseClient, dealId?: number | number[], now: Date = new Date()): Promise<{ items: Suggestion[]; total: number }> {
+  if (Array.isArray(dealId) && dealId.length === 0) return { items: [], total: 0 };
   const stuckBefore = new Date(now.getTime() - STUCK_MINUTES * 60_000).toISOString();
   const waiting = `status.eq.pending,and(status.eq.creating,claimed_at.lt.${stuckBefore})`;
   let q = db.from("ticket_suggestions").select("id, deal_id, email_id, email_from, email_subject, email_at, email_text, subject, description, priority, reason, status, claimed_at", { count: "exact" }).or(waiting);
-  if (dealId !== undefined) q = q.eq("deal_id", dealId);
+  if (Array.isArray(dealId)) q = q.in("deal_id", dealId);
+  else if (dealId !== undefined) q = q.eq("deal_id", dealId);
   const res = await q.order("email_at", { ascending: false }).order("id", { ascending: false }).limit(MAX_LISTED);
   const rows = must(res, "suggested tickets") as Row[];
   const total = res.count ?? rows.length;

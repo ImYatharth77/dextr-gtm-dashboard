@@ -5,6 +5,7 @@ import { CS_PIPELINE, readChecklistDone, readChecklistTasks, readCsDeals, readDe
 import { loadOwnerDirectory } from "@/lib/owners";
 import { pacificDateKey } from "@/lib/time/pacific";
 import { buildCustomers, summarize, type Customer, type CustomersSummary, type Stage, type Waiting } from "./build";
+import { splitBySegment, type SegmentId } from "./segments";
 import { activeTasks, checklistFor, type Checklist, type ChecklistTask } from "./checklist";
 import { ticketCounts, type TicketCount } from "./tickets";
 
@@ -23,12 +24,18 @@ export type CustomersData = {
   checklists: Record<number, Checklist>;
   /** Each customer's open tickets (on its CS deal in HubSpot), by CS deal id. */
   ticketCounts: Record<number, TicketCount>;
+  /** How many CS deals have no segment set (only counted when a segment is asked for). */
+  noSegment: number;
 };
 
-/** Every customer, the onboarding deals waiting for a CS deal, and the counts. */
-export const loadCustomers = cache(async (now: Date = new Date()): Promise<CustomersData> => {
+/**
+ * Every customer, the onboarding deals waiting for a CS deal, and the counts.
+ * With a segment, only that segment's CS deals (lib/customers/segments.ts);
+ * without one, every CS deal (Home and the chat).
+ */
+export const loadCustomers = cache(async (now: Date = new Date(), segment?: SegmentId): Promise<CustomersData> => {
   await requireSection("customers", "company");
-  const [cs, onboarding, stageRows, history, links, directory, taskRows, doneRows, tickets, ticketStages, ticketLinks] = await Promise.all([
+  const [allCs, onboarding, stageRows, history, links, directory, taskRows, doneRows, tickets, ticketStages, ticketLinks] = await Promise.all([
     readCsDeals(),
     readOnboardingDeals(),
     readStages(),
@@ -41,6 +48,7 @@ export const loadCustomers = cache(async (now: Date = new Date()): Promise<Custo
     readTicketStages(),
     readTicketLinks(),
   ]);
+  const { inSegment: cs, noSegment } = segment ? splitBySegment(allCs, segment) : { inSegment: allCs, noSegment: 0 };
   const stages: Stage[] = stageRows.filter((s) => s.pipeline_id === CS_PIPELINE).map((s) => ({ id: s.id, label: s.label, order: s.display_order, closed: s.is_closed }));
   const { customers, waiting } = buildCustomers({
     customers: cs.map((d) => ({
@@ -73,5 +81,5 @@ export const loadCustomers = cache(async (now: Date = new Date()): Promise<Custo
     checklists[d.id] = checklistFor(d.created_at ? pacificDateKey(d.created_at) : today, today, tasks, done);
   }
   const counts = ticketCounts(tickets, ticketStages, ticketLinks, new Set(cs.map((d) => d.id)), now);
-  return { customers, waiting, stages, summary: summarize(customers, waiting, stages), tasks, checklists, ticketCounts: counts };
+  return { customers, waiting, stages, summary: summarize(customers, waiting, stages), tasks, checklists, ticketCounts: counts, noSegment };
 });

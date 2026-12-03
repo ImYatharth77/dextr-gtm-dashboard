@@ -94,6 +94,8 @@ export type CsDealRow = {
   amount: number | null;
   created_at: string | null;
   cs_live_since: string | null;
+  /** HubSpot's Deal segment: "SMB", "Enterprise" or empty. */
+  deal_segment: string | null;
   cs_review_status: string | null;
   cs_review_asked_on: string | null;
   cs_testimonial_status: string | null;
@@ -108,7 +110,7 @@ export const readCsDeals = cache(async () => {
   return cachedRows<CsDealRow>(
     SYNCED,
     "hubspot_deals",
-    "id, name, stage_id, owner_id, amount, created_at, cs_live_since, cs_review_status, cs_review_asked_on, cs_testimonial_status, cs_testimonial_asked_on, cs_upsell_status, cs_upsell_asked_on",
+    "id, name, stage_id, owner_id, amount, created_at, cs_live_since, deal_segment, cs_review_status, cs_review_asked_on, cs_testimonial_status, cs_testimonial_asked_on, cs_upsell_status, cs_upsell_asked_on",
     ["id"],
     [["archived", false], ["pipeline_id", CS_PIPELINE]],
   );

@@ -8,6 +8,7 @@ import { mySections } from "@/lib/auth";
 import { WARNING_LABELS } from "@/lib/customers/build";
 import { loadCustomers } from "@/lib/customers/load";
 import { loadCustomerPage } from "@/lib/customers/page";
+import { readSegment, type SegmentId } from "@/lib/customers/segments";
 import { loadSuggestions } from "@/lib/customers/suggestions";
 import { money, shortDate } from "@/lib/format";
 import { hubspotDealUrl } from "@/lib/hubspot/links";
@@ -23,16 +24,21 @@ import { CustomerTickets } from "./tickets";
 
 export const metadata: Metadata = { title: "Customer Success" };
 
-type Search = Promise<{ company?: string; customer?: string }>;
+type Search = Promise<{ company?: string; customer?: string; segment?: string }>;
 
 // Customer Success: every deal in the CS Pipeline with its checklist of asks
 // and its quarterly checklist, or one customer's whole account (?customer=ID).
-async function AllCustomers() {
+async function AllCustomers({ segment }: { segment: SegmentId }) {
   // Per-request data: render at request time, never at build.
   await connection();
-  const [{ customers, waiting, stages, tasks, checklists, ticketCounts }, sections, suggestions, owners] = await Promise.all([loadCustomers(), mySections(), loadSuggestions(await createClient()), ownerOptions()]);
+  const [{ customers, waiting, stages, tasks, checklists, ticketCounts, noSegment }, sections, owners] = await Promise.all([loadCustomers(undefined, segment), mySections(), ownerOptions()]);
+  // Only this segment's customers' suggestions.
+  const suggestions = await loadSuggestions(await createClient(), customers.map((c) => c.id));
   return (
     <CustomersScreen
+      key={segment}
+      segment={segment}
+      noSegment={noSegment}
       customers={customers}
       waiting={waiting}
       stages={stages}
@@ -150,7 +156,7 @@ async function CustomerView({ id }: { id: number }) {
 
 async function Content({ searchParams }: { searchParams: Search }) {
   // A customer's page became the account page; old links keep working.
-  const { company, customer } = await searchParams;
+  const { company, customer, segment } = await searchParams;
   if (company && /^\d+$/.test(company)) redirect(`/account?company=${company}`);
   const id = Number(customer);
   if (customer && Number.isSafeInteger(id)) {
@@ -165,7 +171,7 @@ async function Content({ searchParams }: { searchParams: Search }) {
   }
   return (
     <Suspense fallback={<Loading label="Loading customers" lines={8} />}>
-      <AllCustomers />
+      <AllCustomers segment={readSegment(segment)} />
     </Suspense>
   );
 }

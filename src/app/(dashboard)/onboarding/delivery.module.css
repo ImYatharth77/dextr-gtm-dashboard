@@ -37,6 +37,7 @@
   font: inherit;
   font-size: 15px;
   color: var(--ink-2);
+  text-decoration: none; /* the segment switch is links */
   cursor: pointer;
   transition:
     background-color 150ms var(--ease),
@@ -45,7 +46,8 @@
 .tab:hover {
   color: var(--ink);
 }
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   background: var(--surface);
   color: var(--ink);
   font-weight: 600;
