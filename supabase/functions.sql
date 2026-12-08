@@ -1394,3 +1394,128 @@ as $$
 $$;
 revoke all on function public.person_activity(bigint, text, timestamptz, timestamptz) from public, anon;
 grant execute on function public.person_activity(bigint, text, timestamptz, timestamptz) to authenticated;
+
+-- GTM → Activity: everything the chosen people did between two times, newest
+-- first, one page at a time, with a count per person and type for the whole
+-- range. The same rules as the rest of GTM:
+-- - Calls: HubSpot calls, plus Aircall calls HubSpot doesn't have (an Aircall
+--   call also in HubSpot shows once, as the HubSpot call). HubSpot's second
+--   copies (duplicate_of) are left out.
+-- - Emails: sent to someone outside Dextr, or replies: received from someone
+--   the person emailed in the range or the 30 days before (as in email_stats),
+--   not an automatic reply or a calendar notice. Newsletters, warm-up mail and
+--   emails only between Dextr addresses are left out.
+-- - Meetings and notes by when they happened; tasks by when they were created.
+-- - With a deal: only activity on that deal, its contacts or its company (as
+--   on the deal's timeline), and Aircall calls matched to it.
+-- p_types filters the list, not the counts, so the counts show every type.
+create or replace function public.gtm_activity(
+  p_owner_ids bigint[],
+  p_start timestamptz,
+  p_end timestamptz,
+  p_types text[] default null,
+  p_deal_id bigint default null,
+  p_limit int default 50,
+  p_offset int default 0
+)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  with owners as (
+    select lower(email) as email, hubspot_owner_id as owner_id from public.team_members where email is not null
+    union
+    select lower(email), id from public.hubspot_owners where email is not null
+  ),
+  related as (
+    select r.object_type, r.object_id from public.deal_related_records(p_deal_id) r where p_deal_id is not null
+  ),
+  hs as materialized (
+    select a.type, a.id,
+           case when a.type = 'task' then coalesce(a.hs_created_at, a.occurred_at) else a.occurred_at end as at,
+           a.owner_id, a.title, a.direction, a.status, a.duration_ms,
+           a.details ->> 'disposition' as disposition,
+           case when a.type = 'task' then a.occurred_at end as due_at,
+           case when a.type = 'note' then left(regexp_replace(coalesce(a.body, ''), '\s+', ' ', 'g'), 200) end as snippet,
+           case when a.type = 'email' and a.direction = 'INCOMING_EMAIL' then public.external_emails(a.details ->> 'from')
+                when a.type = 'email' then public.external_emails(a.details ->> 'to') end as people
+    from public.hubspot_activities a
+    where not a.archived and a.duplicate_of is null and a.owner_id = any (p_owner_ids)
+      and (
+        (a.type <> 'task' and a.occurred_at >= p_start and a.occurred_at < p_end)
+        or (a.type = 'task' and coalesce(a.hs_created_at, a.occurred_at) >= p_start and coalesce(a.hs_created_at, a.occurred_at) < p_end)
+      )
+      and (p_deal_id is null or exists (
+        select 1 from public.hubspot_associations l join related r on r.object_type = l.to_type and r.object_id = l.to_id
+        where l.from_type = a.type and l.from_id = a.id
+      ))
+  ),
+  -- Who each person emailed outside Dextr in the range or the 30 days before:
+  -- an incoming email only counts as a reply from one of them.
+  emailed as materialized (
+    select distinct a.owner_id, x as address
+    from public.hubspot_activities a, unnest(public.external_emails(a.details ->> 'to')) x
+    where a.type = 'email' and not a.archived and a.direction <> 'INCOMING_EMAIL' and a.owner_id = any (p_owner_ids)
+      and a.occurred_at >= p_start - interval '30 days' and a.occurred_at < p_end
+  ),
+  replies as materialized (
+    select distinct h.id
+    from hs h
+    cross join lateral unnest(h.people) f(address)
+    join emailed e on e.owner_id = h.owner_id and e.address = f.address
+    where h.type = 'email' and h.direction = 'INCOMING_EMAIL'
+      and not public.email_is_automatic(h.title) and not public.email_is_calendar_response(h.title)
+  ),
+  hs_kept as (
+    select * from hs
+    where type <> 'email'
+      or (direction <> 'INCOMING_EMAIL' and cardinality(people) > 0)
+      or (direction = 'INCOMING_EMAIL' and id in (select r.id from replies r))
+  ),
+  ac as (
+    select 'call'::text as type, -c.id as id, c.started_at as at, o.owner_id, null::text as title, upper(c.direction) as direction,
+           'COMPLETED'::text as status,
+           case when c.answered_at is not null then greatest(c.talk_s, 0)::bigint * 1000 end as duration_ms,
+           case when c.answered_at is not null then 'f240bbac-87c9-4f6e-bf70-924b57d47db7' else '73a0d17f-1163-4015-bdd5-ec830791da20' end as disposition,
+           null::timestamptz as due_at, null::text as snippet, array[c.raw_digits] as people, m.deal_id
+    from public.aircall_calls c
+    cross join lateral (select min(x.owner_id) as owner_id from owners x where x.email = lower(c.user_email)) o
+    left join public.aircall_call_matches m on m.call_id = c.id
+    where c.started_at >= p_start and c.started_at < p_end
+      and m.hubspot_call_id is null
+      and o.owner_id = any (p_owner_ids)
+      and (p_deal_id is null or m.deal_id = p_deal_id)
+  ),
+  acts as (
+    select type, id, at, owner_id, title, direction, status, duration_ms, disposition, due_at, snippet, people, null::bigint as deal_id, 'hubspot' as source from hs_kept
+    union all
+    select type, id, at, owner_id, title, direction, status, duration_ms, disposition, due_at, snippet, people, deal_id, 'aircall' from ac
+  ),
+  listed as (
+    select * from acts where p_types is null or type = any (p_types)
+  ),
+  page as (
+    select * from listed
+    order by at desc, type, id
+    limit greatest(1, least(p_limit, 200)) offset greatest(p_offset, 0)
+  )
+  select jsonb_build_object(
+    'total', (select count(*) from listed),
+    'counts', coalesce((select jsonb_agg(jsonb_build_object('owner_id', owner_id, 'type', type, 'n', n)) from (select owner_id, type, count(*) as n from acts group by owner_id, type) c), '[]'),
+    'rows', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'type', p.type, 'id', p.id, 'at', p.at, 'owner_id', p.owner_id, 'title', p.title, 'direction', p.direction,
+        'status', p.status, 'duration_ms', p.duration_ms, 'disposition', p.disposition, 'due_at', p.due_at, 'snippet', p.snippet,
+        'people', to_jsonb(p.people), 'source', p.source,
+        'deal', case
+          when p.source = 'aircall' then (select jsonb_build_object('id', d.id, 'name', d.name) from public.hubspot_deals d where d.id = p.deal_id and not d.archived)
+          else public.activity_deal(p.type, p.id)
+        end
+      ) order by p.at desc, p.type, p.id)
+      from page p
+    ), '[]')
+  )
+$$;
+revoke all on function public.gtm_activity(bigint[], timestamptz, timestamptz, text[], bigint, int, int) from public, anon;
+grant execute on function public.gtm_activity(bigint[], timestamptz, timestamptz, text[], bigint, int, int) to authenticated;

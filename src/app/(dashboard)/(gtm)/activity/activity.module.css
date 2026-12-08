@@ -1,0 +1,75 @@
+/* GTM → Activity (page.tsx). */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.counts td a {
+  font-weight: 500;
+}
+
+/* The feed: a day heading over each day's rows. */
+.feed td {
+  vertical-align: top;
+}
+.dayRow th {
+  padding-top: 18px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink-2);
+  background: none;
+  border-bottom: 1px solid var(--line);
+}
+.time,
+.person {
+  white-space: nowrap;
+}
+.what {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.kind {
+  flex: none;
+  min-width: 64px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-tint);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.kind[data-type="call"] {
+  background: var(--sky);
+}
+.kind[data-type="meeting"] {
+  background: var(--level-1-bg);
+  color: var(--level-1-ink);
+}
+.kind[data-inbound] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.detail {
+  margin-top: 2px;
+  max-width: 60ch;
+  overflow-wrap: anywhere;
+}
+.deal {
+  min-width: 160px;
+}
+.only {
+  display: block;
+  margin-top: 2px;
+}
+.off {
+  opacity: 0.45;
+  cursor: default;
+}
+.off:hover {
+  border-color: var(--input-line);
+}

@@ -7,12 +7,12 @@ const nextConfig: NextConfig = {
   // A stray lockfile higher up the disk otherwise makes Turbopack guess the
   // wrong project root.
   turbopack: { root: __dirname },
-  // Activity and Accounts became one Deals screen. Old links keep working;
-  // their query (a deal, an owner, saved filters, view=reconnect) passes through.
+  // Accounts became part of the Deals screen; old links keep working. (/activity
+  // used to redirect to Deals too; it is now GTM's Activity tab, where an old
+  // ?deal= link shows that deal's activity.)
   async redirects() {
     return [
       { source: "/accounts", destination: "/deals?view=all", permanent: false },
-      { source: "/activity", destination: "/deals", permanent: false },
       // Delivery became Onboarding, and Company became Home at /. Old links keep working.
       { source: "/delivery", destination: "/onboarding", permanent: false },
       { source: "/company", destination: "/", permanent: false },

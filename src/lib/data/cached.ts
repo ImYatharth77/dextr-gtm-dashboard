@@ -44,7 +44,7 @@ export async function cachedRpc<T>(tag: Tag, fn: string, args: Record<string, st
 }
 
 /** A database function that returns one JSON value (not rows). */
-export async function cachedRpcValue<T>(tag: Tag, fn: string, args: Record<string, string | number | boolean | null> = {}): Promise<T> {
+export async function cachedRpcValue<T>(tag: Tag, fn: string, args: Record<string, string | number | boolean | null | (string | number)[]> = {}): Promise<T> {
   "use cache: remote";
   cacheLife(LIFE);
   cacheTag(tag);

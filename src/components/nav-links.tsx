@@ -9,7 +9,7 @@ import styles from "./top-nav.module.css";
 // Settings is a gear next to the account menu (SettingsLink).
 const LINKS: { href: string; label: string; section: Section; also?: string[] }[] = [
   { href: "/", label: "Home", section: "company" },
-  { href: "/gtm", label: "GTM", section: "sales", also: ["/deals", "/pipeline", "/coaching"] },
+  { href: "/gtm", label: "GTM", section: "sales", also: ["/deals", "/pipeline", "/coaching", "/activity"] },
   { href: "/onboarding", label: "Onboarding", section: "delivery" },
   { href: "/customers", label: "Customer Success", section: "customers" },
 ];
