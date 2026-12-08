@@ -17,6 +17,7 @@ import {
 } from "@/lib/hubspot/mappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hubspotFinishedCursor, hubspotPageCursor } from "./cursor";
+import { mergeRows, OWNER_MERGES_KEY, readMerges, remapOwners, type OwnerMerges } from "./owner-merges";
 import { beginRun, chunks, finishRun, readCursor, refreshCallMatches, upsert, writeCursor } from "./db";
 
 export type SyncTrigger = "cron" | "manual" | "refresh";
@@ -78,7 +79,8 @@ export async function runHubSpotSync(opts: {
   let errorMessage: string | undefined;
 
   try {
-    counts.owners = await syncOwners(hs, db);
+    const merges = await loadOwnerMerges(db);
+    counts.owners = await syncOwners(hs, db, merges);
     counts.stages = await syncStages(hs, db);
     counts.ticket_stages = await syncTicketStages(hs, db);
 
@@ -87,7 +89,7 @@ export async function runHubSpotSync(opts: {
         status = "partial";
         break;
       }
-      const done = await syncObject(hs, db, object, startedAt, deadline, counts);
+      const done = await syncObject(hs, db, object, startedAt, deadline, counts, merges);
       if (!done) {
         status = "partial";
         break;
@@ -116,7 +118,14 @@ export async function runHubSpotSync(opts: {
   return { status, runId, counts, error: errorMessage };
 }
 
-async function syncOwners(hs: HubSpotClient, db: SupabaseClient) {
+/** Old owners filed under another owner (lib/sync/owner-merges.ts), from the owner_merges setting. */
+async function loadOwnerMerges(db: SupabaseClient): Promise<OwnerMerges> {
+  const { data, error } = await db.from("app_settings").select("value").eq("key", OWNER_MERGES_KEY).maybeSingle();
+  if (error) throw new Error(`Couldn't read owner merges: ${error.message}`);
+  return readMerges(mergeRows(data?.value));
+}
+
+async function syncOwners(hs: HubSpotClient, db: SupabaseClient, merges: OwnerMerges) {
   const owners = await hs.owners();
   // An owner listed as both active and archived: keep the active one.
   const byId = new Map<number, (typeof owners)[number]>();
@@ -130,7 +139,8 @@ async function syncOwners(hs: HubSpotClient, db: SupabaseClient) {
     first_name: o.firstName?.trim() || null,
     last_name: o.lastName?.trim() || null,
     user_id: o.userId ?? null,
-    active: !o.archived,
+    // A merged-away owner is never offered as a choice: its records are another owner's.
+    active: !o.archived && !merges.has(id),
     synced_at: new Date().toISOString(),
   }));
   await upsert(db, "hubspot_owners", rows, "id");
@@ -188,13 +198,14 @@ async function syncObject(
   runStartedAt: number,
   deadline: number,
   counts: Record<string, number>,
+  merges: OwnerMerges,
 ): Promise<boolean> {
   const { hubspot, modified } = OBJECTS[object];
   const since = await readCursor(db, "hubspot", object);
   let synced = 0;
 
   for await (const page of hs.searchModifiedSince(hubspot, modified, since, PROPERTIES[object])) {
-    await savePage(hs, db, object, page);
+    await savePage(hs, db, object, page, merges);
     synced += page.length;
 
     // Save progress in case time runs out (see hubspotPageCursor for why it's capped).
@@ -212,18 +223,20 @@ async function syncObject(
   return true;
 }
 
-async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObject, page: HubSpotObject[]) {
+async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObject, page: HubSpotObject[], merges: OwnerMerges) {
   const now = new Date().toISOString();
   const ids = page.map((r) => r.id);
+  // Records of a merged-away owner are saved under the owner it was merged into.
+  const own = <T extends object>(row: T) => ({ ...remapOwners(row, merges), synced_at: now });
 
   if (object === "company") {
-    await upsert(db, TABLE.company, page.map((r) => ({ ...mapCompany(r), synced_at: now })), "id");
+    await upsert(db, TABLE.company, page.map((r) => own(mapCompany(r))), "id");
   } else if (object === "contact") {
-    await upsert(db, TABLE.contact, page.map((r) => ({ ...mapContact(r), synced_at: now })), "id");
+    await upsert(db, TABLE.contact, page.map((r) => own(mapContact(r))), "id");
   } else if (object === "ticket") {
-    await upsert(db, TABLE.ticket, page.map((r) => ({ ...mapTicket(r), synced_at: now })), "id");
+    await upsert(db, TABLE.ticket, page.map((r) => own(mapTicket(r))), "id");
   } else if (object === "deal") {
-    await upsert(db, TABLE.deal, page.map((r) => ({ ...mapDeal(r), synced_at: now })), "id");
+    await upsert(db, TABLE.deal, page.map((r) => own(mapDeal(r))), "id");
     // Stage history isn't available from search, so read it separately.
     const withHistory = await hs.batchRead("deals", ids, ["dealstage"], ["dealstage"]);
     const entries = withHistory.flatMap((d) => stageEntries(d.id, d.propertiesWithHistory?.dealstage));
@@ -232,7 +245,7 @@ async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObj
     if (error) throw new Error(`Couldn't save stage history: ${error.message}`);
   } else {
     const type = object as ActivityType;
-    await upsert(db, TABLE[type], page.map((r) => ({ ...mapActivity(type, r), synced_at: now })), "type,id");
+    await upsert(db, TABLE[type], page.map((r) => own(mapActivity(type, r))), "type,id");
   }
 
   if (object === "company" || object === "contact" || object === "deal") {

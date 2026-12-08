@@ -12,6 +12,7 @@ import { formatPacificDateTime, pacificMonthKey, workingDaysWindowStart } from "
 import { GMAIL_WINDOW_DAYS } from "@/lib/data-checks";
 import { canViewLogs } from "@/lib/logs";
 import { lastSyncedAt } from "@/lib/sync/status";
+import { mergeRows, OWNER_MERGES_KEY } from "@/lib/sync/owner-merges";
 import { AddPersonForm, DeleteLoginButton, ResetPasswordButton, RoleForm, SectionsForm } from "./person-forms";
 import { RulesForm, TeamForm, type TeamRow } from "./settings-form";
 import { TargetsPanel } from "./targets-panel";
@@ -35,7 +36,7 @@ async function SettingsTabs() {
   const month = pacificMonthKey(now);
   const since = workingDaysWindowStart(GMAIL_WINDOW_DAYS, now).toISOString();
 
-  const [members, forecast, funnel, rigor, owners, emails, changed, plan] = await Promise.all([
+  const [members, forecast, funnel, rigor, owners, emails, changed, plan, mergeSetting] = await Promise.all([
     loadMembers(),
     loadSettings(),
     loadFunnelBaselines(),
@@ -45,6 +46,7 @@ async function SettingsTabs() {
     db.rpc("emails_logged_since", { p_since: since }),
     lastSettingsChange(db),
     loadPlan(),
+    db.from("app_settings").select("value").eq("key", OWNER_MERGES_KEY).maybeSingle(),
   ]);
   if (owners.error) throw new Error(`Couldn't read HubSpot owners: ${owners.error.message}`);
   if (emails.error) throw new Error(`Couldn't count logged emails: ${emails.error.message}`);
@@ -87,7 +89,10 @@ async function SettingsTabs() {
     })
     .sort((a, b) => roleOrder[a.role ?? "new"] - roleOrder[b.role ?? "new"] || a.fullName.localeCompare(b.fullName));
   const team = all.filter((t) => t.role !== "removed");
-  const removed = all.filter((t) => t.role === "removed").map((t) => ({ ownerId: t.ownerId, fullName: t.fullName }));
+  // An old owner merged into someone's new one (lib/sync/owner-merges.ts) has no
+  // records of its own; restoring it would add a second, empty copy of them.
+  const mergedAway = new Set(mergeRows(mergeSetting.data?.value).map((m) => m.from_owner_id));
+  const removed = all.filter((t) => t.role === "removed" && !mergedAway.has(t.ownerId)).map((t) => ({ ownerId: t.ownerId, fullName: t.fullName }));
 
   const canEdit = me.role === "admin";
   const changedLine = (

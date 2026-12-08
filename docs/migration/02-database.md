@@ -369,6 +369,12 @@ Everyone who owns deals in HubSpot, with the role that decides targets and leade
 
 Writers: admins through their own session (`save_settings()` upsert, `setTeamRemoved` insert/update). Seeded with 11 rows in `20261016040000_forecast.sql`.
 
+#### `owner_merges` (an `app_settings` key, not a table)
+
+Added `20261208000000_owner_merges` (applied on the live project through the API, since the SQL editor run didn't take). One person with two HubSpot owners (an old and a new email address): `{"merges": [{"from_owner_id", "to_owner_id", "note"}]}` says records owned by `from_owner_id` are filed under `to_owner_id`. The HubSpot sync swaps the id on every owner column it saves (`owner_id`, `delivery_owner_id`, `closed_by_id`) and saves the old owner with `active = false` (`src/lib/sync/owner-merges.ts`); rows already copied were moved once. HubSpot is not changed. A chain is followed to its end; a loop is ignored. Settings → Team hides a merged-away owner from the Restore list, and "who last changed settings" ignores this key.
+
+One entry today: Alex Woolsey, 168318346 (alexwoolsey@dextr.ai) → 104692773 (alex@dextr.ai).
+
 #### `deal_overrides`
 
 A sales deal marked "Pushed / inactive" by hand.
