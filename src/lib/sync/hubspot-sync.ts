@@ -17,7 +17,11 @@ import {
 } from "@/lib/hubspot/mappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hubspotFinishedCursor, hubspotPageCursor } from "./cursor";
+import { EMAIL_EXCLUSIONS_KEY, excludedOwners, splitExcluded } from "./email-exclusions";
 import { mergeRows, OWNER_MERGES_KEY, readMerges, remapOwners, type OwnerMerges } from "./owner-merges";
+
+/** Per-run rules for what's saved: merged owners, and owners whose emails aren't kept. */
+type SaveRules = { merges: OwnerMerges; excludedEmailOwners: Set<number> };
 import { beginRun, chunks, finishRun, readCursor, refreshCallMatches, upsert, writeCursor } from "./db";
 
 export type SyncTrigger = "cron" | "manual" | "refresh";
@@ -80,6 +84,7 @@ export async function runHubSpotSync(opts: {
 
   try {
     const merges = await loadOwnerMerges(db);
+    const rules: SaveRules = { merges, excludedEmailOwners: await loadEmailExclusions(db) };
     counts.owners = await syncOwners(hs, db, merges);
     counts.stages = await syncStages(hs, db);
     counts.ticket_stages = await syncTicketStages(hs, db);
@@ -89,7 +94,7 @@ export async function runHubSpotSync(opts: {
         status = "partial";
         break;
       }
-      const done = await syncObject(hs, db, object, startedAt, deadline, counts, merges);
+      const done = await syncObject(hs, db, object, startedAt, deadline, counts, rules);
       if (!done) {
         status = "partial";
         break;
@@ -123,6 +128,23 @@ async function loadOwnerMerges(db: SupabaseClient): Promise<OwnerMerges> {
   const { data, error } = await db.from("app_settings").select("value").eq("key", OWNER_MERGES_KEY).maybeSingle();
   if (error) throw new Error(`Couldn't read owner merges: ${error.message}`);
   return readMerges(mergeRows(data?.value));
+}
+
+/** Owners whose emails aren't kept, from the email_exclusions setting. */
+async function loadEmailExclusions(db: SupabaseClient): Promise<Set<number>> {
+  const { data, error } = await db.from("app_settings").select("value").eq("key", EMAIL_EXCLUSIONS_KEY).maybeSingle();
+  if (error) throw new Error(`Couldn't read email exclusions: ${error.message}`);
+  return excludedOwners(data?.value);
+}
+
+/** Deletes saved emails and their links. */
+async function dropEmails(db: SupabaseClient, emailIds: number[]) {
+  for (const chunk of chunks(emailIds, 500)) {
+    const links = await db.from("hubspot_associations").delete().eq("from_type", "email").in("from_id", chunk);
+    if (links.error) throw new Error(`Couldn't delete excluded emails' links: ${links.error.message}`);
+    const rows = await db.from("hubspot_activities").delete().eq("type", "email").in("id", chunk);
+    if (rows.error) throw new Error(`Couldn't delete excluded emails: ${rows.error.message}`);
+  }
 }
 
 async function syncOwners(hs: HubSpotClient, db: SupabaseClient, merges: OwnerMerges) {
@@ -198,14 +220,14 @@ async function syncObject(
   runStartedAt: number,
   deadline: number,
   counts: Record<string, number>,
-  merges: OwnerMerges,
+  rules: SaveRules,
 ): Promise<boolean> {
   const { hubspot, modified } = OBJECTS[object];
   const since = await readCursor(db, "hubspot", object);
   let synced = 0;
 
   for await (const page of hs.searchModifiedSince(hubspot, modified, since, PROPERTIES[object])) {
-    await savePage(hs, db, object, page, merges);
+    await savePage(hs, db, object, page, rules);
     synced += page.length;
 
     // Save progress in case time runs out (see hubspotPageCursor for why it's capped).
@@ -223,11 +245,11 @@ async function syncObject(
   return true;
 }
 
-async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObject, page: HubSpotObject[], merges: OwnerMerges) {
+async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObject, page: HubSpotObject[], rules: SaveRules) {
   const now = new Date().toISOString();
-  const ids = page.map((r) => r.id);
+  let ids = page.map((r) => r.id);
   // Records of a merged-away owner are saved under the owner it was merged into.
-  const own = <T extends object>(row: T) => ({ ...remapOwners(row, merges), synced_at: now });
+  const own = <T extends object>(row: T) => ({ ...remapOwners(row, rules.merges), synced_at: now });
 
   if (object === "company") {
     await upsert(db, TABLE.company, page.map((r) => own(mapCompany(r))), "id");
@@ -245,7 +267,17 @@ async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObj
     if (error) throw new Error(`Couldn't save stage history: ${error.message}`);
   } else {
     const type = object as ActivityType;
-    await upsert(db, TABLE[type], page.map((r) => own(mapActivity(type, r))), "type,id");
+    const rows = page.map((r) => own(mapActivity(type, r)));
+    if (type === "email") {
+      // Emails of an excluded owner are never kept (lib/sync/email-exclusions.ts):
+      // not saved, a copy already saved is deleted with its links, and their links aren't read.
+      const { keep, drop } = splitExcluded(rows, rules.excludedEmailOwners);
+      await upsert(db, TABLE.email, keep, "type,id");
+      if (drop.length) await dropEmails(db, drop);
+      ids = keep.map((r) => String(r.id));
+    } else {
+      await upsert(db, TABLE[type], rows, "type,id");
+    }
   }
 
   if (object === "company" || object === "contact" || object === "deal") {
@@ -253,7 +285,7 @@ async function savePage(hs: HubSpotClient, db: SupabaseClient, object: SyncedObj
   }
 
   const targets = ASSOCIATIONS[object] ?? [];
-  if (targets.length) {
+  if (targets.length && ids.length) {
     const linkSets = await Promise.all(targets.map((t) => hs.associations(OBJECTS[object].hubspot, OBJECTS[t].hubspot, ids)));
     const rows = targets.flatMap((t, i) =>
       [...linkSets[i].entries()].flatMap(([fromId, toIds]) =>
