@@ -1519,3 +1519,75 @@ as $$
 $$;
 revoke all on function public.gtm_activity(bigint[], timestamptz, timestamptz, text[], bigint, int, int) from public, anon;
 grant execute on function public.gtm_activity(bigint[], timestamptz, timestamptz, text[], bigint, int, int) to authenticated;
+
+-- LinkedIn (Unipile): counts for the GTM overview, the 15-minute job's trigger,
+-- and a check that 20261210000000_linkedin.sql took effect.
+-- Each owner's messages sent, people messaged and new connections between two
+-- times, plus one row with no owner for the totals (people counted once
+-- across reps). A chat whose recipient isn't known yet counts as one person.
+create or replace function public.linkedin_stats(p_start timestamptz, p_end timestamptz)
+returns table (owner_id bigint, dms int, people int, connections int)
+language sql
+stable
+set search_path = ''
+as $$
+  with m as (
+    select lm.owner_id, coalesce(c.person_id, 'chat:' || lm.chat_id) as person
+    from public.linkedin_messages lm
+    left join public.linkedin_chats c on c.account_id = lm.account_id and c.chat_id = lm.chat_id
+    where lm.sent_at >= p_start and lm.sent_at < p_end
+  ),
+  per as (select m.owner_id, count(*)::int as dms, count(distinct m.person)::int as people from m group by m.owner_id),
+  rel as (
+    select r.owner_id, count(*)::int as n from public.linkedin_relations r
+    where r.connected_at >= p_start and r.connected_at < p_end group by r.owner_id
+  )
+  select coalesce(per.owner_id, rel.owner_id), coalesce(per.dms, 0), coalesce(per.people, 0), coalesce(rel.n, 0)
+  from per full join rel on rel.owner_id = per.owner_id
+  union all
+  select null::bigint, (select count(*)::int from m), (select count(distinct m.person)::int from m), (select coalesce(sum(rel.n), 0)::int from rel)
+$$;
+revoke all on function public.linkedin_stats(timestamptz, timestamptz) from public, anon, authenticated;
+
+-- POST <app_url>/api/sync/linkedin with the shared secret, like the other jobs.
+create or replace function public.trigger_linkedin_sync()
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  app_url text := (select decrypted_secret from vault.decrypted_secrets where name = 'app_url');
+  cron_secret text := (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret');
+begin
+  if app_url is null or cron_secret is null then
+    raise exception 'Missing vault secret(s):%. Store them with vault.create_secret (see the top of supabase/migrations/20261016020000_sync_schedule.sql).',
+      concat_ws(',', case when app_url is null then ' app_url' end, case when cron_secret is null then ' cron_secret' end);
+  end if;
+  return net.http_post(
+    url := rtrim(app_url, '/') || '/api/sync/linkedin',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || cron_secret),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 15000
+  );
+end;
+$$;
+revoke all on function public.trigger_linkedin_sync() from public, anon, authenticated;
+
+-- What this file set up, so the server can confirm it took effect.
+create or replace function public.linkedin_setup_check()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'tables', (select coalesce(jsonb_agg(c.relname order by c.relname), '[]') from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'public' and c.relkind = 'r' and c.relname in ('unipile_accounts', 'linkedin_messages', 'linkedin_chats', 'linkedin_relations')),
+    'rls', (select coalesce(bool_and(c.relrowsecurity), false) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relname in ('unipile_accounts', 'linkedin_messages', 'linkedin_chats', 'linkedin_relations')),
+    'job', (select jsonb_build_object('schedule', j.schedule, 'command', j.command, 'active', j.active) from cron.job j where j.jobname = 'linkedin-sync')
+  )
+$$;
+revoke all on function public.linkedin_setup_check() from public, anon, authenticated;

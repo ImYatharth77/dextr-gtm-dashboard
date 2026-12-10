@@ -22,6 +22,13 @@ export async function readCursor(db: SupabaseClient, source: string, object: str
   return data?.cursor_at ? new Date(data.cursor_at) : null;
 }
 
+/** A sync point and when it was last saved (the LinkedIn job reads each account about hourly). */
+export async function readSyncState(db: SupabaseClient, source: string, object: string): Promise<{ cursor: Date | null; savedAt: Date | null }> {
+  const { data, error } = await db.from("sync_state").select("cursor_at, updated_at").eq("source", source).eq("object", object).maybeSingle();
+  if (error) throw new Error(`Couldn't read sync progress: ${error.message}`);
+  return { cursor: data?.cursor_at ? new Date(data.cursor_at) : null, savedAt: data?.updated_at ? new Date(data.updated_at) : null };
+}
+
 export async function writeCursor(db: SupabaseClient, source: string, object: string, at: Date) {
   const { error } = await db
     .from("sync_state")

@@ -16,6 +16,9 @@ import { mergeRows, OWNER_MERGES_KEY } from "@/lib/sync/owner-merges";
 import { AddPersonForm, DeleteLoginButton, ResetPasswordButton, RoleForm, SectionsForm } from "./person-forms";
 import { RulesForm, TeamForm, type TeamRow } from "./settings-form";
 import { TargetsPanel } from "./targets-panel";
+import { LinkedinPanel } from "./linkedin-panel";
+import { loadLinkedinSettings } from "@/lib/linkedin/load";
+import { LINKEDIN_ROLES } from "@/lib/linkedin/rules";
 import { SELLER_ROLES } from "@/lib/settings-form";
 import { Loading } from "@/components/loading";
 import { Tabs } from "@/components/tabs";
@@ -95,6 +98,7 @@ async function SettingsTabs() {
   const removed = all.filter((t) => t.role === "removed" && !mergedAway.has(t.ownerId)).map((t) => ({ ownerId: t.ownerId, fullName: t.fullName }));
 
   const canEdit = me.role === "admin";
+  const linkedin = await loadLinkedinSettings(members.filter((m) => LINKEDIN_ROLES.includes(m.role)).map((m) => ({ id: m.ownerId, name: m.name })));
   const changedLine = (
     <p className="muted small">{changed?.by ? `Last changed by ${changed.by}, ${formatPacificDateTime(changed.at)} PT.` : "Showing the starting values from the GTM Status sheet."}</p>
   );
@@ -125,6 +129,7 @@ async function SettingsTabs() {
             </>
           ),
         },
+        { id: "linkedin", label: "LinkedIn", content: <LinkedinPanel data={linkedin} canEdit={canEdit} /> },
         logins,
       ]}
     />

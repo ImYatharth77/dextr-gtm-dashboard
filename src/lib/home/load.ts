@@ -7,6 +7,8 @@ import { loadForecastView } from "@/lib/forecast/load";
 import { dateSpan, monthName } from "@/lib/format";
 import { countByOwner, firstArrivals, stageEvents, sumCounts } from "@/lib/metrics/stage-entries";
 import { loadOwnerDirectory } from "@/lib/owners";
+import { loadLinkedin, type LinkedinState } from "@/lib/linkedin/load";
+import type { LinkedinTable } from "@/lib/linkedin/rules";
 import { loadFunnelBaselines } from "@/lib/settings-load";
 import { customRange, pacificDateKey, periodRange, previousRange, type Range } from "@/lib/time/pacific";
 import { emailRows, funnelRows, previousLabel, repRows, revenueRows, totals, type CallStats, type PeriodData, type PeriodKey, type RevenueRow } from "./build";
@@ -23,6 +25,8 @@ export type HomeData = {
   company: { target: number; closed: number; expected: number };
   /** The people Home leaves off the leaderboard, for its footnote. */
   offLeaderboard: string[];
+  /** LinkedIn outreach (Unipile), per period; state says whether it's set up. */
+  linkedin: { state: LinkedinState; tables: Partial<Record<PeriodKey, LinkedinTable>> };
 };
 
 /** Everything Home shows, for the given custom range (if any). */
@@ -33,13 +37,14 @@ export async function loadHome(now: Date, from?: string, to?: string): Promise<H
   if (custom) ranges.custom = custom;
   const keys = Object.keys(ranges) as PeriodKey[];
 
-  const [view, baselines, history, deals, directory, checks] = await Promise.all([
+  const [view, baselines, history, deals, directory, checks, linkedin] = await Promise.all([
     loadForecastView(now),
     loadFunnelBaselines(),
     readStageHistory(),
     readDeals(),
     loadOwnerDirectory(),
     loadDataChecks(now),
+    loadLinkedin(ranges as Record<PeriodKey, Range>),
   ]);
   const { aircallConnected } = checks;
   const reps = [...view.owners.entries()]
@@ -101,5 +106,6 @@ export async function loadHome(now: Date, from?: string, to?: string): Promise<H
     revenue: revenueRows(f.members.map((m) => ({ ...m, name: directory.get(m.ownerId)?.name ?? m.name }))),
     company: { target: f.company.target, closed: f.company.closed, expected: f.company.expected },
     offLeaderboard,
+    linkedin,
   };
 }

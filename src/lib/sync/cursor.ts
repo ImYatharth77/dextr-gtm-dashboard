@@ -39,3 +39,28 @@ export function aircallPageResumeSec(callStartedSecs: (number | null | undefined
   const resume = Math.min(lastStarted, runStartedAt / 1000 - AIRCALL_OVERLAP_SEC);
   return resume > sinceSec ? resume : null;
 }
+
+/** LinkedIn (Unipile): the first sync of an account reads this far back. */
+export const LINKEDIN_HISTORY_DAYS = 30;
+/** LinkedIn: each run re-reads the last hour, in case a message landed while the last run was reading. */
+export const LINKEDIN_OVERLAP_MS = 60 * 60 * 1000;
+/**
+ * LinkedIn: Unipile allows 100 requests a day per account and endpoint, so an
+ * account is read at most once in this long, though the job runs every 15 minutes.
+ */
+export const LINKEDIN_EVERY_MS = 55 * 60 * 1000;
+
+/** LinkedIn: where an account's run starts reading. */
+export function linkedinStart(cursor: Date | null, runStartedAt: number): Date {
+  return cursor ?? new Date(runStartedAt - LINKEDIN_HISTORY_DAYS * 86_400_000);
+}
+
+/** LinkedIn: whether an account is due, from when its cursor was last saved. */
+export function linkedinDue(lastSavedAt: Date | null, now: number): boolean {
+  return !lastSavedAt || now - lastSavedAt.getTime() >= LINKEDIN_EVERY_MS;
+}
+
+/** LinkedIn, after a complete read of an account: next time, start an hour before this run began. */
+export function linkedinFinishedCursor(runStartedAt: number): Date {
+  return new Date(runStartedAt - LINKEDIN_OVERLAP_MS);
+}

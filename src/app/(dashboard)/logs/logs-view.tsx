@@ -27,7 +27,7 @@ const WINDOWS = [
   ["week", "Last 7 days", 7 * DAY],
   ["all", "Last 30 days", Infinity],
 ] as const;
-const SOURCE_NAME: Record<string, string> = { hubspot: "HubSpot", aircall: "Aircall" };
+const SOURCE_NAME: Record<string, string> = { hubspot: "HubSpot", aircall: "Aircall", linkedin: "LinkedIn" };
 
 /** A page in the dashboard an entry came from, as a link; API routes and other text stay plain. */
 function PageLink({ path }: { path: string | null }) {

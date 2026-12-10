@@ -16,6 +16,7 @@ const dur = (x: number | null) => (x === null ? "–" : duration(x));
 
 type SortKey = "name" | "calls" | "connected" | "rate" | "talk" | "qualified" | "demosScheduled" | "demosHeld" | "closed";
 type EmailSortKey = "name" | "sent" | "people" | "replied" | "accepted";
+type LinkedinSortKey = "name" | "dms" | "people" | "connections";
 const sortValue = (r: RepRow, k: SortKey): number | string | null => (k === "name" ? r.name : k === "rate" ? (r.calls ? (r.connected ?? 0) / r.calls : null) : r[k]);
 
 /** "▲ 12", green when up, red when down; the comparison is named once under the tiles. */
@@ -111,6 +112,19 @@ export function HomeView({ dataChecks, ...props }: HomeData & { dataChecks?: Rea
   });
   const emailHead = (k: EmailSortKey, label: string, numeric = true) => (
     <SortHeader k={k} sort={emailSort} onSort={setEmailSort} numeric={numeric}>
+      {label}
+    </SortHeader>
+  );
+  const [liSort, setLiSort] = useState<SortState<LinkedinSortKey>>({ key: "dms", dir: "desc" });
+  const li = props.linkedin.tables[period] ?? props.linkedin.tables.month ?? null;
+  const liRows = li
+    ? [...li.rows].sort((a, b) => {
+        const c = liSort.key === "name" ? a.name.localeCompare(b.name) : a[liSort.key] - b[liSort.key];
+        return (liSort.dir === "asc" ? c : -c) || a.name.localeCompare(b.name);
+      })
+    : [];
+  const liHead = (k: LinkedinSortKey, label: string, numeric = true) => (
+    <SortHeader k={k} sort={liSort} onSort={setLiSort} numeric={numeric}>
       {label}
     </SortHeader>
   );
@@ -310,6 +324,63 @@ export function HomeView({ dataChecks, ...props }: HomeData & { dataChecks?: Rea
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="section">
+        <div className="card-head">
+          <h2>LinkedIn activity, {d.label}</h2>
+          <InfoTip>
+            <span>LinkedIn messages each rep sent from their own LinkedIn, through Unipile. Reps on La Growth Machine aren&apos;t here. Only messages the rep sent count, each once; received messages don&apos;t, and no message text is kept.</span>
+            <span>People messaged counts different people. In the totals row, someone two reps messaged counts once. A chat whose recipient isn&apos;t known yet counts as one person.</span>
+            <span>New connections are people who became a connection, accepted invitations included. LinkedIn can take up to 6 hours to report one. A rep appears once their LinkedIn is connected and mapped in Settings → LinkedIn. Days are Pacific.</span>
+          </InfoTip>
+        </div>
+        {props.linkedin.state === "not_configured" ? (
+          <p className="muted">LinkedIn isn&apos;t connected yet. It appears here once Unipile is set up (UNIPILE_API_KEY and UNIPILE_WEBHOOK_SECRET; see SETUP.md).</p>
+        ) : props.linkedin.state === "not_set_up" ? (
+          <p className="muted">LinkedIn is configured, but its tables don&apos;t exist yet: run supabase/migrations/20261210000000_linkedin.sql in Supabase.</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="num-table phone-cards sortable-head">
+              <thead>
+                <tr>
+                  {liHead("name", "Rep", false)}
+                  {liHead("dms", "Messages sent")}
+                  {liHead("people", "People messaged")}
+                  {liHead("connections", "New connections")}
+                </tr>
+              </thead>
+              <tbody>
+                {liRows.map((r) => (
+                  <tr key={r.ownerId}>
+                    <td>{r.name}</td>
+                    <td data-label="Messages sent" className="strong">{n(r.dms)}</td>
+                    <td data-label="People messaged">{n(r.people)}</td>
+                    <td data-label="New connections">{n(r.connections)}</td>
+                  </tr>
+                ))}
+                {liRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="muted" style={{ textAlign: "left" }}>
+                      No rep&apos;s LinkedIn is connected yet. An admin can map accounts or make a connect link in Settings → LinkedIn.
+                    </td>
+                  </tr>
+                ) : (
+                  li && (
+                    <tr className="total-row">
+                      <td>
+                        <strong>Total</strong>
+                      </td>
+                      <td data-label="Messages sent" className="strong">{n(li.totals.dms)}</td>
+                      <td data-label="People messaged">{n(li.totals.people)}</td>
+                      <td data-label="New connections">{n(li.totals.connections)}</td>
+                    </tr>
+                  )
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {dataChecks}

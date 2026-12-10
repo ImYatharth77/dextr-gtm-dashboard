@@ -190,3 +190,17 @@ curl -X POST https://dextr-gtm-dashboard.vercel.app/api/coaching/run -H "Authori
 ```
 
 The approved facts Claude checks reps against (prices, results, integrations) are at the top of `src/lib/coaching/prompt.ts`; update them when they change. Failures show on the Logs page under the source `coaching`. Cost is roughly $0.05–0.10 per rep per day.
+
+## LinkedIn (Unipile)
+
+The GTM overview's **LinkedIn activity** table counts, per rep and for the chosen period: messages sent, people messaged and new connections. It is for reps who message from their own LinkedIn (not those on La Growth Machine). The data comes from Unipile: a webhook saves each message a rep sends as it happens, and a backstop job every 15 minutes (at :11, :26, :41, :56) fills gaps. Only metadata is kept (who sent it, to whom, when), never a message's text. Nothing is kept for an account that isn't mapped to a rep, for someone without a selling role, or for anyone on the exclusion list (as for Sajid's emails).
+
+Until the env vars are set, the table and Settings → LinkedIn say "LinkedIn isn't connected yet", with no errors.
+
+1. **Unipile account.** Sign up at unipile.com and create an access token (API key) in its dashboard.
+2. **Database.** In the Supabase SQL editor, run `supabase/migrations/20261210000000_linkedin.sql` (its functions are also in `supabase/functions.sql`). Check it took: `select public.linkedin_setup_check();` should list four tables, `"rls": true`, and the job `linkedin-sync` at `11-59/15 * * * *`.
+3. **Webhook.** In Unipile, add a webhook endpoint `https://dextr-gtm-dashboard.vercel.app/api/webhooks/unipile` for all accounts, with the events `message.new`, `relation.new`, `account.add`, `account.reconnect`, `account.status.errored` and `account.status.disconnected`. Copy the secret it shows.
+4. **Vercel.** Add `UNIPILE_API_KEY` (the token), `UNIPILE_WEBHOOK_SECRET` (the webhook's secret) and, only if Unipile gives you an address other than `https://api.unipile.com`, `UNIPILE_DSN`. Redeploy.
+5. **Reps.** In **Settings → LinkedIn**, choose a rep and press **Create connect link**. Send the link to the rep; they open it, sign in to LinkedIn on Unipile's page, and their account is linked to them automatically (the link works for 24 hours). An account connected another way shows up after **Refresh accounts**; pick its rep there.
+
+Unipile allows each LinkedIn account about 100 requests a day per endpoint, so the backstop reads each account about once an hour and only a few chats at a time; the webhook does the real work. A run cut short by that limit says so on the Logs page (source `linkedin`). "Requests sent" and "accepted" aren't counted: Unipile doesn't report them reliably. New connections come from LinkedIn up to 6 hours late.
